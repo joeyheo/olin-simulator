@@ -85,6 +85,22 @@ Suggested additions: pause menu and settings at **60**, confirm modals at **70**
 - **Keyboard** (`hud.ts`): M opens the guide, P toggles photo mode, Esc closes the info card, the drawer and photo mode all at once.
 - **Keyboard** (`player.ts`): W A S D and the arrow keys, Q, E (also interact), F, Ctrl, Shift, Space, B, V, 1/2/3 and C, all on `window` with no gating. Re-grep `e.code` and `keys.has` in `player.ts` before adding any shortcut.
 
+## Built since the snapshot (2026-12-10, uncommitted at time of writing)
+
+- `src/ui/pauseMenu.ts` (`PauseMenu`): pause (Esc or the ❚❚ toolbar button), Settings (Gameplay, Display, Audio, Accessibility, Data tabs) and the reset-hopper confirm. It follows `samples/pause-menu.html`: the layer stack, a capture-phase key block, `inert` behind it, history back and Q/E tabs. Styles are in the `PAUSE MENU` section of `style.css` (`pm-` prefix; scheme classes `.scheme-menu-over-scene-light` / `.scheme-c1-dark` on `.pause-root`; z 60 for layers, 70 for confirm, toasts 80 while a menu is open).
+- `src/ui/settings.ts` (`Settings`): localStorage `olin-sim:settings:v1` holding look sensitivity, invert Y, prompts, menu style, menu size, reduce motion and UI sound volume.
+- Hooks:
+  - `PlayerController.lookSensitivity`, `.invertY` and `.releaseInput()`.
+  - `CampusLife.resetHoppers()`.
+  - `CampusHUD.hasOpenOverlay()`, `getProgress()`, `getZoneLabel()`, `resetHoppers()`, `showSplash()`, `syncSoundUI()`, `tickToast()` and `hideToast()`, plus the `onPause` callback.
+  - `SoundEngine.playUi(kind)`.
+  - `main.ts` stops the simulation while paused and pauses on `visibilitychange`.
+- Dev hook: `?shot=…&menu=pause|settings|confirm&tab=…`.
+- `index.html` now has `viewport-fit=cover`.
+- **Title screen rebuilt** (after Stanford Simulator's intro). It's a full-bleed live aerial orbit (`player.ts`, radius 175, height 98, starting across the Oval) with minimal UI on gradients: title, a Crimson italic line, an arrow-in-circle "Explore campus", "Set the scene" (walk/board/Baja, time, season; applied live), "Settings" (opens the settings layer), counts, and the footer "© OpenStreetMap contributors · Unofficial and fan-made · Not affiliated with Olin College of Engineering". The CSS oval ring is gone. The HUD is hidden while the title is up (`.splash-open`).
+- **HUD refresh**: a single location-and-progress card, a one-row toolbar with a World drop-down, a contextual speed pill, key hints that fade after a minute, a navy key-cap prompt, and a calmer minimap card.
+- Still not done: saving progress, gamepad input, UI size for the HUD (Menu size scales menus only), and the title screen's unofficial line and oval mark (open questions).
+
 ## Known gaps (as of the snapshot)
 
 - **Nothing is persisted.** There's no `localStorage` in `src/`; discoveries live in `CampusHUD`'s in-memory sets, so a reload loses progress, and there's no reset-progress function yet. Designs mustn't promise saving. A "reset hopper progress" feature needs a `resetHoppers()` path in `CampusHUD` and in the hopper meshes in the scene.

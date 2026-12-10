@@ -1,5 +1,7 @@
 import type { VehicleMode } from '../types';
 
+export type UiSoundKind = 'move' | 'select' | 'back' | 'error' | 'toggleOn' | 'toggleOff' | 'tab' | 'slider';
+
 export class SoundEngine {
   private ctx: AudioContext | null = null;
   private enabled = false;
@@ -138,6 +140,73 @@ export class SoundEngine {
       osc.stop(t + 0.48);
     });
   }
+
+  /**
+   * Menu sounds, tuned to C-major pentatonic so they sit with the discovery chime.
+   * Quieter than gameplay sounds; silent unless Sound is on. No hover ticks on touch.
+   */
+  playUi(kind: UiSoundKind, opts: { pointerType?: string; volume?: number; step?: number } = {}) {
+    if (!this.ctx || !this.enabled) return;
+    const vol = opts.volume ?? 0.6;
+    if (vol <= 0) return;
+    if (kind === 'move' && opts.pointerType === 'touch') return;
+    const now = this.ctx.currentTime;
+    if (now - (this.uiLast[kind] ?? -1) < 0.04) return;
+    this.uiLast[kind] = now;
+    const ctx = this.ctx;
+    const tone = (type: OscillatorType, f0: number, f1: number, t: number, peak: number, decay: number, slide = 0, dest: AudioNode = ctx.destination) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(f0, t);
+      if (slide) osc.frequency.exponentialRampToValueAtTime(f1, t + slide);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(peak * vol, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.001, t + decay);
+      osc.connect(g);
+      g.connect(dest);
+      osc.start(t);
+      osc.stop(t + decay + 0.02);
+    };
+    switch (kind) {
+      case 'move':
+        tone('sine', 1318.5, 0, now, 0.016, 0.045);
+        break;
+      case 'select':
+        tone('triangle', 783.99, 0, now, 0.05, 0.14);
+        tone('triangle', 1046.5, 0, now + 0.045, 0.05, 0.14);
+        break;
+      case 'back':
+        tone('triangle', 1046.5, 0, now, 0.04, 0.11);
+        tone('triangle', 783.99, 0, now + 0.04, 0.04, 0.11);
+        break;
+      case 'toggleOn':
+        tone('sine', 1046.5, 1318.5, now, 0.04, 0.12, 0.06);
+        break;
+      case 'toggleOff':
+        tone('sine', 1318.5, 1046.5, now, 0.035, 0.1, 0.06);
+        break;
+      case 'tab':
+        tone('triangle', 880, 0, now, 0.035, 0.07);
+        break;
+      case 'slider': {
+        const steps = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+        tone('sine', steps[Math.max(0, Math.min(5, opts.step ?? 0))], 0, now, 0.015, 0.035);
+        break;
+      }
+      case 'error': {
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 900;
+        lp.connect(ctx.destination);
+        tone('triangle', 293.66, 0, now, 0.035, 0.18, 0, lp);
+        tone('triangle', 311.13, 0, now, 0.035, 0.18, 0, lp);
+        break;
+      }
+    }
+  }
+
+  private uiLast: Partial<Record<UiSoundKind, number>> = {};
 
   playHopperPickup() {
     if (!this.ctx || !this.enabled) return;

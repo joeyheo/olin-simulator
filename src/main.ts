@@ -13,13 +13,16 @@ import { CampusLife, type CampusNPC } from './gameplay/npcsAndProps';
 import { SoundEngine } from './gameplay/audio';
 import { CampusHUD } from './ui/hud';
 import { TouchControls, isTouchDevice } from './ui/touchControls';
+import { PauseMenu } from './ui/pauseMenu';
+import { Settings } from './ui/settings';
 // hi sa
 const campusData = rawCampusData as unknown as CampusData;
 
 function init() {
   const canvasRoot = document.getElementById('canvas-root')!;
   const uiRoot = document.getElementById('ui-root')!;
-  const touchDevice = isTouchDevice();
+  // Dev-only ?touch=1 forces the phone/tablet layout (for screenshots in a desktop browser)
+  const touchDevice = isTouchDevice() || (import.meta.env.DEV && new URLSearchParams(location.search).get('touch') === '1');
   document.body.classList.toggle('touch', touchDevice);
 
   // 1. Renderer & Scene
@@ -55,6 +58,8 @@ function init() {
   player.dynamicObstacles = () => life.getObstacles();
 
   let playing = false;
+  let paused = false;
+  const settings = new Settings();
   let signsVisible = true;
   let activeLandmarkTarget: LandmarkData | null = null;
   let activeNPCTarget: CampusNPC | null = null;
@@ -121,10 +126,59 @@ function init() {
       return signsVisible;
     },
     onInteractClick: triggerInteract,
+    onPause: () => pauseMenu.open(),
+    onOpenSettings: () => pauseMenu.openSettings(),
   });
 
   // After the HUD: it replaces ui-root's contents when it renders
   const touch = touchDevice ? new TouchControls(uiRoot, player) : null;
+
+  // Pause menu, Settings and the reset-hopper confirm (Esc, or the ❚❚ toolbar button)
+  const pauseMenu = new PauseMenu(uiRoot, campusData, settings, {
+    canOpen: () => playing && !hud.hasOpenOverlay(),
+    onOpenChange: (open) => {
+      paused = open;
+      player.releaseInput();
+      // A gameplay toast from before the pause would sit on top of the menu; menu toasts come after
+      if (open) hud.hideToast();
+      touch?.setVisible(playing && !open);
+      // Let the Baja / longboard hum fade out while paused
+      if (open) sound.updateMovement(0.016, 0, 'walk', false);
+    },
+    onOpenGuide: () => hud.toggleDrawer('landmarks'),
+    onPhotoMode: () => hud.togglePhotoMode(),
+    onBackToTitle: () => {
+      playing = false;
+      touch?.setVisible(false);
+      sound.updateMovement(0.016, 0, 'walk', false);
+      hud.showSplash();
+    },
+    onResetHoppers: () => {
+      life.resetHoppers();
+      hud.resetHoppers();
+    },
+    getProgress: () => hud.getProgress(),
+    getZone: () => hud.getZoneLabel(),
+    isSoundOn: () => sound.isEnabled(),
+    onToggleSound: () => {
+      const on = sound.toggle();
+      hud.syncSoundUI(on);
+      return on;
+    },
+    toast: (msg) => hud.showToast(msg),
+    ui: (kind, opts) => sound.playUi(kind, { ...opts, volume: settings.state.uiVolume / 5 }),
+  });
+
+  settings.subscribe((s) => {
+    player.lookSensitivity = s.lookSensitivity / 5;
+    player.invertY = s.invertY;
+    hud.setKeyHintsAlways(s.keyHintsAlways);
+  });
+
+  // Switching tabs or apps mid-walk pauses the game
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseMenu.open();
+  });
 
   player.onVehicleChange = (mode) => {
     hud.syncVehicleUI(mode);
@@ -178,6 +232,13 @@ function init() {
   function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(0.05, clock.getDelta());
+
+    // Paused: the scene stays on screen behind the menu but time stands still
+    if (paused) {
+      hud.tickToast(dt);
+      renderer.render(scene, camera);
+      return;
+    }
     elapsed += dt;
 
     player.update(dt, camera, playing, elapsed, sky.nightFactor);
@@ -233,6 +294,8 @@ function init() {
       } else {
         hud.setInteractPrompt(null);
       }
+      // Settings can hide prompts on desktop (E still works); on touch they're the only way to interact
+      if (!touchDevice && !settings.state.showPrompts) hud.setInteractPrompt(null);
 
       const absElev = geo.getAbsoluteElevationMeters(focusPos.x, focusPos.z);
       hud.update(dt, focusPos, player.cameraMode === 'drone' ? player.camYaw : player.yaw, player.speed, absElev, zoneName, life.getUncollectedHoppers());
@@ -273,6 +336,9 @@ function init() {
       if (lm) hud.showLandmarkCard(lm);
       const trad = card ? campusData.traditions.find((t) => t.id === card) : undefined;
       if (trad) hud.showTraditionCard(trad);
+      if (q.get('world') === '1') (document.getElementById('more-btn') as HTMLButtonElement | null)?.click();
+      const menu = q.get('menu');
+      if (menu) setTimeout(() => pauseMenu.devOpen(menu as 'pause' | 'settings' | 'confirm', q.get('tab') ?? undefined), 300);
     }
   }
 

@@ -24,6 +24,10 @@ export class PlayerController {
 
   // Key state
   private keys = new Set<string>();
+  /** Look speed multiplier from Settings (1 = original feel) */
+  public lookSensitivity = 1;
+  /** Settings: drag up to look down */
+  public invertY = false;
   /** Moving things the player can bump into (NPCs, the rover); wired up by main. */
   public dynamicObstacles: () => readonly DynamicObstacle[] = () => [];
   private dragging = false;
@@ -370,15 +374,17 @@ export class PlayerController {
         }
       }
       if (this.pointerLocked) {
-        this.camYaw -= e.movementX * 0.0028;
-        this.camPitch = Math.max(-0.22, Math.min(1.22, this.camPitch + e.movementY * 0.0024));
+        const inv = this.invertY ? -1 : 1;
+        this.camYaw -= e.movementX * 0.0028 * this.lookSensitivity;
+        this.camPitch = Math.max(-0.22, Math.min(1.22, this.camPitch + e.movementY * 0.0024 * this.lookSensitivity * inv));
       } else if (this.dragging && e.pointerId === this.dragPointerId) {
         const dx = e.clientX - this.lastPointerX;
         const dy = e.clientY - this.lastPointerY;
         this.lastPointerX = e.clientX;
         this.lastPointerY = e.clientY;
-        this.camYaw -= dx * 0.0055;
-        this.camPitch = Math.max(-0.22, Math.min(1.22, this.camPitch + dy * 0.0045));
+        const inv = this.invertY ? -1 : 1;
+        this.camYaw -= dx * 0.0055 * this.lookSensitivity;
+        this.camPitch = Math.max(-0.22, Math.min(1.22, this.camPitch + dy * 0.0045 * this.lookSensitivity * inv));
       }
     });
 
@@ -406,6 +412,16 @@ export class PlayerController {
     document.addEventListener('pointerlockchange', () => {
       this.pointerLocked = document.pointerLockElement === dom;
     });
+  }
+
+  /** Drop every held key, drag and touch so nothing keeps moving behind an open menu. */
+  releaseInput() {
+    this.keys.clear();
+    this.dragging = false;
+    this.dragPointerId = null;
+    this.canvasTouches.clear();
+    this.pinchDist = 0;
+    Object.assign(this.touchInput, { forward: 0, strafe: 0, jump: false, sprint: false, down: false });
   }
 
   setVehicleMode(mode: VehicleMode) {
@@ -509,10 +525,11 @@ export class PlayerController {
     if (!playing) {
       const [ox, oz] = this.geo.data.ovalCenter;
       const oy = this.geo.getElevation(ox, oz);
-      const ang = elapsed * 0.12 - 0.6;
-      const rad = 76;
-      camera.position.set(ox + Math.sin(ang) * rad, oy + 26 + Math.sin(elapsed * 0.25) * 4, oz + Math.cos(ang) * rad);
-      camera.lookAt(ox, oy + 4, oz);
+      // High, wide aerial orbit for the title screen
+      const ang = elapsed * 0.06 + 2.5;   // open looking across the Oval, not over Milas Hall's roof
+      const rad = 175;
+      camera.position.set(ox + Math.sin(ang) * rad, oy + 98 + Math.sin(elapsed * 0.2) * 5, oz + Math.cos(ang) * rad);
+      camera.lookAt(ox, oy + 2, oz);
       return;
     }
 

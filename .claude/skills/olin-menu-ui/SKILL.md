@@ -143,12 +143,12 @@ When asked to **build**:
 | `python3 scripts/find_palette.py "mainly purple with gold accents" [--top 3] [--json]` | Finds the closest on-brand scheme, or snaps an outside palette with every change explained. `--raw` adds an off-brand palette, **only when the user explicitly asks**. |
 | `python3 scripts/check_contrast.py [--id X \| --file f.json \| --pair FG BG] [--palettes] [-v]` | Checks WCAG contrast and brand rules. Exits 1 on any failure. |
 | `python3 scripts/find_menus.py --layout top-tab-bar [--touch --light --exploration --screen pause --text confirm]` | Queries the shipped-menu research. |
-| `python3 scripts/render.py mock.html [--query open=pause] --out DIR` | Screenshots at 360×740, 740×360, 1440×900 and 3840×2160 using local Chrome, then you look at the PNGs. Use it for rubric items 6, 11 and 12. |
+| `python3 scripts/render.py mock.html [--query open=pause] --out DIR` | Screenshots at 360×640, 640×360, 1440×900 and 3840×2160 using local Chrome (software WebGL, so the game renders too), then you look at the PNGs. Use it for rubric items 6, 11 and 12. For the game itself: `render.py http://127.0.0.1:5173/ --query "shot=-47.4,-1.2,-27.4,-26.2&menu=pause"` (`menu=pause\|settings\|confirm`, `tab=data`, `time=night`, `season=winter`; dev server only). |
 | `python3 scripts/selftest.py` | Runs everything over all the data. Run it after changing any data or script. |
 | `python3 scripts/build_schemes.py` / `build_palettes.py` / `build_menus.py` | Rebuild the data from source definitions and notes, then run `selftest.py`. |
 
 ## Open questions (for the project owner, not to be decided silently)
 
 1. **The dark orange under Yellow on p.14:** the label reads `#CF1D39` but the swatch is about `#D15526`. It's excluded until confirmed.
-2. **The splash's CSS-drawn oval ring** (`.splash-emblem::after`) is close to the identifier. Propose a rings-and-arrow replacement and let the owner decide.
+2. **Resolved 2026-12-10:** the splash's CSS oval ring was removed when the title screen was rebuilt; it now uses dotted rings and an arrow-in-circle.
 3. **Whether to ask Olin's Office of Strategic Communication** about any official use. Until they answer, the identifier stays out.

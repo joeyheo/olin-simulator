@@ -21,9 +21,20 @@ export interface HudCallbacks {
   onToggleSound: () => boolean;
   onToggleSigns: () => boolean;
   onInteractClick: () => void;
+  onPause: () => void;
+  onOpenSettings: () => void;
 }
 
 type DrawerTab = 'landmarks' | 'traditions' | 'hoppers';
+
+/** Inline icons (no icon files in the repo). Decorative: the buttons carry text or aria-labels. */
+const ICON = {
+  pin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1.5 3"/><circle cx="12" cy="12" r="5" fill="currentColor"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg>',
+  guide: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12h7M12 8.5l3.5 3.5-3.5 3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2.6"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
+};
 
 export class CampusHUD {
   private readonly root: HTMLElement;
@@ -59,6 +70,12 @@ export class CampusHUD {
   private collectedHoppers = new Set<string>();
   private discoveredTraditions = new Set<string>();
   private toastTimer = 0;
+  private vehicleMode: VehicleMode = 'walk';
+  /** Seconds of play so far; key hints fade after the first minute unless "always show" is on */
+  private playTime = 0;
+  private keyHintsAlways = false;
+  private speedPillEl!: HTMLElement;
+  private controlsBarEl!: HTMLElement;
   private photoMode = false;
 
   // Minimap world bounds (focused on core Olin + Parcel B + Olin Way + Babson border)
@@ -80,124 +97,142 @@ export class CampusHUD {
 
   private renderMarkup() {
     this.root.innerHTML = `
-      <!-- Splash Screen -->
-      <div class="splash-backdrop" id="splash-screen">
-        <div class="splash-card">
-          <div class="splash-emblem"></div>
-          <div class="splash-kicker">1000 Olin Way • Needham, MA • 1:1 OSM Scale</div>
-          <h1 class="splash-title">Olin Simulator</h1>
-          <p class="splash-sub">
-            Explore an interactive 3D recreation of <strong>Franklin W. Olin College of Engineering</strong>
-            built from real OpenStreetMap footprints &amp; Needham topography — from The Oval and Machine Shop
-            to Parcel B and the Babson border.
-          </p>
-          <div class="splash-pills">
-            <span class="splash-pill">Walk • Longboard • Baja SAE</span>
-            <span class="splash-pill">${this.data.landmarks.length} Real Campus Landmarks</span>
-            <span class="splash-pill">${this.data.traditions.length} Olin Traditions</span>
-            <span class="splash-pill">${this.data.hoppers.length} Design Nature Hoppers</span>
-            <span class="splash-pill">4 Times • 3 Seasons</span>
+      <!-- Title screen: the live campus orbit is the hero; minimal UI floats over it -->
+      <div class="splash-backdrop" id="splash-screen" role="dialog" aria-labelledby="splash-title">
+        <svg class="splash-rings" viewBox="0 0 200 200" aria-hidden="true"><g>
+          <circle cx="100" cy="100" r="62"/><circle class="r2" cx="112" cy="92" r="74"/>
+          <circle class="r3" cx="92" cy="108" r="86"/><circle class="r4" cx="104" cy="98" r="96"/></g></svg>
+
+        <header class="splash-head">
+          <div class="splash-kicker">1000 Olin Way · Needham, MA</div>
+          <h1 class="splash-title" id="splash-title">Olin Simulator</h1>
+          <p class="splash-sub">The whole campus at 1:1, built from OpenStreetMap. Find the landmarks, stumble into traditions, and catch every hopper.</p>
+        </header>
+
+        <div class="splash-actions">
+          <button class="splash-play" id="start-btn">
+            <span class="splash-play-ring" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h12M12 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span>Explore campus</span>
+          </button>
+          <div class="splash-secondary">
+            <button class="splash-link" id="splash-scene-btn" aria-expanded="false" aria-controls="splash-scene">Set the scene</button>
+            <button class="splash-link" id="splash-settings-btn">Settings</button>
           </div>
-          <button class="splash-btn" id="start-btn">Explore Olin campus →</button>
-          <div class="splash-keys splash-touch-keys">
-            <span><kbd>Left thumb</kbd> Move</span>
-            <span><kbd>Drag</kbd> Look</span>
-            <span><kbd>Pinch</kbd> Zoom</span>
-            <span><kbd>Tap map</kbd> Travel</span>
-            <span><kbd>⋯</kbd> Time & season</span>
+
+          <div class="splash-scene" id="splash-scene" hidden>
+            <div class="scene-row"><span class="scene-label">Get around</span>
+              <div class="scene-seg" role="radiogroup" aria-label="Get around">
+                <button role="radio" aria-checked="true" data-scene="vehicle" data-val="walk">Walk</button>
+                <button role="radio" aria-checked="false" data-scene="vehicle" data-val="longboard">Board</button>
+                <button role="radio" aria-checked="false" data-scene="vehicle" data-val="baja">Baja</button></div></div>
+            <div class="scene-row"><span class="scene-label">Time</span>
+              <div class="scene-seg" role="radiogroup" aria-label="Time of day">
+                <button role="radio" aria-checked="true" data-scene="time" data-val="golden">Golden</button>
+                <button role="radio" aria-checked="false" data-scene="time" data-val="day">Day</button>
+                <button role="radio" aria-checked="false" data-scene="time" data-val="morning">Dawn</button>
+                <button role="radio" aria-checked="false" data-scene="time" data-val="night">2 AM</button></div></div>
+            <div class="scene-row"><span class="scene-label">Season</span>
+              <div class="scene-seg" role="radiogroup" aria-label="Season">
+                <button role="radio" aria-checked="true" data-scene="season" data-val="autumn">Autumn</button>
+                <button role="radio" aria-checked="false" data-scene="season" data-val="spring">Spring</button>
+                <button role="radio" aria-checked="false" data-scene="season" data-val="winter">Snow</button></div></div>
           </div>
-          <div class="splash-keys splash-desktop-keys">
-            <span><kbd>WASD</kbd> Move</span>
-            <span><kbd>Drag</kbd> Look</span>
-            <span><kbd>B</kbd> Longboard</span>
-            <span><kbd>V</kbd> Baja Buggy</span>
-            <span><kbd>C</kbd> Camera</span>
-            <span><kbd>M</kbd> Map</span>
-          </div>
+
+          <div class="splash-keys splash-desktop-keys"><kbd>WASD</kbd> move · <kbd>Drag</kbd> look · <kbd>E</kbd> interact · <kbd>Esc</kbd> pause</div>
+          <div class="splash-keys splash-touch-keys">Left thumb to move · drag to look · tap the map to travel</div>
         </div>
+
+        <div class="splash-count" aria-label="${this.data.landmarks.length} landmarks, ${this.data.traditions.length} traditions and ${this.data.hoppers.length} hoppers to find">
+          <span><span class="shape shape-landmark" aria-hidden="true"></span><b>${this.data.landmarks.length}</b> landmarks</span>
+          <span><span class="shape shape-tradition" aria-hidden="true"></span><b>${this.data.traditions.length}</b> traditions</span>
+          <span><span class="shape shape-hopper" aria-hidden="true">${ICON.star}</span><b>${this.data.hoppers.length}</b> hoppers</span>
+        </div>
+
+        <footer class="splash-foot">© OpenStreetMap contributors · Unofficial and fan-made · Not affiliated with Olin College of Engineering</footer>
       </div>
 
       <!-- Toast Notification -->
       <div class="toast-banner" id="toast-banner"></div>
 
       <!-- Exit Photo Mode Button -->
-      <button class="photo-exit-pill" id="photo-exit-btn">Photo Mode — Press [P] or Click to show HUD</button>
+      <button class="photo-exit-pill" id="photo-exit-btn">Photo mode · press P or tap here to bring the HUD back</button>
 
       <!-- Main HUD Layer -->
       <div class="hud-layer">
-        <!-- Top Left: Zone & Progress -->
+        <!-- Top Left: where you are + how far along (one card) -->
         <div class="top-left-hud">
           <div class="zone-card">
-            <div class="zone-badge">O</div>
-            <div>
-              <div class="zone-title" id="zone-name">The Oval ("The O")</div>
-              <div class="zone-meta" id="zone-meta">Elev 65m • Heading N</div>
+            <div class="zone-row">
+              <div class="zone-badge" aria-hidden="true">${ICON.pin}</div>
+              <div class="zone-text">
+                <div class="zone-title" id="zone-name">The Oval ("The O")</div>
+                <div class="zone-meta" id="zone-meta">65 m up · facing N</div>
+              </div>
             </div>
-          </div>
-          <div class="progress-row">
-            <button class="stat-chip" id="open-landmarks-chip" title="Open Campus Guide [M]">
-              <span class="dot-blue"></span>
-              <span id="lm-count">1 / ${this.data.landmarks.length} Landmarks</span>
-            </button>
-            <button class="stat-chip" id="open-traditions-chip" title="View Olin Traditions">
-              <span class="dot-orange"></span>
-              <span id="trad-count">0 / ${this.data.traditions.length} Traditions</span>
-            </button>
-            <button class="stat-chip" id="open-hoppers-chip" title="View Collectible Hoppers">
-              <span class="dot-gold"></span>
-              <span id="hopper-count">0 / ${this.data.hoppers.length} Hoppers</span>
-            </button>
+            <div class="progress-row">
+              <button class="stat-chip" id="open-landmarks-chip" title="Landmarks found: open the Campus Guide [M]">
+                <span class="shape shape-landmark" aria-hidden="true"></span>
+                <span class="chip-count" id="lm-count">1/${this.data.landmarks.length}</span><span class="chip-label">Landmarks</span>
+              </button>
+              <button class="stat-chip" id="open-traditions-chip" title="Traditions found">
+                <span class="shape shape-tradition" aria-hidden="true"></span>
+                <span class="chip-count" id="trad-count">0/${this.data.traditions.length}</span><span class="chip-label">Traditions</span>
+              </button>
+              <button class="stat-chip" id="open-hoppers-chip" title="Hoppers collected">
+                <span class="shape shape-hopper" aria-hidden="true">${ICON.star}</span>
+                <span class="chip-count" id="hopper-count">0/${this.data.hoppers.length}</span><span class="chip-label">Hoppers</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        <!-- Top Right: Environment, Vehicle & Tool Controls -->
+        <!-- Top Right: one row of everyday tools; world toggles live in the World drop-down -->
         <div class="top-right-hud">
           <div class="toolbar-row">
-            <div class="seg-group" id="vehicle-group" title="Switch traversal mode (1 / B / V)">
+            <div class="seg-group" id="vehicle-group" role="radiogroup" aria-label="Get around" title="Get around (1 / B / V)">
               <button class="seg-btn active" data-vehicle="walk">Walk</button>
               <button class="seg-btn" data-vehicle="longboard">Board</button>
-              <button class="seg-btn" data-vehicle="baja">Baja SAE</button>
+              <button class="seg-btn" data-vehicle="baja">Baja</button>
             </div>
-            <button class="icon-btn" id="cam-btn" title="Switch Camera [C]">Cam: 3rd</button>
-            <button class="icon-btn" id="map-drawer-btn" title="Fast Travel & Guide [M]"><span class="long-label">Campus</span>Guide</button>
-            <button class="icon-btn more-btn" id="more-btn" title="Time, season, labels, sound & photo" aria-expanded="false">⋯</button>
+            <button class="icon-btn" id="cam-btn" title="Switch camera [C]"><span class="long-label">Cam: </span>3rd</button>
+            <button class="icon-btn" id="map-drawer-btn" title="Campus Guide and fast travel [M]">${ICON.guide}<span class="btn-label"><span class="long-label">Campus </span>Guide</span></button>
+            <button class="icon-btn more-btn" id="more-btn" title="Time, season, labels, sound and photo" aria-expanded="false" aria-controls="env-row">${ICON.sun}<span class="btn-label long-label">World</span><span class="caret" aria-hidden="true"></span></button>
+            <button class="icon-btn pause-btn" id="pause-btn" title="Pause [Esc]" aria-label="Pause (Esc)">${ICON.pause}</button>
           </div>
 
-          <div class="toolbar-row env-row">
-            <div class="seg-group" id="time-group" title="Time of Day">
+          <div class="toolbar-row env-row" id="env-row">
+            <div class="seg-group" id="time-group" title="Time of day">
               <button class="seg-btn active" data-time="golden">Golden</button>
               <button class="seg-btn" data-time="day">Day</button>
               <button class="seg-btn" data-time="morning">Dawn</button>
               <button class="seg-btn" data-time="night">2 AM</button>
             </div>
-            <div class="seg-group" id="season-group" title="New England Season">
+            <div class="seg-group" id="season-group" title="New England season">
               <button class="seg-btn active" data-season="autumn">Autumn</button>
               <button class="seg-btn" data-season="spring">Spring</button>
               <button class="seg-btn" data-season="winter">Snow</button>
             </div>
-            <button class="icon-btn active" id="signs-btn" title="Toggle Building Labels">Labels</button>
-            <button class="icon-btn" id="sound-btn" title="Toggle Ambient Sound">Sound: Off</button>
-            <button class="icon-btn" id="photo-btn" title="Photo Mode [P]">Photo</button>
+            <button class="icon-btn active" id="signs-btn" title="Building labels" aria-pressed="true">Labels</button>
+            <button class="icon-btn" id="sound-btn" title="Ambient sound" aria-pressed="false">Sound: Off</button>
+            <button class="icon-btn" id="photo-btn" title="Photo mode [P]">Photo</button>
           </div>
         </div>
 
-        <!-- Bottom Left: Speed & Controls Hint -->
+        <!-- Bottom Left: speed (only while moving or riding) + key hints (fade after the first minute) -->
         <div class="bottom-left-hud">
-          <div class="speed-pill">
+          <div class="speed-pill" id="speed-pill">
             <span class="speed-val" id="speed-val">0.0</span>
             <span class="speed-unit">mph</span>
             <span class="speed-mode" id="speed-mode">Walking</span>
           </div>
-          <div class="controls-bar">
+          <div class="controls-bar" id="controls-bar">
             <span><kbd>WASD</kbd> Move</span>
             <span><kbd>Shift</kbd> Boost</span>
             <span><kbd>Space</kbd> Jump</span>
-            <span><kbd>Drag</kbd> Orbit</span>
-            <span><kbd>B</kbd> Board</span>
-            <span><kbd>V</kbd> Baja</span>
-            <span><kbd>C</kbd> Cam</span>
+            <span><kbd>Drag</kbd> Look</span>
             <span><kbd>E</kbd> Interact</span>
             <span><kbd>M</kbd> Guide</span>
+            <span><kbd>Esc</kbd> Pause</span>
           </div>
         </div>
 
@@ -216,8 +251,9 @@ export class CampusHUD {
         <!-- Bottom Right: Interactive Click-to-Teleport Minimap -->
         <div class="minimap-wrap">
           <div class="minimap-header">
-            <span>CAMPUS MAP • <span class="word-click">CLICK</span><span class="word-tap">TAP</span> TO GO</span>
-            <button id="minimap-expand-btn">List</button>
+            <span class="minimap-title">Campus map</span>
+            <span class="minimap-hint"><span class="word-click">Click</span><span class="word-tap">Tap</span> to travel</span>
+            <button id="minimap-expand-btn" title="Open the Campus Guide list">List</button>
           </div>
           <canvas id="minimap-canvas" width="214" height="196"></canvas>
         </div>
@@ -248,6 +284,8 @@ export class CampusHUD {
     this.tradCountEl = this.root.querySelector('#trad-count')!;
     this.speedValEl = this.root.querySelector('#speed-val')!;
     this.speedModeEl = this.root.querySelector('#speed-mode')!;
+    this.speedPillEl = this.root.querySelector('#speed-pill')!;
+    this.controlsBarEl = this.root.querySelector('#controls-bar')!;
     this.promptEl = this.root.querySelector('#interact-prompt')!;
     this.infoCardEl = this.root.querySelector('#info-card')!;
     this.infoKickerEl = this.root.querySelector('#info-kicker')!;
@@ -265,15 +303,44 @@ export class CampusHUD {
   }
 
   private bindUIEvents() {
+    this.root.classList.add('splash-open');
     const startExplore = () => {
       this.splashEl.classList.add('hidden');
+      this.root.classList.remove('splash-open');
       this.cb.onStart();
     };
     this.root.querySelector('#start-btn')!.addEventListener('click', startExplore);
 
+    // Title screen: "Set the scene" picks how you get around, the time and the season; the orbit behind updates live
+    const sceneBtn = this.root.querySelector<HTMLElement>('#splash-scene-btn')!;
+    const scenePanel = this.root.querySelector<HTMLElement>('#splash-scene')!;
+    sceneBtn.addEventListener('click', () => {
+      scenePanel.hidden = !scenePanel.hidden;
+      sceneBtn.setAttribute('aria-expanded', String(!scenePanel.hidden));
+    });
+    this.root.querySelector('#splash-settings-btn')!.addEventListener('click', () => this.cb.onOpenSettings());
+    scenePanel.querySelectorAll<HTMLElement>('[data-scene]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const kind = b.dataset.scene!;
+        const val = b.dataset.val!;
+        b.parentElement!.querySelectorAll('[role=radio]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+        if (kind === 'vehicle') {
+          this.cb.onVehicleChange(val as VehicleMode);
+        } else if (kind === 'time') {
+          this.setActiveSegment('#time-group', 'time', val);
+          this.cb.onTimeChange(val as TimePreset);
+        } else {
+          this.setActiveSegment('#season-group', 'season', val);
+          this.cb.onSeasonChange(val as SeasonPreset);
+        }
+      });
+    });
+
     // Allow Enter/Space on splash to start immediately
     window.addEventListener('keydown', (e) => {
-      if (!this.splashEl.classList.contains('hidden') && (e.code === 'Enter' || e.code === 'Space')) {
+      // Enter/Space start from anywhere on the title screen, except on its other buttons
+      const onOtherButton = (document.activeElement as HTMLElement | null)?.closest?.('.splash-backdrop button:not(#start-btn)');
+      if (!this.splashEl.classList.contains('hidden') && !onOtherButton && (e.code === 'Enter' || e.code === 'Space')) {
         e.preventDefault();
         startExplore();
         return;
@@ -321,17 +388,17 @@ export class CampusHUD {
     });
 
     this.soundBtn.addEventListener('click', () => {
-      const on = this.cb.onToggleSound();
-      this.soundBtn.textContent = on ? 'Sound: On' : 'Sound: Off';
-      this.soundBtn.classList.toggle('active', on);
+      this.syncSoundUI(this.cb.onToggleSound());
     });
 
     this.signsBtn.addEventListener('click', () => {
       const vis = this.cb.onToggleSigns();
       this.signsBtn.classList.toggle('active', vis);
+      this.signsBtn.setAttribute('aria-pressed', String(vis));
     });
 
     this.root.querySelector('#photo-btn')!.addEventListener('click', () => this.togglePhotoMode());
+    this.root.querySelector('#pause-btn')!.addEventListener('click', () => this.cb.onPause());
     const moreBtn = this.root.querySelector<HTMLElement>('#more-btn')!;
     moreBtn.addEventListener('click', () => {
       const open = this.root.classList.toggle('show-more');
@@ -381,6 +448,7 @@ export class CampusHUD {
   }
 
   syncVehicleUI(mode: VehicleMode) {
+    this.vehicleMode = mode;
     this.setActiveSegment('#vehicle-group', 'vehicle', mode);
     this.speedModeEl.textContent =
       mode === 'baja' ? 'Baja SAE Buggy' : mode === 'longboard' ? 'E-Longboard' : 'Walking';
@@ -388,8 +456,10 @@ export class CampusHUD {
 
   syncCameraUI(mode: CameraMode) {
     this.camBtn.dataset.cam = mode;
-    this.camBtn.textContent =
-      mode === 'drone' ? 'Cam: Drone' : mode === 'first' ? 'Cam: 1st' : 'Cam: 3rd';
+    // "Cam:" is a long-label so it drops on phones held upright, where the toolbar row is tight
+    const label = mode === 'drone' ? 'Drone' : mode === 'first' ? '1st' : '3rd';
+    this.camBtn.innerHTML = `<span class="long-label">Cam: </span>${label}`;
+    this.camBtn.setAttribute('aria-label', `Camera: ${label}`);
   }
 
   togglePhotoMode() {
@@ -412,6 +482,57 @@ export class CampusHUD {
     }
   }
 
+  /** True while the info card, Campus Guide or photo mode is open (Esc closes those first). */
+  hasOpenOverlay(): boolean {
+    return (
+      !this.splashEl.classList.contains('hidden') ||
+      !this.drawerEl.classList.contains('hidden') ||
+      !this.infoCardEl.classList.contains('hidden') ||
+      this.photoMode
+    );
+  }
+
+  getProgress() {
+    return {
+      landmarks: [this.discoveredLandmarks.size, this.data.landmarks.length] as [number, number],
+      traditions: [this.discoveredTraditions.size, this.data.traditions.length] as [number, number],
+      hoppers: [this.collectedHoppers.size, this.data.hoppers.length] as [number, number],
+    };
+  }
+
+  getZoneLabel(): string {
+    return this.zoneNameEl.textContent || 'campus';
+  }
+
+  /** Forget every collected hopper (the scene puts them back separately). */
+  resetHoppers() {
+    this.collectedHoppers.clear();
+    this.hopperCountEl.textContent = `0/${this.data.hoppers.length}`;
+    this.refreshDrawerList();
+  }
+
+  /** Back to the title card; progress stays in memory until the page reloads. */
+  showSplash() {
+    this.hideInfoCard();
+    this.drawerEl.classList.add('hidden');
+    if (this.photoMode) this.togglePhotoMode();
+    this.setInteractPrompt(null);
+    this.splashEl.classList.remove('hidden');
+    this.root.classList.add('splash-open');
+    (this.root.querySelector('#start-btn') as HTMLButtonElement | null)?.focus({ preventScroll: true });
+  }
+
+  /** Settings → Gameplay → Always show key hints */
+  setKeyHintsAlways(on: boolean) {
+    this.keyHintsAlways = on;
+  }
+
+  syncSoundUI(on: boolean) {
+    this.soundBtn.textContent = on ? 'Sound: On' : 'Sound: Off';
+    this.soundBtn.classList.toggle('active', on);
+    this.soundBtn.setAttribute('aria-pressed', String(on));
+  }
+
   hasDiscoveredLandmark(id: string): boolean {
     return this.discoveredLandmarks.has(id);
   }
@@ -419,7 +540,7 @@ export class CampusHUD {
   markLandmarkDiscovered(lm: LandmarkData, silent = false) {
     if (this.discoveredLandmarks.has(lm.id)) return;
     this.discoveredLandmarks.add(lm.id);
-    this.lmCountEl.textContent = `${this.discoveredLandmarks.size} / ${this.data.landmarks.length} Landmarks`;
+    this.lmCountEl.textContent = `${this.discoveredLandmarks.size}/${this.data.landmarks.length}`;
     if (!silent) {
       this.showToast(`Discovered: ${lm.name}`);
     }
@@ -433,7 +554,7 @@ export class CampusHUD {
   markTraditionDiscovered(t: TraditionData) {
     if (this.discoveredTraditions.has(t.id)) return;
     this.discoveredTraditions.add(t.id);
-    this.tradCountEl.textContent = `${this.discoveredTraditions.size} / ${this.data.traditions.length} Traditions`;
+    this.tradCountEl.textContent = `${this.discoveredTraditions.size}/${this.data.traditions.length}`;
     this.showToast(`Olin Tradition: ${t.name} — press [E] to learn more`);
     this.refreshDrawerList();
   }
@@ -449,9 +570,22 @@ export class CampusHUD {
   markHopperCollected(h: HopperData) {
     if (this.collectedHoppers.has(h.id)) return;
     this.collectedHoppers.add(h.id);
-    this.hopperCountEl.textContent = `${this.collectedHoppers.size} / ${this.data.hoppers.length} Hoppers`;
+    this.hopperCountEl.textContent = `${this.collectedHoppers.size}/${this.data.hoppers.length}`;
     this.showToast(`Collected Hopper (${this.collectedHoppers.size}/${this.data.hoppers.length}): ${h.name}!`);
     this.refreshDrawerList();
+  }
+
+  /** Runs the toast timer; also called while paused so menu toasts still fade. */
+  tickToast(dt: number) {
+    if (this.toastTimer > 0) {
+      this.toastTimer -= dt;
+      if (this.toastTimer <= 0) this.toastEl.classList.remove('show');
+    }
+  }
+
+  hideToast() {
+    this.toastTimer = 0;
+    this.toastEl.classList.remove('show');
   }
 
   showToast(msg: string) {
@@ -486,7 +620,10 @@ export class CampusHUD {
     if (!label) {
       this.promptEl.classList.add('hidden');
     } else {
-      this.promptEl.innerHTML = `<kbd>E</kbd> ${label}`;
+      this.promptEl.innerHTML =
+        '<span class="prompt-key" aria-hidden="true"><kbd>E</kbd><svg viewBox="0 0 24 24"><path d="M6 12h10M12 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></span><span class="prompt-label"></span>';
+      this.promptEl.querySelector('.prompt-label')!.textContent = label;
+      this.promptEl.setAttribute('aria-label', `${label} (E)`);
       this.promptEl.classList.remove('hidden');
     }
   }
@@ -669,11 +806,7 @@ export class CampusHUD {
     zoneLabel: string,
     uncollectedHoppers: HopperData[]
   ) {
-    // Update toast timer
-    if (this.toastTimer > 0) {
-      this.toastTimer -= dt;
-      if (this.toastTimer <= 0) this.toastEl.classList.remove('show');
-    }
+    this.tickToast(dt);
 
     // Heading label (0 = North, -PI/2 = East, PI/2 = West)
     const dirs = ['N', 'NW', 'W', 'SW', 'S', 'SE', 'E', 'NE'];
@@ -681,8 +814,13 @@ export class CampusHUD {
     const compass = dirs[Math.round((norm / (Math.PI * 2)) * 8) % 8];
 
     this.zoneNameEl.textContent = zoneLabel;
-    this.zoneMetaEl.textContent = `Elev ${Math.round(absElev)}m • Heading ${compass}`;
-    this.speedValEl.textContent = (Math.abs(speedMs) * 2.237).toFixed(1);
+    this.zoneMetaEl.textContent = `${Math.round(absElev)} m up · facing ${compass}`;
+    const mph = Math.abs(speedMs) * 2.237;
+    this.speedValEl.textContent = mph.toFixed(1);
+    // The speed pill earns its space only while you're riding or actually moving
+    this.speedPillEl.classList.toggle('idle', this.vehicleMode === 'walk' && mph < 0.5);
+    this.playTime += dt;
+    this.controlsBarEl.classList.toggle('faded', !this.keyHintsAlways && this.playTime > 60);
 
     // Draw live Minimap overlay
     const w = this.minimapCanvas.width;

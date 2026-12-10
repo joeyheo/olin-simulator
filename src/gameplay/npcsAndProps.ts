@@ -436,6 +436,14 @@ export class CampusLife {
     return best;
   }
 
+  /** Put every hopper back on campus (Settings → Data → Reset hopper progress). */
+  resetHoppers() {
+    for (const h of this.hoppers) {
+      h.collected = false;
+      h.group.visible = true;
+    }
+  }
+
   getUncollectedHoppers(): HopperData[] {
     return this.hoppers.filter((h) => !h.collected).map((h) => h.data);
   }
