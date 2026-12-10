@@ -589,8 +589,11 @@ export class PlayerController {
       }
     }
 
-    // Terrain height & vertical gravity
-    const groundY = this.geo.getElevation(this.position.x, this.position.z);
+    // Terrain (or prop top, e.g. after jumping onto a bench) height & vertical gravity
+    const groundY =
+      this.vehicleMode === 'baja'
+        ? this.geo.getElevation(this.position.x, this.position.z)
+        : this.geo.getSupportHeight(this.position.x, this.position.z, this.position.y);
     if (this.vehicleMode === 'baja') {
       this.position.y = groundY;
       this.vy = 0;
