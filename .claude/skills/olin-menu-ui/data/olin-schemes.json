@@ -1,0 +1,4575 @@
+{
+ "about": "On-brand color schemes for Olin Simulator menus and HUD. Built by scripts/build_schemes.py from Olin Branding Guidelines p.14 hex values plus documented derived values. Check with scripts/check_contrast.py.",
+ "brand": {
+  "olin-blue": "#009BDF",
+  "navy": "#00458C",
+  "silver": "#A7A9AC",
+  "black": "#000000",
+  "red": "#E31D3C",
+  "orange": "#F47920",
+  "yellow": "#FFC20E",
+  "lime": "#C0D028",
+  "light-green": "#8EBE3F",
+  "green": "#349E49",
+  "teal": "#26AAA5",
+  "sky": "#6BC1D3",
+  "purple": "#7B5AA6",
+  "orchid": "#C77EB5",
+  "magenta": "#ED037C",
+  "maroon": "#750324",
+  "forest": "#00653E",
+  "deep-teal": "#00677E",
+  "deep-purple": "#511C74"
+ },
+ "derived_values": {
+  "mist": {
+   "value": "#EEF4F9",
+   "from": "olin-blue",
+   "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+  },
+  "ink": {
+   "value": "#0D2A4A",
+   "from": "navy",
+   "how": "existing repo token --olin-ink (navy darkened toward black)"
+  },
+  "ink-muted": {
+   "value": "#5D6F82",
+   "from": "navy",
+   "how": "existing repo token --ink-muted (desaturated navy grey)"
+  },
+  "navy-deep": {
+   "value": "#001F40",
+   "from": "navy",
+   "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+  },
+  "navy-shade-30": {
+   "value": "#003062",
+   "from": "navy",
+   "how": "mix(navy, black, 0.30)"
+  },
+  "navy-tint-70": {
+   "value": "#B2C7DC",
+   "from": "navy",
+   "how": "mix(navy, white, 0.70) — muted text on navy"
+  },
+  "blue-tint-80": {
+   "value": "#CCEBF9",
+   "from": "olin-blue",
+   "how": "mix(olin-blue, white, 0.80) — selected-row fill"
+  },
+  "red-tint-60": {
+   "value": "#F4A5B1",
+   "from": "red",
+   "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+  },
+  "red-shade-20": {
+   "value": "#B61730",
+   "from": "red",
+   "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+  },
+  "light-green-tint-40": {
+   "value": "#BBD88C",
+   "from": "light-green",
+   "how": "mix(light-green, white, 0.40) — success on dark"
+  },
+  "deep-purple-shade-60": {
+   "value": "#200B2E",
+   "from": "deep-purple",
+   "how": "mix(deep-purple, black, 0.60)"
+  },
+  "purple-tint-92": {
+   "value": "#F4F2F8",
+   "from": "purple",
+   "how": "mix(purple, white, 0.92) — lavender page"
+  },
+  "orchid-tint-55": {
+   "value": "#E6C5DE",
+   "from": "orchid",
+   "how": "mix(orchid, white, 0.55) — muted text on deep purple"
+  },
+  "teal-tint-90": {
+   "value": "#E9F6F6",
+   "from": "teal",
+   "how": "mix(teal, white, 0.90) — pale teal page"
+  },
+  "deep-teal-shade-45": {
+   "value": "#003945",
+   "from": "deep-teal",
+   "how": "mix(deep-teal, black, 0.45)"
+  },
+  "deep-teal-tint-70": {
+   "value": "#B2D1D8",
+   "from": "deep-teal",
+   "how": "mix(deep-teal, white, 0.70) — muted on deep teal"
+  },
+  "forest-shade-45": {
+   "value": "#003822",
+   "from": "forest",
+   "how": "mix(forest, black, 0.45)"
+  },
+  "forest-tint-70": {
+   "value": "#B2D1C5",
+   "from": "forest",
+   "how": "mix(forest, white, 0.70) — muted on forest"
+  },
+  "light-green-tint-88": {
+   "value": "#F1F7E8",
+   "from": "light-green",
+   "how": "mix(light-green, white, 0.88) — pale green page"
+  },
+  "orange-tint-90": {
+   "value": "#FEF2E9",
+   "from": "orange",
+   "how": "mix(orange, white, 0.90) — warm page"
+  },
+  "yellow-tint-85": {
+   "value": "#FFF6DB",
+   "from": "yellow",
+   "how": "mix(yellow, white, 0.85) — butter page"
+  },
+  "magenta-tint-92": {
+   "value": "#FEEBF5",
+   "from": "magenta",
+   "how": "mix(magenta, white, 0.92) — blush page"
+  },
+  "magenta-tint-45": {
+   "value": "#F574B7",
+   "from": "magenta",
+   "how": "mix(magenta, white, 0.45) — magenta stroke on navy"
+  },
+  "maroon-shade-45": {
+   "value": "#400214",
+   "from": "maroon",
+   "how": "mix(maroon, black, 0.45)"
+  },
+  "maroon-tint-75": {
+   "value": "#DCC0C8",
+   "from": "maroon",
+   "how": "mix(maroon, white, 0.75) — muted on maroon"
+  },
+  "sky-tint-85": {
+   "value": "#E9F6F8",
+   "from": "sky",
+   "how": "mix(sky, white, 0.85) — pale sky page"
+  },
+  "black-tint-90": {
+   "value": "#E6E6E6",
+   "from": "black",
+   "how": "mix(black, white, 0.90) — neutral page"
+  },
+  "black-tint-12": {
+   "value": "#1F1F1F",
+   "from": "black",
+   "how": "mix(black, white, 0.12) — neutral dark surface"
+  },
+  "black-tint-68": {
+   "value": "#ADADAD",
+   "from": "black",
+   "how": "mix(black, white, 0.68) — muted text on black"
+  },
+  "ink-muted-strong": {
+   "value": "#455A71",
+   "from": "navy",
+   "how": "mix(ink-muted, ink, 0.30) — muted text on translucent HUD glass"
+  },
+  "deep-teal-shade-65": {
+   "value": "#00242C",
+   "from": "deep-teal",
+   "how": "mix(deep-teal, black, 0.65)"
+  },
+  "forest-shade-65": {
+   "value": "#002316",
+   "from": "forest",
+   "how": "mix(forest, black, 0.65)"
+  },
+  "silver-tint-85": {
+   "value": "#F2F2F3",
+   "from": "silver",
+   "how": "mix(silver, white, 0.85) — neutral page"
+  },
+  "deep-purple-tint-30": {
+   "value": "#85609E",
+   "from": "deep-purple",
+   "how": "mix(deep-purple, white, 0.30) — muted text on lavender"
+  },
+  "black-tint-40": {
+   "value": "#666666",
+   "from": "black",
+   "how": "mix(black, white, 0.40) — muted text on white (high contrast)"
+  }
+ },
+ "excluded": {
+  "dark-orange-under-yellow": "label reads #CF1D39, swatch ~#D15526; open question, never used"
+ },
+ "schemes": [
+  {
+   "id": "c1-light",
+   "name": "Olin Blue + Navy, light",
+   "combo": "C1",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy"
+   ],
+   "roles": {
+    "background": "#EEF4F9",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00458C",
+    "on_secondary": "#FFFFFF",
+    "accent": "#00458C",
+    "on_accent": "#FFFFFF",
+    "text": "#0D2A4A",
+    "muted": "#5D6F82",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#00458C",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(238,244,249,0.82)",
+    "scrim_text": "#0D2A4A"
+   },
+   "accent_use": "fill",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [],
+   "dominant": "#009BDF",
+   "accent_hex": "#00458C",
+   "mood": [
+    "calm",
+    "corporate",
+    "clean"
+   ],
+   "celebratory": false,
+   "notes": "Default. Navy carries text, focus and secondary; blue carries the one primary action and headers.",
+   "derived": {
+    "background": {
+     "value": "#EEF4F9",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "muted": {
+     "value": "#5D6F82",
+     "name": "ink-muted",
+     "from": "navy",
+     "how": "existing repo token --ink-muted (desaturated navy grey)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(238,244,249,0.82)",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "scrim_text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    }
+   },
+   "category_colors_ok": true
+  },
+  {
+   "id": "c1-dark",
+   "name": "Olin Blue + Navy, dark",
+   "combo": "C1",
+   "mode": "dark",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy"
+   ],
+   "roles": {
+    "background": "#001F40",
+    "surface": "#00458C",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#FFFFFF",
+    "on_secondary": "#00458C",
+    "accent": "#009BDF",
+    "on_accent": "#FFFFFF",
+    "text": "#FFFFFF",
+    "muted": "#B2C7DC",
+    "danger": "#F4A5B1",
+    "on_danger": "#001F40",
+    "success": "#BBD88C",
+    "focus": "#FFFFFF",
+    "disabled": "rgba(255,255,255,0.38)",
+    "border": "rgba(255,255,255,0.16)",
+    "scrim": "rgba(0,31,64,0.74)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary",
+    "accent"
+   ],
+   "decor": [],
+   "dominant": "#00458C",
+   "accent_hex": "#009BDF",
+   "mood": [
+    "calm",
+    "night"
+   ],
+   "celebratory": false,
+   "notes": "Accent is Olin Blue used as stroke/underline only.",
+   "derived": {
+    "background": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "muted": {
+     "value": "#B2C7DC",
+     "name": "navy-tint-70",
+     "from": "navy",
+     "how": "mix(navy, white, 0.70) — muted text on navy"
+    },
+    "danger": {
+     "value": "#F4A5B1",
+     "name": "red-tint-60",
+     "from": "red",
+     "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+    },
+    "on_danger": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "success": {
+     "value": "#BBD88C",
+     "name": "light-green-tint-40",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.40) — success on dark"
+    },
+    "disabled": {
+     "value": "rgba(255,255,255,0.38)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "border": {
+     "value": "rgba(255,255,255,0.16)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(0,31,64,0.74)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    }
+   },
+   "category_colors_ok": true
+  },
+  {
+   "id": "c2-light",
+   "name": "Blue + Navy + Magenta, light",
+   "combo": "C2",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "magenta"
+   ],
+   "roles": {
+    "background": "#EEF4F9",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00458C",
+    "on_secondary": "#FFFFFF",
+    "accent": "#ED037C",
+    "on_accent": "#FFFFFF",
+    "text": "#0D2A4A",
+    "muted": "#5D6F82",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#00458C",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(238,244,249,0.82)",
+    "scrim_text": "#0D2A4A"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#ED037C"
+   ],
+   "dominant": "#009BDF",
+   "accent_hex": "#ED037C",
+   "mood": [
+    "playful",
+    "bold"
+   ],
+   "celebratory": false,
+   "notes": "Magenta for selection bars, badges and new-item dots (4.3:1 on white: stroke/large only).",
+   "derived": {
+    "background": {
+     "value": "#EEF4F9",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "muted": {
+     "value": "#5D6F82",
+     "name": "ink-muted",
+     "from": "navy",
+     "how": "existing repo token --ink-muted (desaturated navy grey)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(238,244,249,0.82)",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "scrim_text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "c2-dark",
+   "name": "Blue + Navy + Magenta, dark",
+   "combo": "C2",
+   "mode": "dark",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "magenta"
+   ],
+   "roles": {
+    "background": "#001F40",
+    "surface": "#00458C",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#FFFFFF",
+    "on_secondary": "#00458C",
+    "accent": "#F574B7",
+    "on_accent": "#001F40",
+    "text": "#FFFFFF",
+    "muted": "#B2C7DC",
+    "danger": "#F4A5B1",
+    "on_danger": "#001F40",
+    "success": "#BBD88C",
+    "focus": "#FFFFFF",
+    "disabled": "rgba(255,255,255,0.38)",
+    "border": "rgba(255,255,255,0.16)",
+    "scrim": "rgba(0,31,64,0.74)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#ED037C"
+   ],
+   "dominant": "#00458C",
+   "accent_hex": "#ED037C",
+   "mood": [
+    "playful",
+    "night",
+    "bold"
+   ],
+   "celebratory": false,
+   "notes": "Full Magenta only as decoration (rings, circles); the lighter magenta tint for strokes on navy.",
+   "derived": {
+    "background": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "accent": {
+     "value": "#F574B7",
+     "name": "magenta-tint-45",
+     "from": "magenta",
+     "how": "mix(magenta, white, 0.45) — magenta stroke on navy"
+    },
+    "on_accent": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "muted": {
+     "value": "#B2C7DC",
+     "name": "navy-tint-70",
+     "from": "navy",
+     "how": "mix(navy, white, 0.70) — muted text on navy"
+    },
+    "danger": {
+     "value": "#F4A5B1",
+     "name": "red-tint-60",
+     "from": "red",
+     "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+    },
+    "on_danger": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "success": {
+     "value": "#BBD88C",
+     "name": "light-green-tint-40",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.40) — success on dark"
+    },
+    "disabled": {
+     "value": "rgba(255,255,255,0.38)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "border": {
+     "value": "rgba(255,255,255,0.16)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(0,31,64,0.74)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "c3-light",
+   "name": "Blue + Navy + Lime, light",
+   "combo": "C3",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "lime"
+   ],
+   "roles": {
+    "background": "#EEF4F9",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00458C",
+    "on_secondary": "#FFFFFF",
+    "accent": "#C0D028",
+    "on_accent": "#0D2A4A",
+    "text": "#0D2A4A",
+    "muted": "#5D6F82",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#00458C",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(238,244,249,0.82)",
+    "scrim_text": "#0D2A4A"
+   },
+   "accent_use": "fill",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#C0D028"
+   ],
+   "dominant": "#009BDF",
+   "accent_hex": "#C0D028",
+   "mood": [
+    "fresh",
+    "playful",
+    "energetic"
+   ],
+   "celebratory": false,
+   "notes": "Lime is a fill with ink text (never text on white: 1.7:1).",
+   "derived": {
+    "background": {
+     "value": "#EEF4F9",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "on_accent": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "muted": {
+     "value": "#5D6F82",
+     "name": "ink-muted",
+     "from": "navy",
+     "how": "existing repo token --ink-muted (desaturated navy grey)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(238,244,249,0.82)",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "scrim_text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "c3-dark",
+   "name": "Blue + Navy + Lime, dark",
+   "combo": "C3",
+   "mode": "dark",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "lime"
+   ],
+   "roles": {
+    "background": "#001F40",
+    "surface": "#00458C",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#FFFFFF",
+    "on_secondary": "#00458C",
+    "accent": "#C0D028",
+    "on_accent": "#00458C",
+    "text": "#FFFFFF",
+    "muted": "#B2C7DC",
+    "danger": "#F4A5B1",
+    "on_danger": "#001F40",
+    "success": "#BBD88C",
+    "focus": "#FFFFFF",
+    "disabled": "rgba(255,255,255,0.38)",
+    "border": "rgba(255,255,255,0.16)",
+    "scrim": "rgba(0,31,64,0.74)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#C0D028"
+   ],
+   "dominant": "#00458C",
+   "accent_hex": "#C0D028",
+   "mood": [
+    "fresh",
+    "night",
+    "techy"
+   ],
+   "celebratory": false,
+   "notes": "Lime selection bars glow on navy (5.5:1).",
+   "derived": {
+    "background": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "muted": {
+     "value": "#B2C7DC",
+     "name": "navy-tint-70",
+     "from": "navy",
+     "how": "mix(navy, white, 0.70) — muted text on navy"
+    },
+    "danger": {
+     "value": "#F4A5B1",
+     "name": "red-tint-60",
+     "from": "red",
+     "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+    },
+    "on_danger": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "success": {
+     "value": "#BBD88C",
+     "name": "light-green-tint-40",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.40) — success on dark"
+    },
+    "disabled": {
+     "value": "rgba(255,255,255,0.38)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "border": {
+     "value": "rgba(255,255,255,0.16)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(0,31,64,0.74)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "c4-light",
+   "name": "Blue + Navy + Black, light",
+   "combo": "C4",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "black"
+   ],
+   "roles": {
+    "background": "#EEF4F9",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00458C",
+    "on_secondary": "#FFFFFF",
+    "accent": "#000000",
+    "on_accent": "#FFFFFF",
+    "text": "#000000",
+    "muted": "#5D6F82",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#000000",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(238,244,249,0.82)",
+    "scrim_text": "#0D2A4A"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [],
+   "dominant": "#009BDF",
+   "accent_hex": "#000000",
+   "mood": [
+    "serious",
+    "clean",
+    "editorial"
+   ],
+   "celebratory": false,
+   "notes": "",
+   "derived": {
+    "background": {
+     "value": "#EEF4F9",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "muted": {
+     "value": "#5D6F82",
+     "name": "ink-muted",
+     "from": "navy",
+     "how": "existing repo token --ink-muted (desaturated navy grey)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(238,244,249,0.82)",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "scrim_text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    }
+   },
+   "category_colors_ok": true
+  },
+  {
+   "id": "c4-dark",
+   "name": "Blue + Navy + Black, dark",
+   "combo": "C4",
+   "mode": "dark",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "black"
+   ],
+   "roles": {
+    "background": "#000000",
+    "surface": "#1F1F1F",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#FFFFFF",
+    "on_secondary": "#00458C",
+    "accent": "#009BDF",
+    "on_accent": "#FFFFFF",
+    "text": "#FFFFFF",
+    "muted": "#ADADAD",
+    "danger": "#F4A5B1",
+    "on_danger": "#001F40",
+    "success": "#BBD88C",
+    "focus": "#FFFFFF",
+    "disabled": "rgba(255,255,255,0.38)",
+    "border": "rgba(255,255,255,0.16)",
+    "scrim": "rgba(0,31,64,0.74)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [],
+   "dominant": "#000000",
+   "accent_hex": "#009BDF",
+   "mood": [
+    "serious",
+    "night",
+    "cinematic"
+   ],
+   "celebratory": false,
+   "notes": "Black page, near-black panels, navy only in headers.",
+   "derived": {
+    "surface": {
+     "value": "#1F1F1F",
+     "name": "black-tint-12",
+     "from": "black",
+     "how": "mix(black, white, 0.12) — neutral dark surface"
+    },
+    "muted": {
+     "value": "#ADADAD",
+     "name": "black-tint-68",
+     "from": "black",
+     "how": "mix(black, white, 0.68) — muted text on black"
+    },
+    "danger": {
+     "value": "#F4A5B1",
+     "name": "red-tint-60",
+     "from": "red",
+     "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+    },
+    "on_danger": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "success": {
+     "value": "#BBD88C",
+     "name": "light-green-tint-40",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.40) — success on dark"
+    },
+    "disabled": {
+     "value": "rgba(255,255,255,0.38)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "border": {
+     "value": "rgba(255,255,255,0.16)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(0,31,64,0.74)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    }
+   },
+   "category_colors_ok": true
+  },
+  {
+   "id": "c5-light",
+   "name": "Blue + Navy + Magenta + Lime, light",
+   "combo": "C5",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "magenta",
+    "lime"
+   ],
+   "roles": {
+    "background": "#EEF4F9",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00458C",
+    "on_secondary": "#FFFFFF",
+    "accent": "#ED037C",
+    "on_accent": "#FFFFFF",
+    "text": "#0D2A4A",
+    "muted": "#5D6F82",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#00458C",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(238,244,249,0.82)",
+    "scrim_text": "#0D2A4A"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#ED037C",
+    "#C0D028"
+   ],
+   "dominant": "#009BDF",
+   "accent_hex": "#ED037C",
+   "mood": [
+    "playful",
+    "festive"
+   ],
+   "celebratory": false,
+   "notes": "Lime only in decoration (dots, rings).",
+   "derived": {
+    "background": {
+     "value": "#EEF4F9",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "muted": {
+     "value": "#5D6F82",
+     "name": "ink-muted",
+     "from": "navy",
+     "how": "existing repo token --ink-muted (desaturated navy grey)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(238,244,249,0.82)",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "scrim_text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "c5-dark",
+   "name": "Blue + Navy + Magenta + Lime, dark",
+   "combo": "C5",
+   "mode": "dark",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "magenta",
+    "lime"
+   ],
+   "roles": {
+    "background": "#001F40",
+    "surface": "#00458C",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#FFFFFF",
+    "on_secondary": "#00458C",
+    "accent": "#C0D028",
+    "on_accent": "#00458C",
+    "text": "#FFFFFF",
+    "muted": "#B2C7DC",
+    "danger": "#F4A5B1",
+    "on_danger": "#001F40",
+    "success": "#BBD88C",
+    "focus": "#FFFFFF",
+    "disabled": "rgba(255,255,255,0.38)",
+    "border": "rgba(255,255,255,0.16)",
+    "scrim": "rgba(0,31,64,0.74)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#ED037C",
+    "#C0D028"
+   ],
+   "dominant": "#00458C",
+   "accent_hex": "#C0D028",
+   "mood": [
+    "playful",
+    "festive",
+    "night"
+   ],
+   "celebratory": false,
+   "notes": "",
+   "derived": {
+    "background": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "muted": {
+     "value": "#B2C7DC",
+     "name": "navy-tint-70",
+     "from": "navy",
+     "how": "mix(navy, white, 0.70) — muted text on navy"
+    },
+    "danger": {
+     "value": "#F4A5B1",
+     "name": "red-tint-60",
+     "from": "red",
+     "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+    },
+    "on_danger": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "success": {
+     "value": "#BBD88C",
+     "name": "light-green-tint-40",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.40) — success on dark"
+    },
+    "disabled": {
+     "value": "rgba(255,255,255,0.38)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "border": {
+     "value": "rgba(255,255,255,0.16)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(0,31,64,0.74)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "c6-light",
+   "name": "Blue + Navy + Teal + Magenta, light",
+   "combo": "C6",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "teal",
+    "magenta"
+   ],
+   "roles": {
+    "background": "#EEF4F9",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00458C",
+    "on_secondary": "#FFFFFF",
+    "accent": "#26AAA5",
+    "on_accent": "#0D2A4A",
+    "text": "#0D2A4A",
+    "muted": "#5D6F82",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#00458C",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(238,244,249,0.82)",
+    "scrim_text": "#0D2A4A"
+   },
+   "accent_use": "fill",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#26AAA5",
+    "#ED037C"
+   ],
+   "dominant": "#009BDF",
+   "accent_hex": "#26AAA5",
+   "mood": [
+    "fresh",
+    "playful"
+   ],
+   "celebratory": false,
+   "notes": "Teal is a fill with ink text (2.85:1 on white, so never a stroke-only signal on white).",
+   "derived": {
+    "background": {
+     "value": "#EEF4F9",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "on_accent": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "muted": {
+     "value": "#5D6F82",
+     "name": "ink-muted",
+     "from": "navy",
+     "how": "existing repo token --ink-muted (desaturated navy grey)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(238,244,249,0.82)",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "scrim_text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "c6-dark",
+   "name": "Blue + Navy + Teal + Magenta, dark",
+   "combo": "C6",
+   "mode": "dark",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "teal",
+    "magenta"
+   ],
+   "roles": {
+    "background": "#001F40",
+    "surface": "#00458C",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#FFFFFF",
+    "on_secondary": "#00458C",
+    "accent": "#26AAA5",
+    "on_accent": "#001F40",
+    "text": "#FFFFFF",
+    "muted": "#B2C7DC",
+    "danger": "#F4A5B1",
+    "on_danger": "#001F40",
+    "success": "#BBD88C",
+    "focus": "#FFFFFF",
+    "disabled": "rgba(255,255,255,0.38)",
+    "border": "rgba(255,255,255,0.16)",
+    "scrim": "rgba(0,31,64,0.74)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#26AAA5",
+    "#ED037C"
+   ],
+   "dominant": "#00458C",
+   "accent_hex": "#26AAA5",
+   "mood": [
+    "fresh",
+    "night"
+   ],
+   "celebratory": false,
+   "notes": "",
+   "derived": {
+    "background": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "on_accent": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "muted": {
+     "value": "#B2C7DC",
+     "name": "navy-tint-70",
+     "from": "navy",
+     "how": "mix(navy, white, 0.70) — muted text on navy"
+    },
+    "danger": {
+     "value": "#F4A5B1",
+     "name": "red-tint-60",
+     "from": "red",
+     "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+    },
+    "on_danger": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "success": {
+     "value": "#BBD88C",
+     "name": "light-green-tint-40",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.40) — success on dark"
+    },
+    "disabled": {
+     "value": "rgba(255,255,255,0.38)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "border": {
+     "value": "rgba(255,255,255,0.16)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(0,31,64,0.74)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "c7-light",
+   "name": "Blue + Navy + Light green + Deep purple, light",
+   "combo": "C7",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "light-green",
+    "deep-purple"
+   ],
+   "roles": {
+    "background": "#EEF4F9",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#511C74",
+    "on_secondary": "#FFFFFF",
+    "accent": "#8EBE3F",
+    "on_accent": "#0D2A4A",
+    "text": "#0D2A4A",
+    "muted": "#5D6F82",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#00458C",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(238,244,249,0.82)",
+    "scrim_text": "#0D2A4A"
+   },
+   "accent_use": "fill",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#8EBE3F",
+    "#511C74"
+   ],
+   "dominant": "#009BDF",
+   "accent_hex": "#8EBE3F",
+   "mood": [
+    "natural",
+    "calm",
+    "fresh"
+   ],
+   "celebratory": false,
+   "notes": "Deep purple as the secondary (outline) color, 11.9:1 on white.",
+   "derived": {
+    "background": {
+     "value": "#EEF4F9",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "on_accent": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "muted": {
+     "value": "#5D6F82",
+     "name": "ink-muted",
+     "from": "navy",
+     "how": "existing repo token --ink-muted (desaturated navy grey)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(238,244,249,0.82)",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "scrim_text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "c7-dark",
+   "name": "Blue + Navy + Light green + Deep purple, dark",
+   "combo": "C7",
+   "mode": "dark",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "light-green",
+    "deep-purple"
+   ],
+   "roles": {
+    "background": "#200B2E",
+    "surface": "#511C74",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#FFFFFF",
+    "on_secondary": "#00458C",
+    "accent": "#8EBE3F",
+    "on_accent": "#200B2E",
+    "text": "#FFFFFF",
+    "muted": "#E6C5DE",
+    "danger": "#F4A5B1",
+    "on_danger": "#001F40",
+    "success": "#BBD88C",
+    "focus": "#FFFFFF",
+    "disabled": "rgba(255,255,255,0.38)",
+    "border": "rgba(255,255,255,0.16)",
+    "scrim": "rgba(32,11,46,0.76)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#8EBE3F"
+   ],
+   "dominant": "#511C74",
+   "accent_hex": "#8EBE3F",
+   "mood": [
+    "natural",
+    "night",
+    "mysterious"
+   ],
+   "celebratory": false,
+   "notes": "",
+   "derived": {
+    "background": {
+     "value": "#200B2E",
+     "name": "deep-purple-shade-60",
+     "from": "deep-purple",
+     "how": "mix(deep-purple, black, 0.60)"
+    },
+    "on_accent": {
+     "value": "#200B2E",
+     "name": "deep-purple-shade-60",
+     "from": "deep-purple",
+     "how": "mix(deep-purple, black, 0.60)"
+    },
+    "muted": {
+     "value": "#E6C5DE",
+     "name": "orchid-tint-55",
+     "from": "orchid",
+     "how": "mix(orchid, white, 0.55) — muted text on deep purple"
+    },
+    "danger": {
+     "value": "#F4A5B1",
+     "name": "red-tint-60",
+     "from": "red",
+     "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+    },
+    "on_danger": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "success": {
+     "value": "#BBD88C",
+     "name": "light-green-tint-40",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.40) — success on dark"
+    },
+    "disabled": {
+     "value": "rgba(255,255,255,0.38)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "border": {
+     "value": "rgba(255,255,255,0.16)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(32,11,46,0.76)",
+     "name": "deep-purple-shade-60",
+     "from": "deep-purple",
+     "how": "mix(deep-purple, black, 0.60)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "c8-light",
+   "name": "Blue + Navy + Black + Lime, light",
+   "combo": "C8",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "black",
+    "lime"
+   ],
+   "roles": {
+    "background": "#EEF4F9",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00458C",
+    "on_secondary": "#FFFFFF",
+    "accent": "#C0D028",
+    "on_accent": "#000000",
+    "text": "#000000",
+    "muted": "#5D6F82",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#000000",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(238,244,249,0.82)",
+    "scrim_text": "#0D2A4A"
+   },
+   "accent_use": "fill",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#C0D028"
+   ],
+   "dominant": "#009BDF",
+   "accent_hex": "#C0D028",
+   "mood": [
+    "bold",
+    "techy",
+    "sporty"
+   ],
+   "celebratory": false,
+   "notes": "",
+   "derived": {
+    "background": {
+     "value": "#EEF4F9",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "muted": {
+     "value": "#5D6F82",
+     "name": "ink-muted",
+     "from": "navy",
+     "how": "existing repo token --ink-muted (desaturated navy grey)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(238,244,249,0.82)",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "scrim_text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "c8-dark",
+   "name": "Blue + Navy + Black + Lime, dark",
+   "combo": "C8",
+   "mode": "dark",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "black",
+    "lime"
+   ],
+   "roles": {
+    "background": "#000000",
+    "surface": "#1F1F1F",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#FFFFFF",
+    "on_secondary": "#00458C",
+    "accent": "#C0D028",
+    "on_accent": "#000000",
+    "text": "#FFFFFF",
+    "muted": "#ADADAD",
+    "danger": "#F4A5B1",
+    "on_danger": "#001F40",
+    "success": "#BBD88C",
+    "focus": "#FFFFFF",
+    "disabled": "rgba(255,255,255,0.38)",
+    "border": "rgba(255,255,255,0.16)",
+    "scrim": "rgba(0,31,64,0.74)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#C0D028"
+   ],
+   "dominant": "#000000",
+   "accent_hex": "#C0D028",
+   "mood": [
+    "bold",
+    "techy",
+    "night",
+    "sporty"
+   ],
+   "celebratory": false,
+   "notes": "",
+   "derived": {
+    "surface": {
+     "value": "#1F1F1F",
+     "name": "black-tint-12",
+     "from": "black",
+     "how": "mix(black, white, 0.12) — neutral dark surface"
+    },
+    "muted": {
+     "value": "#ADADAD",
+     "name": "black-tint-68",
+     "from": "black",
+     "how": "mix(black, white, 0.68) — muted text on black"
+    },
+    "danger": {
+     "value": "#F4A5B1",
+     "name": "red-tint-60",
+     "from": "red",
+     "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+    },
+    "on_danger": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "success": {
+     "value": "#BBD88C",
+     "name": "light-green-tint-40",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.40) — success on dark"
+    },
+    "disabled": {
+     "value": "rgba(255,255,255,0.38)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "border": {
+     "value": "rgba(255,255,255,0.16)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(0,31,64,0.74)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "c9-light",
+   "name": "Blue + Navy + Teal + Black + Lime, light",
+   "combo": "C9",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "teal",
+    "black",
+    "lime"
+   ],
+   "roles": {
+    "background": "#EEF4F9",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00458C",
+    "on_secondary": "#FFFFFF",
+    "accent": "#26AAA5",
+    "on_accent": "#000000",
+    "text": "#000000",
+    "muted": "#5D6F82",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#000000",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(238,244,249,0.82)",
+    "scrim_text": "#0D2A4A"
+   },
+   "accent_use": "fill",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#26AAA5",
+    "#C0D028"
+   ],
+   "dominant": "#009BDF",
+   "accent_hex": "#26AAA5",
+   "mood": [
+    "festive",
+    "energetic"
+   ],
+   "celebratory": true,
+   "notes": "Four extra colors: celebratory screens only (completion, credits).",
+   "derived": {
+    "background": {
+     "value": "#EEF4F9",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "muted": {
+     "value": "#5D6F82",
+     "name": "ink-muted",
+     "from": "navy",
+     "how": "existing repo token --ink-muted (desaturated navy grey)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(238,244,249,0.82)",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "scrim_text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "c9-dark",
+   "name": "Blue + Navy + Teal + Black + Lime, dark",
+   "combo": "C9",
+   "mode": "dark",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "teal",
+    "black",
+    "lime"
+   ],
+   "roles": {
+    "background": "#000000",
+    "surface": "#00458C",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#FFFFFF",
+    "on_secondary": "#00458C",
+    "accent": "#C0D028",
+    "on_accent": "#000000",
+    "text": "#FFFFFF",
+    "muted": "#B2C7DC",
+    "danger": "#F4A5B1",
+    "on_danger": "#001F40",
+    "success": "#BBD88C",
+    "focus": "#FFFFFF",
+    "disabled": "rgba(255,255,255,0.38)",
+    "border": "rgba(255,255,255,0.16)",
+    "scrim": "rgba(0,31,64,0.74)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#26AAA5",
+    "#C0D028"
+   ],
+   "dominant": "#00458C",
+   "accent_hex": "#C0D028",
+   "mood": [
+    "festive",
+    "night"
+   ],
+   "celebratory": true,
+   "notes": "",
+   "derived": {
+    "muted": {
+     "value": "#B2C7DC",
+     "name": "navy-tint-70",
+     "from": "navy",
+     "how": "mix(navy, white, 0.70) — muted text on navy"
+    },
+    "danger": {
+     "value": "#F4A5B1",
+     "name": "red-tint-60",
+     "from": "red",
+     "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+    },
+    "on_danger": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "success": {
+     "value": "#BBD88C",
+     "name": "light-green-tint-40",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.40) — success on dark"
+    },
+    "disabled": {
+     "value": "rgba(255,255,255,0.38)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "border": {
+     "value": "rgba(255,255,255,0.16)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(0,31,64,0.74)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "c10-light",
+   "name": "Blue + Navy + Magenta + Orange + Lime, light",
+   "combo": "C10",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "magenta",
+    "orange",
+    "lime"
+   ],
+   "roles": {
+    "background": "#EEF4F9",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00458C",
+    "on_secondary": "#FFFFFF",
+    "accent": "#F47920",
+    "on_accent": "#0D2A4A",
+    "text": "#0D2A4A",
+    "muted": "#5D6F82",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#00458C",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(238,244,249,0.82)",
+    "scrim_text": "#0D2A4A"
+   },
+   "accent_use": "fill",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#ED037C",
+    "#F47920",
+    "#C0D028"
+   ],
+   "dominant": "#009BDF",
+   "accent_hex": "#F47920",
+   "mood": [
+    "festive",
+    "warm",
+    "playful"
+   ],
+   "celebratory": true,
+   "notes": "Four extra colors: celebratory screens only.",
+   "derived": {
+    "background": {
+     "value": "#EEF4F9",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "on_accent": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "muted": {
+     "value": "#5D6F82",
+     "name": "ink-muted",
+     "from": "navy",
+     "how": "existing repo token --ink-muted (desaturated navy grey)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(238,244,249,0.82)",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "scrim_text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "c10-dark",
+   "name": "Blue + Navy + Magenta + Orange + Lime, dark",
+   "combo": "C10",
+   "mode": "dark",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "magenta",
+    "orange",
+    "lime"
+   ],
+   "roles": {
+    "background": "#001F40",
+    "surface": "#00458C",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#FFFFFF",
+    "on_secondary": "#00458C",
+    "accent": "#F47920",
+    "on_accent": "#001F40",
+    "text": "#FFFFFF",
+    "muted": "#B2C7DC",
+    "danger": "#F4A5B1",
+    "on_danger": "#001F40",
+    "success": "#BBD88C",
+    "focus": "#FFFFFF",
+    "disabled": "rgba(255,255,255,0.38)",
+    "border": "rgba(255,255,255,0.16)",
+    "scrim": "rgba(0,31,64,0.74)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#ED037C",
+    "#F47920",
+    "#C0D028"
+   ],
+   "dominant": "#00458C",
+   "accent_hex": "#F47920",
+   "mood": [
+    "festive",
+    "warm",
+    "night"
+   ],
+   "celebratory": true,
+   "notes": "",
+   "derived": {
+    "background": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "on_accent": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "muted": {
+     "value": "#B2C7DC",
+     "name": "navy-tint-70",
+     "from": "navy",
+     "how": "mix(navy, white, 0.70) — muted text on navy"
+    },
+    "danger": {
+     "value": "#F4A5B1",
+     "name": "red-tint-60",
+     "from": "red",
+     "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+    },
+    "on_danger": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "success": {
+     "value": "#BBD88C",
+     "name": "light-green-tint-40",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.40) — success on dark"
+    },
+    "disabled": {
+     "value": "rgba(255,255,255,0.38)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "border": {
+     "value": "rgba(255,255,255,0.16)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(0,31,64,0.74)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "hud-light",
+   "name": "HUD, white glass (current look)",
+   "combo": "C1 + categories",
+   "mode": "light",
+   "use": [
+    "hud"
+   ],
+   "context": "hud",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "orange",
+    "yellow"
+   ],
+   "roles": {
+    "background": "rgba(255,255,255,0.9)",
+    "surface": "rgba(255,255,255,0.94)",
+    "primary": "#00458C",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00458C",
+    "on_secondary": "#FFFFFF",
+    "accent": "#00458C",
+    "on_accent": "#FFFFFF",
+    "text": "#0D2A4A",
+    "muted": "#455A71",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#00458C",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(0,31,64,0.32)"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [],
+   "decor": [
+    "#009BDF",
+    "#F47920",
+    "#FFC20E"
+   ],
+   "dominant": "#009BDF",
+   "accent_hex": "#00458C",
+   "mood": [
+    "clean",
+    "calm"
+   ],
+   "celebratory": false,
+   "notes": "Matches src/style.css --panel. Accent is Navy so Orange/Yellow stay category-only (the live interact prompt's orange stripe reuses the traditions color: flagged).",
+   "derived": {
+    "background": {
+     "value": "rgba(255,255,255,0.9)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "surface": {
+     "value": "rgba(255,255,255,0.94)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "muted": {
+     "value": "#455A71",
+     "name": "ink-muted-strong",
+     "from": "navy",
+     "how": "mix(ink-muted, ink, 0.30) — muted text on translucent HUD glass"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(0,31,64,0.32)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    }
+   },
+   "category_colors_ok": true
+  },
+  {
+   "id": "hud-light-snow",
+   "name": "HUD for bright snow days",
+   "combo": "C1 + categories",
+   "mode": "light",
+   "use": [
+    "hud"
+   ],
+   "context": "hud",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "orange",
+    "yellow"
+   ],
+   "roles": {
+    "background": "rgba(255,255,255,0.94)",
+    "surface": "rgba(255,255,255,0.97)",
+    "primary": "#00458C",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00458C",
+    "on_secondary": "#FFFFFF",
+    "accent": "#00458C",
+    "on_accent": "#FFFFFF",
+    "text": "#0D2A4A",
+    "muted": "#455A71",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#00458C",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.3)",
+    "scrim": "rgba(0,31,64,0.4)"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [],
+   "decor": [
+    "#009BDF",
+    "#F47920",
+    "#FFC20E"
+   ],
+   "dominant": "#009BDF",
+   "accent_hex": "#00458C",
+   "mood": [
+    "clean",
+    "winter"
+   ],
+   "celebratory": false,
+   "notes": "On white snow, panels lose their edge: raise border alpha to 0.30 and keep the shadow.",
+   "derived": {
+    "background": {
+     "value": "rgba(255,255,255,0.94)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "surface": {
+     "value": "rgba(255,255,255,0.97)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "muted": {
+     "value": "#455A71",
+     "name": "ink-muted-strong",
+     "from": "navy",
+     "how": "mix(ink-muted, ink, 0.30) — muted text on translucent HUD glass"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.3)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(0,31,64,0.4)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    }
+   },
+   "category_colors_ok": true
+  },
+  {
+   "id": "hud-dark",
+   "name": "HUD, navy glass",
+   "combo": "C1 + categories",
+   "mode": "dark",
+   "use": [
+    "hud"
+   ],
+   "context": "hud",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "orange",
+    "yellow"
+   ],
+   "roles": {
+    "background": "rgba(0,31,64,0.86)",
+    "surface": "rgba(0,48,98,0.9)",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#FFFFFF",
+    "on_secondary": "#00458C",
+    "accent": "#009BDF",
+    "on_accent": "#FFFFFF",
+    "text": "#FFFFFF",
+    "muted": "#B2C7DC",
+    "danger": "#F4A5B1",
+    "on_danger": "#001F40",
+    "success": "#BBD88C",
+    "focus": "#FFFFFF",
+    "disabled": "rgba(255,255,255,0.38)",
+    "border": "rgba(255,255,255,0.16)",
+    "scrim": "rgba(0,31,64,0.74)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary",
+    "accent"
+   ],
+   "decor": [
+    "#009BDF",
+    "#F47920",
+    "#FFC20E"
+   ],
+   "dominant": "#00458C",
+   "accent_hex": "#009BDF",
+   "mood": [
+    "night",
+    "calm"
+   ],
+   "celebratory": false,
+   "notes": "For the 2 AM preset or a dark-HUD setting.",
+   "derived": {
+    "background": {
+     "value": "rgba(0,31,64,0.86)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "surface": {
+     "value": "rgba(0,48,98,0.9)",
+     "name": "navy-shade-30",
+     "from": "navy",
+     "how": "mix(navy, black, 0.30)"
+    },
+    "muted": {
+     "value": "#B2C7DC",
+     "name": "navy-tint-70",
+     "from": "navy",
+     "how": "mix(navy, white, 0.70) — muted text on navy"
+    },
+    "danger": {
+     "value": "#F4A5B1",
+     "name": "red-tint-60",
+     "from": "red",
+     "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+    },
+    "on_danger": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "success": {
+     "value": "#BBD88C",
+     "name": "light-green-tint-40",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.40) — success on dark"
+    },
+    "disabled": {
+     "value": "rgba(255,255,255,0.38)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "border": {
+     "value": "rgba(255,255,255,0.16)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(0,31,64,0.74)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    }
+   },
+   "category_colors_ok": true
+  },
+  {
+   "id": "hud-night",
+   "name": "HUD for 2 AM",
+   "combo": "C1 + categories",
+   "mode": "dark",
+   "use": [
+    "hud"
+   ],
+   "context": "hud",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "orange",
+    "yellow"
+   ],
+   "roles": {
+    "background": "rgba(0,31,64,0.8)",
+    "surface": "rgba(0,31,64,0.9)",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#FFFFFF",
+    "on_secondary": "#00458C",
+    "accent": "#009BDF",
+    "on_accent": "#FFFFFF",
+    "text": "#FFFFFF",
+    "muted": "#B2C7DC",
+    "danger": "#F4A5B1",
+    "on_danger": "#001F40",
+    "success": "#BBD88C",
+    "focus": "#FFFFFF",
+    "disabled": "rgba(255,255,255,0.38)",
+    "border": "rgba(0,155,223,0.45)",
+    "scrim": "rgba(0,31,64,0.74)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary",
+    "accent"
+   ],
+   "decor": [
+    "#009BDF",
+    "#F47920",
+    "#FFC20E"
+   ],
+   "dominant": "#001F40",
+   "accent_hex": "#009BDF",
+   "mood": [
+    "night"
+   ],
+   "celebratory": false,
+   "notes": "Blue-tinted border keeps panel edges visible against a dark sky.",
+   "derived": {
+    "background": {
+     "value": "rgba(0,31,64,0.8)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "surface": {
+     "value": "rgba(0,31,64,0.9)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "muted": {
+     "value": "#B2C7DC",
+     "name": "navy-tint-70",
+     "from": "navy",
+     "how": "mix(navy, white, 0.70) — muted text on navy"
+    },
+    "danger": {
+     "value": "#F4A5B1",
+     "name": "red-tint-60",
+     "from": "red",
+     "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+    },
+    "on_danger": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "success": {
+     "value": "#BBD88C",
+     "name": "light-green-tint-40",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.40) — success on dark"
+    },
+    "disabled": {
+     "value": "rgba(255,255,255,0.38)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "border": {
+     "value": "rgba(0,155,223,0.45)",
+     "from": "olin-blue",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(0,31,64,0.74)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    }
+   },
+   "category_colors_ok": true
+  },
+  {
+   "id": "hud-high-contrast",
+   "name": "HUD, high contrast",
+   "combo": "C4",
+   "mode": "light",
+   "use": [
+    "hud",
+    "menu",
+    "modal"
+   ],
+   "context": "hud",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "black"
+   ],
+   "roles": {
+    "background": "#FFFFFF",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00458C",
+    "on_secondary": "#FFFFFF",
+    "accent": "#000000",
+    "on_accent": "#FFFFFF",
+    "text": "#000000",
+    "muted": "#666666",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#000000",
+    "disabled": "#A7A9AC",
+    "border": "#000000",
+    "scrim": "rgba(0,0,0,0.6)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [],
+   "dominant": "#000000",
+   "accent_hex": "#009BDF",
+   "mood": [
+    "accessible"
+   ],
+   "celebratory": false,
+   "notes": "Opaque panels, black text and borders. For a high-contrast setting.",
+   "derived": {
+    "muted": {
+     "value": "#666666",
+     "name": "black-tint-40",
+     "from": "black",
+     "how": "mix(black, white, 0.40) — muted text on white (high contrast)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "scrim": {
+     "value": "rgba(0,0,0,0.6)",
+     "from": "black",
+     "how": "brand/white color at alpha"
+    }
+   },
+   "category_colors_ok": true
+  },
+  {
+   "id": "menu-over-scene-light",
+   "name": "Pause menu, light card over navy scrim",
+   "combo": "C1",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy"
+   ],
+   "roles": {
+    "background": "#EEF4F9",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00458C",
+    "on_secondary": "#FFFFFF",
+    "accent": "#00458C",
+    "on_accent": "#FFFFFF",
+    "text": "#0D2A4A",
+    "muted": "#5D6F82",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#00458C",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(0,31,64,0.62)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "fill",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [],
+   "dominant": "#009BDF",
+   "accent_hex": "#00458C",
+   "mood": [
+    "calm",
+    "clean"
+   ],
+   "celebratory": false,
+   "notes": "Scrim heavy enough that white text on it passes over snow (the hard case).",
+   "derived": {
+    "background": {
+     "value": "#EEF4F9",
+     "name": "mist",
+     "from": "olin-blue",
+     "how": "existing repo token --olin-mist (very pale Olin Blue tint)"
+    },
+    "text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "muted": {
+     "value": "#5D6F82",
+     "name": "ink-muted",
+     "from": "navy",
+     "how": "existing repo token --ink-muted (desaturated navy grey)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(0,31,64,0.62)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    }
+   },
+   "category_colors_ok": true
+  },
+  {
+   "id": "menu-over-scene-dark",
+   "name": "Pause menu, navy card over navy scrim",
+   "combo": "C1",
+   "mode": "dark",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy"
+   ],
+   "roles": {
+    "background": "#001F40",
+    "surface": "#003062",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#FFFFFF",
+    "on_secondary": "#00458C",
+    "accent": "#009BDF",
+    "on_accent": "#FFFFFF",
+    "text": "#FFFFFF",
+    "muted": "#B2C7DC",
+    "danger": "#F4A5B1",
+    "on_danger": "#001F40",
+    "success": "#BBD88C",
+    "focus": "#FFFFFF",
+    "disabled": "rgba(255,255,255,0.38)",
+    "border": "rgba(255,255,255,0.16)",
+    "scrim": "rgba(0,31,64,0.74)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary",
+    "accent"
+   ],
+   "decor": [],
+   "dominant": "#00458C",
+   "accent_hex": "#009BDF",
+   "mood": [
+    "calm",
+    "night"
+   ],
+   "celebratory": false,
+   "notes": "",
+   "derived": {
+    "background": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "surface": {
+     "value": "#003062",
+     "name": "navy-shade-30",
+     "from": "navy",
+     "how": "mix(navy, black, 0.30)"
+    },
+    "muted": {
+     "value": "#B2C7DC",
+     "name": "navy-tint-70",
+     "from": "navy",
+     "how": "mix(navy, white, 0.70) — muted text on navy"
+    },
+    "danger": {
+     "value": "#F4A5B1",
+     "name": "red-tint-60",
+     "from": "red",
+     "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+    },
+    "on_danger": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "success": {
+     "value": "#BBD88C",
+     "name": "light-green-tint-40",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.40) — success on dark"
+    },
+    "disabled": {
+     "value": "rgba(255,255,255,0.38)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "border": {
+     "value": "rgba(255,255,255,0.16)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(0,31,64,0.74)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    }
+   },
+   "category_colors_ok": true
+  },
+  {
+   "id": "purple-gold-dark",
+   "name": "Deep purple with gold accents, dark",
+   "combo": "extended",
+   "mode": "dark",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "deep-purple",
+    "purple",
+    "yellow"
+   ],
+   "roles": {
+    "background": "#200B2E",
+    "surface": "#511C74",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#FFFFFF",
+    "on_secondary": "#511C74",
+    "accent": "#FFC20E",
+    "on_accent": "#200B2E",
+    "text": "#FFFFFF",
+    "muted": "#E6C5DE",
+    "danger": "#F4A5B1",
+    "on_danger": "#001F40",
+    "success": "#BBD88C",
+    "focus": "#FFC20E",
+    "disabled": "rgba(255,255,255,0.38)",
+    "border": "rgba(199,126,181,0.35)",
+    "scrim": "rgba(32,11,46,0.78)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#7B5AA6",
+    "#FFC20E"
+   ],
+   "dominant": "#511C74",
+   "accent_hex": "#FFC20E",
+   "mood": [
+    "regal",
+    "night",
+    "celebratory"
+   ],
+   "celebratory": false,
+   "notes": "Orchid/Deep purple is one family; Purple decor counts as a second. Olin Blue stays the primary button.",
+   "derived": {
+    "background": {
+     "value": "#200B2E",
+     "name": "deep-purple-shade-60",
+     "from": "deep-purple",
+     "how": "mix(deep-purple, black, 0.60)"
+    },
+    "on_accent": {
+     "value": "#200B2E",
+     "name": "deep-purple-shade-60",
+     "from": "deep-purple",
+     "how": "mix(deep-purple, black, 0.60)"
+    },
+    "muted": {
+     "value": "#E6C5DE",
+     "name": "orchid-tint-55",
+     "from": "orchid",
+     "how": "mix(orchid, white, 0.55) — muted text on deep purple"
+    },
+    "danger": {
+     "value": "#F4A5B1",
+     "name": "red-tint-60",
+     "from": "red",
+     "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+    },
+    "on_danger": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "success": {
+     "value": "#BBD88C",
+     "name": "light-green-tint-40",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.40) — success on dark"
+    },
+    "disabled": {
+     "value": "rgba(255,255,255,0.38)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "border": {
+     "value": "rgba(199,126,181,0.35)",
+     "from": "orchid",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(32,11,46,0.78)",
+     "name": "deep-purple-shade-60",
+     "from": "deep-purple",
+     "how": "mix(deep-purple, black, 0.60)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "purple-gold-light",
+   "name": "Purple with gold accents, light",
+   "combo": "extended",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "deep-purple",
+    "purple",
+    "yellow"
+   ],
+   "roles": {
+    "background": "#F4F2F8",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#7B5AA6",
+    "on_secondary": "#FFFFFF",
+    "accent": "#FFC20E",
+    "on_accent": "#200B2E",
+    "text": "#200B2E",
+    "muted": "#85609E",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#511C74",
+    "disabled": "#A7A9AC",
+    "border": "rgba(123,90,166,0.18)",
+    "scrim": "rgba(244,242,248,0.84)",
+    "scrim_text": "#200B2E"
+   },
+   "accent_use": "fill",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#511C74",
+    "#FFC20E"
+   ],
+   "dominant": "#7B5AA6",
+   "accent_hex": "#FFC20E",
+   "mood": [
+    "regal",
+    "playful"
+   ],
+   "celebratory": false,
+   "notes": "Header band in Deep purple, gold for selected/new.",
+   "derived": {
+    "background": {
+     "value": "#F4F2F8",
+     "name": "purple-tint-92",
+     "from": "purple",
+     "how": "mix(purple, white, 0.92) — lavender page"
+    },
+    "on_accent": {
+     "value": "#200B2E",
+     "name": "deep-purple-shade-60",
+     "from": "deep-purple",
+     "how": "mix(deep-purple, black, 0.60)"
+    },
+    "text": {
+     "value": "#200B2E",
+     "name": "deep-purple-shade-60",
+     "from": "deep-purple",
+     "how": "mix(deep-purple, black, 0.60)"
+    },
+    "muted": {
+     "value": "#85609E",
+     "name": "deep-purple-tint-30",
+     "from": "deep-purple",
+     "how": "mix(deep-purple, white, 0.30) — muted text on lavender"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(123,90,166,0.18)",
+     "from": "purple",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(244,242,248,0.84)",
+     "name": "purple-tint-92",
+     "from": "purple",
+     "how": "mix(purple, white, 0.92) — lavender page"
+    },
+    "scrim_text": {
+     "value": "#200B2E",
+     "name": "deep-purple-shade-60",
+     "from": "deep-purple",
+     "how": "mix(deep-purple, black, 0.60)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "teal-light",
+   "name": "Teal, light",
+   "combo": "extended",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "teal"
+   ],
+   "roles": {
+    "background": "#E9F6F6",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00677E",
+    "on_secondary": "#FFFFFF",
+    "accent": "#26AAA5",
+    "on_accent": "#0D2A4A",
+    "text": "#0D2A4A",
+    "muted": "#5D6F82",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#00458C",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(233,246,246,0.84)",
+    "scrim_text": "#0D2A4A"
+   },
+   "accent_use": "fill",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#26AAA5"
+   ],
+   "dominant": "#26AAA5",
+   "accent_hex": "#26AAA5",
+   "mood": [
+    "fresh",
+    "calm",
+    "aquatic"
+   ],
+   "celebratory": false,
+   "notes": "",
+   "derived": {
+    "background": {
+     "value": "#E9F6F6",
+     "name": "teal-tint-90",
+     "from": "teal",
+     "how": "mix(teal, white, 0.90) — pale teal page"
+    },
+    "on_accent": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "muted": {
+     "value": "#5D6F82",
+     "name": "ink-muted",
+     "from": "navy",
+     "how": "existing repo token --ink-muted (desaturated navy grey)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(233,246,246,0.84)",
+     "name": "teal-tint-90",
+     "from": "teal",
+     "how": "mix(teal, white, 0.90) — pale teal page"
+    },
+    "scrim_text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "teal-dark",
+   "name": "Deep teal, dark",
+   "combo": "extended",
+   "mode": "dark",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "teal",
+    "lime"
+   ],
+   "roles": {
+    "background": "#00242C",
+    "surface": "#003945",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#FFFFFF",
+    "on_secondary": "#00458C",
+    "accent": "#C0D028",
+    "on_accent": "#003945",
+    "text": "#FFFFFF",
+    "muted": "#B2D1D8",
+    "danger": "#F4A5B1",
+    "on_danger": "#001F40",
+    "success": "#BBD88C",
+    "focus": "#FFFFFF",
+    "disabled": "rgba(255,255,255,0.38)",
+    "border": "rgba(255,255,255,0.16)",
+    "scrim": "rgba(0,36,44,0.78)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#26AAA5",
+    "#C0D028"
+   ],
+   "dominant": "#00677E",
+   "accent_hex": "#C0D028",
+   "mood": [
+    "aquatic",
+    "night",
+    "techy"
+   ],
+   "celebratory": false,
+   "notes": "",
+   "derived": {
+    "background": {
+     "value": "#00242C",
+     "name": "deep-teal-shade-65",
+     "from": "deep-teal",
+     "how": "mix(deep-teal, black, 0.65)"
+    },
+    "surface": {
+     "value": "#003945",
+     "name": "deep-teal-shade-45",
+     "from": "deep-teal",
+     "how": "mix(deep-teal, black, 0.45)"
+    },
+    "on_accent": {
+     "value": "#003945",
+     "name": "deep-teal-shade-45",
+     "from": "deep-teal",
+     "how": "mix(deep-teal, black, 0.45)"
+    },
+    "muted": {
+     "value": "#B2D1D8",
+     "name": "deep-teal-tint-70",
+     "from": "deep-teal",
+     "how": "mix(deep-teal, white, 0.70) — muted on deep teal"
+    },
+    "danger": {
+     "value": "#F4A5B1",
+     "name": "red-tint-60",
+     "from": "red",
+     "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+    },
+    "on_danger": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "success": {
+     "value": "#BBD88C",
+     "name": "light-green-tint-40",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.40) — success on dark"
+    },
+    "disabled": {
+     "value": "rgba(255,255,255,0.38)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "border": {
+     "value": "rgba(255,255,255,0.16)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(0,36,44,0.78)",
+     "name": "deep-teal-shade-65",
+     "from": "deep-teal",
+     "how": "mix(deep-teal, black, 0.65)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "green-light",
+   "name": "Light green, light",
+   "combo": "extended",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "light-green"
+   ],
+   "roles": {
+    "background": "#F1F7E8",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00653E",
+    "on_secondary": "#FFFFFF",
+    "accent": "#8EBE3F",
+    "on_accent": "#0D2A4A",
+    "text": "#0D2A4A",
+    "muted": "#5D6F82",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#00458C",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(241,247,232,0.84)",
+    "scrim_text": "#0D2A4A"
+   },
+   "accent_use": "fill",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#8EBE3F"
+   ],
+   "dominant": "#8EBE3F",
+   "accent_hex": "#8EBE3F",
+   "mood": [
+    "natural",
+    "spring",
+    "fresh"
+   ],
+   "celebratory": false,
+   "notes": "Success uses a check icon + label so it stays distinct from the green theme.",
+   "derived": {
+    "background": {
+     "value": "#F1F7E8",
+     "name": "light-green-tint-88",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.88) — pale green page"
+    },
+    "on_accent": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "muted": {
+     "value": "#5D6F82",
+     "name": "ink-muted",
+     "from": "navy",
+     "how": "existing repo token --ink-muted (desaturated navy grey)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(241,247,232,0.84)",
+     "name": "light-green-tint-88",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.88) — pale green page"
+    },
+    "scrim_text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "forest-dark",
+   "name": "Forest, dark",
+   "combo": "extended",
+   "mode": "dark",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "light-green",
+    "yellow"
+   ],
+   "roles": {
+    "background": "#002316",
+    "surface": "#003822",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#FFFFFF",
+    "on_secondary": "#00458C",
+    "accent": "#FFC20E",
+    "on_accent": "#002316",
+    "text": "#FFFFFF",
+    "muted": "#B2D1C5",
+    "danger": "#F4A5B1",
+    "on_danger": "#001F40",
+    "success": "#BBD88C",
+    "focus": "#FFFFFF",
+    "disabled": "rgba(255,255,255,0.38)",
+    "border": "rgba(255,255,255,0.16)",
+    "scrim": "rgba(0,35,22,0.78)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#8EBE3F",
+    "#FFC20E"
+   ],
+   "dominant": "#00653E",
+   "accent_hex": "#FFC20E",
+   "mood": [
+    "natural",
+    "earthy",
+    "night"
+   ],
+   "celebratory": false,
+   "notes": "",
+   "derived": {
+    "background": {
+     "value": "#002316",
+     "name": "forest-shade-65",
+     "from": "forest",
+     "how": "mix(forest, black, 0.65)"
+    },
+    "surface": {
+     "value": "#003822",
+     "name": "forest-shade-45",
+     "from": "forest",
+     "how": "mix(forest, black, 0.45)"
+    },
+    "on_accent": {
+     "value": "#002316",
+     "name": "forest-shade-65",
+     "from": "forest",
+     "how": "mix(forest, black, 0.65)"
+    },
+    "muted": {
+     "value": "#B2D1C5",
+     "name": "forest-tint-70",
+     "from": "forest",
+     "how": "mix(forest, white, 0.70) — muted on forest"
+    },
+    "danger": {
+     "value": "#F4A5B1",
+     "name": "red-tint-60",
+     "from": "red",
+     "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+    },
+    "on_danger": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "success": {
+     "value": "#BBD88C",
+     "name": "light-green-tint-40",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.40) — success on dark"
+    },
+    "disabled": {
+     "value": "rgba(255,255,255,0.38)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "border": {
+     "value": "rgba(255,255,255,0.16)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(0,35,22,0.78)",
+     "name": "forest-shade-65",
+     "from": "forest",
+     "how": "mix(forest, black, 0.65)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "orange-warm-light",
+   "name": "Orange and yellow, warm light",
+   "combo": "extended",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "orange",
+    "yellow"
+   ],
+   "roles": {
+    "background": "#FEF2E9",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00458C",
+    "on_secondary": "#FFFFFF",
+    "accent": "#F47920",
+    "on_accent": "#0D2A4A",
+    "text": "#0D2A4A",
+    "muted": "#5D6F82",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#00458C",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(254,242,233,0.84)",
+    "scrim_text": "#0D2A4A"
+   },
+   "accent_use": "fill",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#F47920",
+    "#FFC20E"
+   ],
+   "dominant": "#F47920",
+   "accent_hex": "#FFC20E",
+   "mood": [
+    "warm",
+    "autumn",
+    "playful"
+   ],
+   "celebratory": false,
+   "notes": "Autumn feel; same hues as the HUD category set.",
+   "derived": {
+    "background": {
+     "value": "#FEF2E9",
+     "name": "orange-tint-90",
+     "from": "orange",
+     "how": "mix(orange, white, 0.90) — warm page"
+    },
+    "on_accent": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "muted": {
+     "value": "#5D6F82",
+     "name": "ink-muted",
+     "from": "navy",
+     "how": "existing repo token --ink-muted (desaturated navy grey)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(254,242,233,0.84)",
+     "name": "orange-tint-90",
+     "from": "orange",
+     "how": "mix(orange, white, 0.90) — warm page"
+    },
+    "scrim_text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "yellow-sunny-light",
+   "name": "Sunny yellow, light",
+   "combo": "extended",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "yellow"
+   ],
+   "roles": {
+    "background": "#FFF6DB",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00458C",
+    "on_secondary": "#FFFFFF",
+    "accent": "#FFC20E",
+    "on_accent": "#0D2A4A",
+    "text": "#0D2A4A",
+    "muted": "#5D6F82",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#00458C",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(255,246,219,0.84)",
+    "scrim_text": "#0D2A4A"
+   },
+   "accent_use": "fill",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#FFC20E"
+   ],
+   "dominant": "#FFC20E",
+   "accent_hex": "#FFC20E",
+   "mood": [
+    "sunny",
+    "playful",
+    "warm"
+   ],
+   "celebratory": false,
+   "notes": "",
+   "derived": {
+    "background": {
+     "value": "#FFF6DB",
+     "name": "yellow-tint-85",
+     "from": "yellow",
+     "how": "mix(yellow, white, 0.85) — butter page"
+    },
+    "on_accent": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "muted": {
+     "value": "#5D6F82",
+     "name": "ink-muted",
+     "from": "navy",
+     "how": "existing repo token --ink-muted (desaturated navy grey)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(255,246,219,0.84)",
+     "name": "yellow-tint-85",
+     "from": "yellow",
+     "how": "mix(yellow, white, 0.85) — butter page"
+    },
+    "scrim_text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "magenta-pop-light",
+   "name": "Magenta pop, light",
+   "combo": "extended",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "magenta",
+    "orange"
+   ],
+   "roles": {
+    "background": "#FEEBF5",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00458C",
+    "on_secondary": "#FFFFFF",
+    "accent": "#ED037C",
+    "on_accent": "#FFFFFF",
+    "text": "#0D2A4A",
+    "muted": "#5D6F82",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#00458C",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(254,235,245,0.84)",
+    "scrim_text": "#0D2A4A"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#ED037C",
+    "#F47920"
+   ],
+   "dominant": "#ED037C",
+   "accent_hex": "#F47920",
+   "mood": [
+    "playful",
+    "bold",
+    "pop"
+   ],
+   "celebratory": false,
+   "notes": "Danger darkened so it isn't confused with the magenta theme; always iconed.",
+   "derived": {
+    "background": {
+     "value": "#FEEBF5",
+     "name": "magenta-tint-92",
+     "from": "magenta",
+     "how": "mix(magenta, white, 0.92) — blush page"
+    },
+    "text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "muted": {
+     "value": "#5D6F82",
+     "name": "ink-muted",
+     "from": "navy",
+     "how": "existing repo token --ink-muted (desaturated navy grey)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(254,235,245,0.84)",
+     "name": "magenta-tint-92",
+     "from": "magenta",
+     "how": "mix(magenta, white, 0.92) — blush page"
+    },
+    "scrim_text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "magenta-pop-dark",
+   "name": "Magenta on navy, dark",
+   "combo": "extended",
+   "mode": "dark",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "magenta",
+    "yellow"
+   ],
+   "roles": {
+    "background": "#001F40",
+    "surface": "#00458C",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#FFFFFF",
+    "on_secondary": "#00458C",
+    "accent": "#F574B7",
+    "on_accent": "#001F40",
+    "text": "#FFFFFF",
+    "muted": "#B2C7DC",
+    "danger": "#F4A5B1",
+    "on_danger": "#001F40",
+    "success": "#BBD88C",
+    "focus": "#FFC20E",
+    "disabled": "rgba(255,255,255,0.38)",
+    "border": "rgba(255,255,255,0.16)",
+    "scrim": "rgba(0,31,64,0.74)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#ED037C",
+    "#FFC20E"
+   ],
+   "dominant": "#ED037C",
+   "accent_hex": "#FFC20E",
+   "mood": [
+    "playful",
+    "night",
+    "pop"
+   ],
+   "celebratory": false,
+   "notes": "",
+   "derived": {
+    "background": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "accent": {
+     "value": "#F574B7",
+     "name": "magenta-tint-45",
+     "from": "magenta",
+     "how": "mix(magenta, white, 0.45) — magenta stroke on navy"
+    },
+    "on_accent": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "muted": {
+     "value": "#B2C7DC",
+     "name": "navy-tint-70",
+     "from": "navy",
+     "how": "mix(navy, white, 0.70) — muted text on navy"
+    },
+    "danger": {
+     "value": "#F4A5B1",
+     "name": "red-tint-60",
+     "from": "red",
+     "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+    },
+    "on_danger": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "success": {
+     "value": "#BBD88C",
+     "name": "light-green-tint-40",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.40) — success on dark"
+    },
+    "disabled": {
+     "value": "rgba(255,255,255,0.38)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "border": {
+     "value": "rgba(255,255,255,0.16)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(0,31,64,0.74)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "maroon-dark",
+   "name": "Maroon and red, dark",
+   "combo": "extended",
+   "mode": "dark",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "red",
+    "orange"
+   ],
+   "roles": {
+    "background": "#400214",
+    "surface": "#750324",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#FFFFFF",
+    "on_secondary": "#00458C",
+    "accent": "#F47920",
+    "on_accent": "#400214",
+    "text": "#FFFFFF",
+    "muted": "#DCC0C8",
+    "danger": "#F4A5B1",
+    "on_danger": "#001F40",
+    "success": "#BBD88C",
+    "focus": "#FFFFFF",
+    "disabled": "rgba(255,255,255,0.38)",
+    "border": "rgba(255,255,255,0.16)",
+    "scrim": "rgba(64,2,20,0.78)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#E31D3C",
+    "#F47920"
+   ],
+   "dominant": "#750324",
+   "accent_hex": "#F47920",
+   "mood": [
+    "warm",
+    "dramatic",
+    "night"
+   ],
+   "celebratory": false,
+   "notes": "Theme is red family, so danger must lean on icon + label (⚠ Reset) more than color.",
+   "derived": {
+    "background": {
+     "value": "#400214",
+     "name": "maroon-shade-45",
+     "from": "maroon",
+     "how": "mix(maroon, black, 0.45)"
+    },
+    "on_accent": {
+     "value": "#400214",
+     "name": "maroon-shade-45",
+     "from": "maroon",
+     "how": "mix(maroon, black, 0.45)"
+    },
+    "muted": {
+     "value": "#DCC0C8",
+     "name": "maroon-tint-75",
+     "from": "maroon",
+     "how": "mix(maroon, white, 0.75) — muted on maroon"
+    },
+    "danger": {
+     "value": "#F4A5B1",
+     "name": "red-tint-60",
+     "from": "red",
+     "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+    },
+    "on_danger": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "success": {
+     "value": "#BBD88C",
+     "name": "light-green-tint-40",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.40) — success on dark"
+    },
+    "disabled": {
+     "value": "rgba(255,255,255,0.38)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "border": {
+     "value": "rgba(255,255,255,0.16)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(64,2,20,0.78)",
+     "name": "maroon-shade-45",
+     "from": "maroon",
+     "how": "mix(maroon, black, 0.45)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "sky-light",
+   "name": "Sky, airy light",
+   "combo": "extended",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "sky"
+   ],
+   "roles": {
+    "background": "#E9F6F8",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00458C",
+    "on_secondary": "#FFFFFF",
+    "accent": "#6BC1D3",
+    "on_accent": "#0D2A4A",
+    "text": "#0D2A4A",
+    "muted": "#5D6F82",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#00458C",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(233,246,248,0.84)",
+    "scrim_text": "#0D2A4A"
+   },
+   "accent_use": "fill",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#6BC1D3"
+   ],
+   "dominant": "#6BC1D3",
+   "accent_hex": "#6BC1D3",
+   "mood": [
+    "airy",
+    "calm",
+    "winter"
+   ],
+   "celebratory": false,
+   "notes": "",
+   "derived": {
+    "background": {
+     "value": "#E9F6F8",
+     "name": "sky-tint-85",
+     "from": "sky",
+     "how": "mix(sky, white, 0.85) — pale sky page"
+    },
+    "on_accent": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "muted": {
+     "value": "#5D6F82",
+     "name": "ink-muted",
+     "from": "navy",
+     "how": "existing repo token --ink-muted (desaturated navy grey)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(233,246,248,0.84)",
+     "name": "sky-tint-85",
+     "from": "sky",
+     "how": "mix(sky, white, 0.85) — pale sky page"
+    },
+    "scrim_text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "orchid-light",
+   "name": "Orchid, soft light",
+   "combo": "extended",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "orchid"
+   ],
+   "roles": {
+    "background": "#F4F2F8",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#511C74",
+    "on_secondary": "#FFFFFF",
+    "accent": "#C77EB5",
+    "on_accent": "#0D2A4A",
+    "text": "#0D2A4A",
+    "muted": "#5D6F82",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#00458C",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(244,242,248,0.84)",
+    "scrim_text": "#0D2A4A"
+   },
+   "accent_use": "fill",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [
+    "#C77EB5"
+   ],
+   "dominant": "#C77EB5",
+   "accent_hex": "#C77EB5",
+   "mood": [
+    "soft",
+    "playful",
+    "pastel"
+   ],
+   "celebratory": false,
+   "notes": "",
+   "derived": {
+    "background": {
+     "value": "#F4F2F8",
+     "name": "purple-tint-92",
+     "from": "purple",
+     "how": "mix(purple, white, 0.92) — lavender page"
+    },
+    "on_accent": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "muted": {
+     "value": "#5D6F82",
+     "name": "ink-muted",
+     "from": "navy",
+     "how": "existing repo token --ink-muted (desaturated navy grey)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(244,242,248,0.84)",
+     "name": "purple-tint-92",
+     "from": "purple",
+     "how": "mix(purple, white, 0.92) — lavender page"
+    },
+    "scrim_text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    }
+   },
+   "category_colors_ok": false
+  },
+  {
+   "id": "silver-neutral-light",
+   "name": "Silver neutral, light",
+   "combo": "extended",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy"
+   ],
+   "roles": {
+    "background": "#F2F2F3",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00458C",
+    "on_secondary": "#FFFFFF",
+    "accent": "#00458C",
+    "on_accent": "#FFFFFF",
+    "text": "#0D2A4A",
+    "muted": "#5D6F82",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#00458C",
+    "disabled": "#A7A9AC",
+    "border": "rgba(0,69,140,0.14)",
+    "scrim": "rgba(242,242,243,0.84)",
+    "scrim_text": "#0D2A4A"
+   },
+   "accent_use": "fill",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [],
+   "dominant": "#A7A9AC",
+   "accent_hex": "#009BDF",
+   "mood": [
+    "minimal",
+    "neutral",
+    "clean"
+   ],
+   "celebratory": false,
+   "notes": "Mostly neutral; Olin Blue is the only saturated color.",
+   "derived": {
+    "background": {
+     "value": "#F2F2F3",
+     "name": "silver-tint-85",
+     "from": "silver",
+     "how": "mix(silver, white, 0.85) — neutral page"
+    },
+    "text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    },
+    "muted": {
+     "value": "#5D6F82",
+     "name": "ink-muted",
+     "from": "navy",
+     "how": "existing repo token --ink-muted (desaturated navy grey)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "border": {
+     "value": "rgba(0,69,140,0.14)",
+     "from": "navy",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(242,242,243,0.84)",
+     "name": "silver-tint-85",
+     "from": "silver",
+     "how": "mix(silver, white, 0.85) — neutral page"
+    },
+    "scrim_text": {
+     "value": "#0D2A4A",
+     "name": "ink",
+     "from": "navy",
+     "how": "existing repo token --olin-ink (navy darkened toward black)"
+    }
+   },
+   "category_colors_ok": true
+  },
+  {
+   "id": "mono-black-white",
+   "name": "Black and white, high contrast",
+   "combo": "C4",
+   "mode": "light",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy",
+    "black"
+   ],
+   "roles": {
+    "background": "#E6E6E6",
+    "surface": "#FFFFFF",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#00458C",
+    "on_secondary": "#FFFFFF",
+    "accent": "#000000",
+    "on_accent": "#FFFFFF",
+    "text": "#000000",
+    "muted": "#666666",
+    "danger": "#B61730",
+    "on_danger": "#FFFFFF",
+    "success": "#00653E",
+    "focus": "#000000",
+    "disabled": "#A7A9AC",
+    "border": "#000000",
+    "scrim": "rgba(0,0,0,0.62)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary"
+   ],
+   "decor": [],
+   "dominant": "#000000",
+   "accent_hex": "#009BDF",
+   "mood": [
+    "accessible",
+    "minimal",
+    "editorial"
+   ],
+   "celebratory": false,
+   "notes": "",
+   "derived": {
+    "background": {
+     "value": "#E6E6E6",
+     "name": "black-tint-90",
+     "from": "black",
+     "how": "mix(black, white, 0.90) — neutral page"
+    },
+    "muted": {
+     "value": "#666666",
+     "name": "black-tint-40",
+     "from": "black",
+     "how": "mix(black, white, 0.40) — muted text on white (high contrast)"
+    },
+    "danger": {
+     "value": "#B61730",
+     "name": "red-shade-20",
+     "from": "red",
+     "how": "mix(red, black, 0.20) — danger text on tinted light surfaces"
+    },
+    "scrim": {
+     "value": "rgba(0,0,0,0.62)",
+     "from": "black",
+     "how": "brand/white color at alpha"
+    }
+   },
+   "category_colors_ok": true
+  },
+  {
+   "id": "navy-website-dark",
+   "name": "Navy panels, blue titles (olin.edu style)",
+   "combo": "C1",
+   "mode": "dark",
+   "use": [
+    "menu",
+    "modal"
+   ],
+   "context": "menu",
+   "hues": [
+    "olin-blue",
+    "navy"
+   ],
+   "roles": {
+    "background": "#001F40",
+    "surface": "#00458C",
+    "primary": "#009BDF",
+    "on_primary": "#FFFFFF",
+    "secondary": "#CCEBF9",
+    "on_secondary": "#001F40",
+    "accent": "#009BDF",
+    "on_accent": "#FFFFFF",
+    "text": "#FFFFFF",
+    "muted": "#B2C7DC",
+    "danger": "#F4A5B1",
+    "on_danger": "#001F40",
+    "success": "#BBD88C",
+    "focus": "#FFFFFF",
+    "disabled": "rgba(255,255,255,0.38)",
+    "border": "rgba(255,255,255,0.16)",
+    "scrim": "rgba(0,31,64,0.74)",
+    "scrim_text": "#FFFFFF"
+   },
+   "accent_use": "stroke",
+   "secondary_use": "outline",
+   "large_labels": [
+    "primary",
+    "accent"
+   ],
+   "decor": [],
+   "dominant": "#00458C",
+   "accent_hex": "#009BDF",
+   "mood": [
+    "corporate",
+    "calm"
+   ],
+   "celebratory": false,
+   "notes": "After the website example (guide p.26): navy fields, Olin Blue section titles, white cards.",
+   "derived": {
+    "background": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "secondary": {
+     "value": "#CCEBF9",
+     "name": "blue-tint-80",
+     "from": "olin-blue",
+     "how": "mix(olin-blue, white, 0.80) — selected-row fill"
+    },
+    "on_secondary": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "muted": {
+     "value": "#B2C7DC",
+     "name": "navy-tint-70",
+     "from": "navy",
+     "how": "mix(navy, white, 0.70) — muted text on navy"
+    },
+    "danger": {
+     "value": "#F4A5B1",
+     "name": "red-tint-60",
+     "from": "red",
+     "how": "mix(red, white, 0.60) — danger text on dark surfaces"
+    },
+    "on_danger": {
+     "value": "#001F40",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    },
+    "success": {
+     "value": "#BBD88C",
+     "name": "light-green-tint-40",
+     "from": "light-green",
+     "how": "mix(light-green, white, 0.40) — success on dark"
+    },
+    "disabled": {
+     "value": "rgba(255,255,255,0.38)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "border": {
+     "value": "rgba(255,255,255,0.16)",
+     "from": "white",
+     "how": "brand/white color at alpha"
+    },
+    "scrim": {
+     "value": "rgba(0,31,64,0.74)",
+     "name": "navy-deep",
+     "from": "navy",
+     "how": "repo shadow color rgba(0,31,64): navy ~55% toward black"
+    }
+   },
+   "category_colors_ok": true
+  }
+ ]
+}

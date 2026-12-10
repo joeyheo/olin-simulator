@@ -1,0 +1,1133 @@
+[
+ {
+  "game": "The Legend of Zelda: Breath of the Wild",
+  "id": "zelda-botw",
+  "platforms": [
+   "Switch",
+   "Wii U"
+  ],
+  "screens": [
+   "title",
+   "map",
+   "inventory",
+   "collection",
+   "HUD",
+   "modal",
+   "toast"
+  ],
+  "layout_types": [
+   "top-tab-bar",
+   "tiles-grid",
+   "split-list-detail",
+   "fullscreen-map",
+   "corner-cluster-hud"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": false
+  },
+  "what_works": "Title menu is a short right-aligned text stack (Continue first) over full-bleed key art, so the art does the branding and the menu stays quiet. Pause is one shoulder-button tab strip (Adventure Log / Inventory / System; Map and Album on the Sheikah Slate side) so every screen is one press away. The Hyrule Compendium is a numbered tiles grid where unfound entries are visible but greyed, making completion legible at a glance, with a 'New' tag on fresh items. In-world pickups stack as small right-side toasts (icon + name) rather than modals, so exploration never stops; the HUD is hearts top-left, minimap bottom-right, nothing else.",
+  "borrow": "Numbered collectible grid with visible-but-empty slots and a 'New' badge for the campus collectibles page; pickup toasts stacked bottom/right that auto-dismiss instead of modals; a fixed bottom 'button legend' strip (Back / Select / Zoom) that becomes tap targets on touch.",
+  "avoid": "The dark navy Sheikah-tech frame and thin italic text are low-contrast at small sizes and would read as heavy over a bright scene; the ornate frame steals screen area on phones.",
+  "phone_portrait": null,
+  "button_order": "Title: Continue, New Game, Options, amiibo, Downloadable Content",
+  "colors_seen": [
+   "#0d1b2a (approx, map/compendium navy)",
+   "#3fa9f5 (approx, Sheikah blue highlight)",
+   "#e8d9a8 (approx, title parchment)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://interfaceingame.com/games/the-legend-of-zelda-breath-of-the-wild/",
+   "https://interfaceingame.com/wp-content/uploads/the-legend-of-zelda-breath-of-the-wild/the-legend-of-zelda-breath-of-the-wild-main-menu-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/the-legend-of-zelda-breath-of-the-wild/the-legend-of-zelda-breath-of-the-wild-map-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/the-legend-of-zelda-breath-of-the-wild/the-legend-of-zelda-breath-of-the-wild-creatures-collection-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/the-legend-of-zelda-breath-of-the-wild/the-legend-of-zelda-breath-of-the-wild-load-save-data-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/the-legend-of-zelda-breath-of-the-wild/the-legend-of-zelda-breath-of-the-wild-loot-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/the-legend-of-zelda-breath-of-the-wild/the-legend-of-zelda-breath-of-the-wild-weapons-500x281.jpg"
+  ]
+ },
+ {
+  "game": "The Legend of Zelda: Tears of the Kingdom",
+  "id": "zelda-totk",
+  "platforms": [
+   "Switch",
+   "Switch 2"
+  ],
+  "screens": [
+   "pause",
+   "inventory",
+   "HUD",
+   "modal"
+  ],
+  "layout_types": [
+   "left-list",
+   "split-list-detail",
+   "card-carousel",
+   "corner-cluster-hud"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": true
+  },
+  "what_works": "System pause is a narrow left column of buttons (Save, Load, Options, Special Controls, To Title Screen) beside a cream/off-white controls card, while the game world stays visible and blurred behind: the menu feels like a layer, not a scene change. Quick-select (items/weapons) is a horizontal carousel overlaid on the live scene with the selected item enlarged, named underneath, and a one-line action legend (Select / Sort / Drop / Back) - fast, no full-screen takeover. Locked tabs show '???' and a single centered 'Feature not yet available' line, so the navigation skeleton is stable from minute one.",
+  "borrow": "Cream/parchment panel (#f6f1de-ish) with dark text over a blurred live scene for the pause sheet; horizontal quick-pick carousel with selected item enlarged plus its name below; keep locked sections visible as '???' rather than hiding them.",
+  "avoid": "The 'To Title Screen' item sits directly under other items with no separator or confirmation visible in the shot; destructive exits should be separated and confirmed.",
+  "phone_portrait": "The horizontal quick-pick carousel would map naturally to a swipeable bottom strip in portrait.",
+  "button_order": "System: Save, Load, Options, Special Controls, Nintendo Switch 2 Edition, To Title Screen",
+  "colors_seen": [
+   "#f5efd6 (approx, cream controls card)",
+   "#e8c33a (approx, yellow selection outline)",
+   "#1e2a22 (approx, dark inventory panel)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://interfaceingame.com/games/the-legend-of-zelda-tears-of-the-kingdom/",
+   "https://interfaceingame.com/wp-content/uploads/the-legend-of-zelda-tears-of-the-kingdom/the-legend-of-zelda-tears-of-the-kingdom-pause-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/the-legend-of-zelda-tears-of-the-kingdom/the-legend-of-zelda-tears-of-the-kingdom-items-selection-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/the-legend-of-zelda-tears-of-the-kingdom/the-legend-of-zelda-tears-of-the-kingdom-disabled-menu-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/the-legend-of-zelda-tears-of-the-kingdom/the-legend-of-zelda-tears-of-the-kingdom-weapon-selection-500x281.jpg"
+  ]
+ },
+ {
+  "game": "Horizon Forbidden West",
+  "id": "horizon-fw",
+  "platforms": [
+   "PS5",
+   "PS4",
+   "PC"
+  ],
+  "screens": [
+   "title",
+   "settings",
+   "map",
+   "HUD",
+   "modal"
+  ],
+  "layout_types": [
+   "left-list",
+   "top-tab-bar",
+   "split-list-detail",
+   "fullscreen-map",
+   "corner-cluster-hud"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": false
+  },
+  "what_works": "Title stack is bottom-left (New Game, Settings, Accessibility, Extras, Quit) with Accessibility promoted to the top level. First-run 'Assistance' step asks Explorer vs Guided with a one-line description ('Minimal HUD information. Look at the world to find your way') - a HUD-density choice framed as play style. Settings use a top tab bar with a left list of left/right value pickers and a right-hand description pane, plus a persistent Reset hint. Map has a left filter list where each icon category has an eye toggle and a 'Toggle All Icons' shortcut, which declutters the fullscreen map on demand.",
+  "borrow": "A first-launch 'How much guidance?' choice (Explorer = minimal markers / Guided = full markers) with one-line explanations; map legend with per-category eye toggles; colour-blind mode with a live preview image above the picker.",
+  "avoid": "Thin, small, low-contrast condensed type on dark translucent panels; tiny text is hard to read and would fail on phones.",
+  "phone_portrait": null,
+  "button_order": "Title: New Game, Settings, Accessibility, Extras, Quit",
+  "colors_seen": [
+   "#e6b34a (approx, gold selection)",
+   "#1a1410 (approx, settings bg)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://interfaceingame.com/games/horizon-forbidden-west/",
+   "https://interfaceingame.com/wp-content/uploads/horizon-forbidden-west/horizon-forbidden-west-main-menu-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/horizon-forbidden-west/horizon-forbidden-west-accessibility-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/horizon-forbidden-west/horizon-forbidden-west-assistance-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/horizon-forbidden-west/horizon-forbidden-west-map-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/horizon-forbidden-west/horizon-forbidden-west-color-blind-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/horizon-forbidden-west/horizon-forbidden-west-hud-500x281.png"
+  ]
+ },
+ {
+  "game": "Ghost of Tsushima",
+  "id": "ghost-of-tsushima",
+  "platforms": [
+   "PS5",
+   "PS4",
+   "PC"
+  ],
+  "screens": [
+   "title",
+   "pause",
+   "settings",
+   "collection",
+   "HUD",
+   "modal"
+  ],
+  "layout_types": [
+   "left-list",
+   "tiles-grid",
+   "centered-stack",
+   "top-tab-bar",
+   "split-list-detail",
+   "corner-cluster-hud"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": true
+  },
+  "what_works": "Pause/options is a LIGHT paper-grey screen: a row of illustrated category tiles (Gamepad, Game, Audio, Display, Graphics, Mouse & Keyboard, Accessibility) with the focused tile turning solid red, and a centered stack of black action bars below (Restart from Last Checkpoint, Save Game, ..., Exit to Title Screen, Quit Game) - categories vs actions are visually separate. Collections use large image cards with count (0/20, 1/49) and locked cards greyed with a padlock; a right dark panel explains the selected item. Gameplay HUD is almost empty (no minimap; guiding wind replaces waypoints), so the light menus contrast strongly with the dark world.",
+  "borrow": "Light paper background + single accent colour for focus (red tile) is directly transferable to a bright campus UI; settings categories as illustrated tiles, actions as a separate stack; collection cards with 'n/total' counters and padlocked placeholders.",
+  "avoid": "Body text in the light screens is very small grey-on-grey; keep contrast >= 4.5:1. The ink-brush decoration is theme-specific.",
+  "phone_portrait": null,
+  "button_order": "Title: New Game, Enter Legends Mode, Load Game, Sign in to PlayStation, Options, Play Credits, Quit Game. Pause actions: Restart from Last Checkpoint, Save Game, Enter Legends Mode, Exit to Title Screen, Quit Game",
+  "colors_seen": [
+   "#dcdcdc (approx, paper grey bg)",
+   "#c62b2b (approx, focus red)",
+   "#1b1b1b (approx, action bars)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://interfaceingame.com/games/ghost-of-tsushima/",
+   "https://interfaceingame.com/wp-content/uploads/ghost-of-tsushima/ghost-of-tsushima-main-menu-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/ghost-of-tsushima/ghost-of-tsushima-pause-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/ghost-of-tsushima/ghost-of-tsushima-accessibility-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/ghost-of-tsushima/ghost-of-tsushima-confirmation-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/ghost-of-tsushima/ghost-of-tsushima-collections-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/ghost-of-tsushima/ghost-of-tsushima-hud-500x281.png"
+  ]
+ },
+ {
+  "game": "Marvel's Spider-Man 2",
+  "id": "spider-man-2",
+  "platforms": [
+   "PS5",
+   "PC"
+  ],
+  "screens": [
+   "title",
+   "settings",
+   "collection",
+   "HUD",
+   "modal",
+   "toast"
+  ],
+  "layout_types": [
+   "left-list",
+   "top-tab-bar",
+   "split-list-detail",
+   "tiles-grid",
+   "diegetic"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": false
+  },
+  "what_works": "Main menu is a compact translucent left card (Continue, Load Game, Previously On..., View Credits, All Settings, Quit Game) with the selected row described in context. New-game 'Initial Setup' surfaces the few settings that matter first (subtitles, challenge level, accessibility presets, popular settings) before 'All Settings'. Accessibility has one-switch presets (Hearing, Motion Sensitivity, Motor, Vision) whose right pane lists exactly which settings each preset changes, plus 'Reset All to Default'. Collections show photo-op grids with '?' placeholders and an 'n/22 found' counter.",
+  "borrow": "Accessibility presets that bundle settings and spell out what they change; an 'Initial Setup' / 'Popular settings' short list before the full settings tree; a 'found 3/22' counter on collection grids.",
+  "avoid": "Dense navy panels and many tiny labels; phone-in-hand diegetic HUD pieces only work with a character close to camera.",
+  "phone_portrait": null,
+  "button_order": "Title: Continue, Load Game, Previously On..., View Credits, All Settings, Quit Game",
+  "colors_seen": [
+   "#0e1630 (approx, navy panels)",
+   "#ff8a1f (approx, orange headings)",
+   "#4fd1e8 (approx, cyan focus)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://interfaceingame.com/games/marvels-spider-man-2/",
+   "https://interfaceingame.com/wp-content/uploads/marvels-spider-man-2/marvels-spider-man-2-main-menu-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/marvels-spider-man-2/marvels-spider-man-2-accessibility-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/marvels-spider-man-2/marvels-spider-man-2-settings-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/marvels-spider-man-2/marvels-spider-man-2-collection-3-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/marvels-spider-man-2/marvels-spider-man-2-confirmation-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/marvels-spider-man-2/marvels-spider-man-2-hud-10-500x281.png"
+  ]
+ },
+ {
+  "game": "The Last of Us Part II (accessibility menus)",
+  "id": "tlou2",
+  "platforms": [
+   "PS4",
+   "PS5",
+   "PC"
+  ],
+  "screens": [
+   "title",
+   "pause",
+   "settings",
+   "map",
+   "collection",
+   "HUD"
+  ],
+  "layout_types": [
+   "left-list",
+   "split-list-detail",
+   "diegetic"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": false
+  },
+  "what_works": "Pause and title are minimal left-aligned uppercase text lists with no boxes; disabled items are dimmed but kept in place. Settings rows pair a toggle with a right-hand preview panel (e.g. a 'Mirror World' preview image plus one-line description), and every settings page has a footer with Change / Reset to Defaults / Back. Per the official write-up, 60+ accessibility settings are offered with Vision, Hearing and Motor presets that configure many options at once but can be tweaked after, and HUD options include HUD Scale (Default/Large), HUD Background (Default/Light/Darkened), HUD Colour and colour-blind modes, plus camera shake and motion blur sliders. Maps and collectibles are diegetic (a paper map held in hands, a trading card you can flip).",
+  "borrow": "Accessibility presets (Vision/Hearing/Motor) that set a bundle of options, then let users fine-tune; a 'HUD background' option (none/light/darkened) is very relevant to text over a bright 3D scene; a right-side preview/description panel for each setting.",
+  "avoid": "Grey-on-near-black text at tiny size in the menus themselves; the diegetic held map hides the world and would be slow for a casual campus explorer.",
+  "phone_portrait": null,
+  "button_order": "Pause: Options, Photo Mode, Extras, Tutorials, Save Game, Load Game, Restart Checkpoint, Quit to Main Menu. Title: Story, Options, Extras",
+  "colors_seen": [
+   "#1c1c1c (approx, pause bg)",
+   "#d8d8d8 (approx, menu text)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://interfaceingame.com/games/the-last-of-us-part-ii/",
+   "https://interfaceingame.com/wp-content/uploads/the-last-of-us-part-ii/the-last-of-us-part-ii-pause-menu-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/the-last-of-us-part-ii/the-last-of-us-part-ii-extras-gameplay-mods-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/the-last-of-us-part-ii/the-last-of-us-part-ii-settings-custom-controls-detail-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/the-last-of-us-part-ii/the-last-of-us-part-ii-map-500x281.jpg",
+   "https://blog.playstation.com/2020/06/09/the-last-of-us-part-ii-accessibility-features-detailed/"
+  ]
+ },
+ {
+  "game": "Assassin's Creed Odyssey",
+  "id": "ac-odyssey",
+  "platforms": [
+   "PS4",
+   "Xbox One",
+   "PC",
+   "Stadia"
+  ],
+  "screens": [
+   "title",
+   "map",
+   "inventory",
+   "settings",
+   "modal"
+  ],
+  "layout_types": [
+   "top-tab-bar",
+   "fullscreen-map",
+   "split-list-detail",
+   "tiles-grid",
+   "card-carousel"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": false
+  },
+  "what_works": "One shoulder-button tab bar spans the whole pause hub (Map, Quests, Inventory, Abilities, Ship, Mercenaries, Cultists, plus a Store) with currencies in a persistent strip under it, so the player always knows where they are. On the map, hovering a location opens a compact anchored card (name, objective, a single 'Fast Travel' verb) instead of a separate screen, and the footer offers Set Marker / Legend / Reset plus 'Gameplay icons' and 'All photos' toggles. Display settings show a left list with values, an Apply button that stays disabled until something changes, and a Default action.",
+  "borrow": "Anchored hover/tap card on map pins with exactly one primary verb (e.g. 'Go here'); map footer toggle to hide icon categories; greyed-out Apply that enables only when settings are dirty (if you have confirm-style settings).",
+  "avoid": "Too many tabs and currencies at once and a store tab inside the pause hub; very small low-contrast footer text.",
+  "phone_portrait": null,
+  "button_order": "Pause tabs: Map, Quests, Inventory, Abilities, Ship, Mercenaries, Cultists (Store at right)",
+  "colors_seen": [
+   "#0f1a22 (approx, dark teal panels)",
+   "#d4a94b (approx, gold accents)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://interfaceingame.com/games/assassins-creed-odyssey/",
+   "https://interfaceingame.com/wp-content/uploads/assassins-creed-odyssey/assassins-creed-odyssey-map-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/assassins-creed-odyssey/assassins-creed-odyssey-display-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/assassins-creed-odyssey/assassins-creed-odyssey-inventory-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/assassins-creed-odyssey/assassins-creed-odyssey-fast-travel-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/assassins-creed-odyssey/assassins-creed-odyssey-time-savers-500x281.png"
+  ]
+ },
+ {
+  "game": "Red Dead Redemption 2",
+  "id": "rdr2",
+  "platforms": [
+   "PS4",
+   "Xbox One",
+   "PC"
+  ],
+  "screens": [
+   "title",
+   "pause",
+   "map",
+   "HUD",
+   "radial",
+   "help"
+  ],
+  "layout_types": [
+   "left-list",
+   "radial",
+   "diegetic",
+   "tiles-grid",
+   "corner-cluster-hud"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": false
+  },
+  "what_works": "Pause is a single bold red torn-paper strip on the left with a short stack (Map, Help, Progress, Player, Story, Online, Social Club, Settings) while the scene behind turns desaturated black-and-white - a strong, cheap 'game is paused' signal that keeps context visible. The item/weapon wheel slows and desaturates the world, shows the focused item's name and description in the centre, and has paging dots for sub-wheels. Help is a large image-tile grid (General, Combat, Crime, Horse, Activities) with a one-line description of the focused tile. HUD is a small radar plus core icons bottom-left and transient top-left hints.",
+  "borrow": "Desaturate/blur the live 3D scene behind the pause panel (CSS backdrop-filter: grayscale + blur) to signal pause without hiding the world; a radial quick-select with centre description for touch long-press; help as large picture tiles.",
+  "avoid": "Hand-drawn condensed display type and torn edges don't fit a bright playful style; Settings sits last but there is no visible Quit in pause, which is fine on console but a browser needs an explicit exit/title option.",
+  "phone_portrait": null,
+  "button_order": "Pause: Map, Help, Progress, Player, Story, Online, Social Club, Settings",
+  "colors_seen": [
+   "#d0141b (approx, pause red strip)",
+   "#0a0a0a (approx)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://interfaceingame.com/games/red-dead-redemption-2/",
+   "https://interfaceingame.com/wp-content/uploads/red-dead-redemption-2/red-dead-redemption-2-pause-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/red-dead-redemption-2/red-dead-redemption-2-ability-wheel-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/red-dead-redemption-2/red-dead-redemption-2-help-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/red-dead-redemption-2/red-dead-redemption-2-hud-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/red-dead-redemption-2/red-dead-redemption-2-map-500x281.jpg"
+  ]
+ },
+ {
+  "game": "Elden Ring",
+  "id": "elden-ring",
+  "platforms": [
+   "PS5",
+   "PS4",
+   "Xbox Series",
+   "Xbox One",
+   "PC"
+  ],
+  "screens": [
+   "title",
+   "pause",
+   "settings",
+   "inventory",
+   "HUD",
+   "toast",
+   "modal"
+  ],
+  "layout_types": [
+   "centered-stack",
+   "left-list",
+   "split-list-detail",
+   "tiles-grid",
+   "corner-cluster-hud"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": false
+  },
+  "what_works": "Title is a short centred stack (Continue, Load Game, New Game, System) - Continue first. The in-game menu is a left icon+label column over the live, un-paused world (Equipment, Inventory, Status, Multiplayer, System) with unavailable items dimmed, and quick pouch/gesture grids on the right. Quit Game is a dedicated System tab with a save-summary card (name, level, playtime, location) and a single 'Quit Game' button, with the consequence spelled out ('Save the game and return to title menu'). Discoveries ('Lost Grace Discovered') are a large centred banner over a dark band that fades out by itself.",
+  "borrow": "Show a save summary (location, time, collectibles found) on the quit/leave screen so the consequence is clear; a big centred auto-fading 'New place discovered' banner for entering campus buildings; a contextual help line at the bottom describing the focused option.",
+  "avoid": "The in-game menu doesn't pause, and the overall look is very dark gold-on-black with small serif type; deep nested system tabs with icon-only labels are hard to discover.",
+  "phone_portrait": null,
+  "button_order": "Title: Continue, Load Game, New Game, System. In-game: Equipment, (Item Crafting), Inventory, Status, (Messages), Multiplayer, System",
+  "colors_seen": [
+   "#c9a86a (approx, gold title)",
+   "#15140f (approx)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://interfaceingame.com/games/elden-ring/",
+   "https://interfaceingame.com/wp-content/uploads/elden-ring/elden-ring-main-menu-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/elden-ring/elden-ring-menu-in-game-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/elden-ring/elden-ring-quit-game-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/elden-ring/elden-ring-graphics-settings-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/elden-ring/elden-ring-equipment-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/elden-ring/elden-ring-lost-grace-discovered-500x281.png"
+  ]
+ },
+ {
+  "game": "Hollow Knight",
+  "id": "hollow-knight",
+  "platforms": [
+   "PC",
+   "Switch",
+   "PS4",
+   "Xbox One"
+  ],
+  "screens": [
+   "title",
+   "pause",
+   "settings",
+   "map",
+   "inventory",
+   "toast",
+   "modal"
+  ],
+  "layout_types": [
+   "centered-stack",
+   "top-tab-bar",
+   "split-list-detail",
+   "fullscreen-map"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": false
+  },
+  "what_works": "Every menu is the same centred text stack with a decorative arrow pair framing the focused item, so selection is unmistakable without boxes. Pause is just three items (Continue, Options, Quit to Menu). Options is a stack of categories (Game, Audio, Video, Controller, Keyboard) with Back separated by whitespace at the bottom. Acquiring a map is a centred full-screen card that teaches the gesture ('Hold [button] to view a map of the current area') - the map is earned and partial, which turns map-filling into a collectible. The quick map overlays the dimmed level, showing only explored areas.",
+  "borrow": "Tiny pause menu (Resume / Settings / Quit to title) with the focused item flanked by small ornaments or a pill; Back visually separated from category items; reveal-as-you-explore map regions as a collectible mechanic for campus.",
+  "avoid": "White thin serif on near-black and scrolly ornaments: atmospheric but low legibility at small phone sizes.",
+  "phone_portrait": null,
+  "button_order": "Title: Start Game, Options, Achievements, Extras, Quit Game. Pause: Continue, Options, Quit to Menu. Options: Game, Audio, Video, Controller, Keyboard, (gap) Back",
+  "colors_seen": [
+   "#0b0d14 (approx)",
+   "#e6e6e6 (approx)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://interfaceingame.com/games/hollow-knight/",
+   "https://interfaceingame.com/wp-content/uploads/hollow-knight/hollow-knight-main-menu-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/hollow-knight/hollow-knight-game-menu-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/hollow-knight/hollow-knight-map-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/hollow-knight/hollow-knight-inventory-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/hollow-knight/hollow-knight-options-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/hollow-knight/hollow-knight-acquired-a-map-500x281.jpg"
+  ]
+ },
+ {
+  "game": "Death Stranding",
+  "id": "death-stranding",
+  "platforms": [
+   "PS4",
+   "PS5",
+   "PC"
+  ],
+  "screens": [
+   "title",
+   "map",
+   "inventory",
+   "HUD",
+   "modal"
+  ],
+  "layout_types": [
+   "diegetic",
+   "radial",
+   "left-list",
+   "fullscreen-map"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": true
+  },
+  "what_works": "Title is almost empty - logo plus a single 'Press button' line over a pale grey seascape, letting the world be the brand. Equipment selection is a translucent cyan circular overlay drawn around the character in the live scene with the item name and short description inside the ring. Terminal menus are a left list with a solid highlight bar plus a subtitle line describing the focused item ('Take on delivery requests'), and the map is a holographic 3D table/terrain with floating labels.",
+  "borrow": "Pale, airy palette (light grey + one bright cyan accent) shows that a light UI can still feel premium; a circular quick-select ring anchored around the player on long-press; highlighted list row + one-line description of what that row does.",
+  "avoid": "Information-dense holographic overlays with thin text and lens-flare effects reduce legibility; the multi-layer map controls are complex for casual players.",
+  "phone_portrait": null,
+  "button_order": "Terminal: Take on Orders, Make Delivery, Private Locker, Rest in Private Room",
+  "colors_seen": [
+   "#bfc6c9 (approx, pale grey title)",
+   "#1fa6e0 (approx, cyan highlight)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://interfaceingame.com/games/death-stranding/",
+   "https://interfaceingame.com/wp-content/uploads/death-stranding/death-stranding-main-menu-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/death-stranding/death-stranding-map-2-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/death-stranding/death-stranding-inventory-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/death-stranding/death-stranding-world-map-500x281.png",
+   "https://interfaceingame.com/wp-content/uploads/death-stranding/death-stranding-delivery-terminal-2-500x281.png"
+  ]
+ },
+ {
+  "game": "No Man's Sky",
+  "id": "no-mans-sky",
+  "platforms": [
+   "PC",
+   "PS4",
+   "PS5",
+   "Xbox",
+   "Switch",
+   "Mac"
+  ],
+  "screens": [
+   "HUD",
+   "settings",
+   "collection",
+   "modal",
+   "toast"
+  ],
+  "layout_types": [
+   "top-tab-bar",
+   "split-list-detail",
+   "tiles-grid",
+   "corner-cluster-hud"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": true
+  },
+  "what_works": "Scenes are often vivid pastel (pink skies, lime grass) and the HUD stays thin and peripheral: a compass strip at top, small status clusters in the corners, and a short hint card bottom-right. The Discoveries screen is a left list (systems/planets with tick marks) + right detail with species thumbnails, ticked records and '??????' for unknowns, so the collection mechanic is explicit. Graphics settings put Reset to Default and Apply as two separate rows at the bottom of the panel. Quit to Desktop confirm modal is tiny and centred: title bar, 'Your game was last saved N minutes ago. Are you sure?', then Yes / No - stating the cost of quitting before asking.",
+  "borrow": "Quit/leave confirms that state what will be lost ('Last saved 2 minutes ago'); discovery screens with check marks + '???' unknowns for campus places/people found; a centred discovery toast with icon + name + date when you find a new spot.",
+  "avoid": "Yes/No labels instead of verbs, with Yes on the left and the destructive option first; dense teal panels with small text.",
+  "phone_portrait": null,
+  "button_order": "Quit confirm: Yes, No",
+  "colors_seen": [
+   "#e05a6a (approx, pink sky)",
+   "#7ac1d6 (approx, teal panels)",
+   "#b02a2a (approx, red modal title)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://interfaceingame.com/games/no-mans-sky/",
+   "https://interfaceingame.com/wp-content/uploads/no-mans-sky/no-mans-sky-hud-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/no-mans-sky/no-mans-sky-confirmation-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/no-mans-sky/no-mans-sky-graphics-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/no-mans-sky/no-mans-sky-discoveries-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/no-mans-sky/no-mans-sky-celebration-500x281.jpg"
+  ]
+ },
+ {
+  "game": "Destiny 2",
+  "id": "destiny-2",
+  "platforms": [
+   "PC",
+   "PS4",
+   "PS5",
+   "Xbox"
+  ],
+  "screens": [
+   "collection",
+   "settings",
+   "map",
+   "inventory",
+   "toast"
+  ],
+  "layout_types": [
+   "top-tab-bar",
+   "tiles-grid",
+   "left-list",
+   "split-list-detail"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": true
+  },
+  "what_works": "The Director/character hub uses a light, warm-grey translucent backdrop with a solid teal header band holding player name + level and a top tab bar (Clan, Collections, Triumphs, Character, Inventory, settings cog). Collections are big category tiles each with an 'n / total' count, with a 'Recently discovered' strip on the right. Triumphs pairs a tiled set of badges with a right rail for Total Score, Tracked and Featured goals. Level-up is a big centred translucent banner over gameplay plus a small actionable toast at the bottom ('Unlock New Ability - press X to open...').",
+  "borrow": "Light frosted-glass hub with one coloured header band; collection category tiles with counters + a 'Recently found' rail; dual feedback for milestones (big transient banner + small bottom toast that says how to act on it).",
+  "avoid": "Letter-spaced tiny caps headings and low-contrast grey text; destinations map as a stylised star chart is pretty but hides geography.",
+  "phone_portrait": null,
+  "button_order": "Hub tabs: Clan, Collections, Triumphs, Character, Inventory, Settings. Settings left nav: Controls, Key Mapping, Video, Sound, Gameplay, Accessibility",
+  "colors_seen": [
+   "#3f7f8c (approx, teal header)",
+   "#cfc9bf (approx, warm light grey bg)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://interfaceingame.com/games/destiny-2/",
+   "https://interfaceingame.com/wp-content/uploads/destiny-2/destiny-2-collections-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/destiny-2/destiny-2-triumphs-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/destiny-2/destiny-2-character-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/destiny-2/destiny-2-key-mapping-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/destiny-2/destiny-2-level-up-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/destiny-2/destiny-2-destinations-500x281.jpg"
+  ]
+ },
+ {
+  "game": "Apex Legends",
+  "id": "apex-legends",
+  "platforms": [
+   "PC",
+   "PS4",
+   "PS5",
+   "Xbox",
+   "Switch"
+  ],
+  "screens": [
+   "title",
+   "settings",
+   "HUD",
+   "radial",
+   "modal"
+  ],
+  "layout_types": [
+   "top-tab-bar",
+   "radial",
+   "split-list-detail",
+   "corner-cluster-hud"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": false,
+   "light_or_bright_ui": false
+  },
+  "what_works": "Lobby puts one huge primary action bottom-left (READY) with the mode picker (Training / Play Apex) stacked just above, and secondary destinations in a top tab bar (Play, Legends, Armory, Battle Pass, Store) with red dot badges for new content. The ping wheel is a radial over the live game with the focused option's label in the centre ('Someone's been here') and Back at the centre-bottom - fast, communicative without chat. Settings: top tabs, a left list mixing sliders and two-way segmented toggles, and a right panel explaining the focused option; footer has Back and Restore Defaults.",
+  "borrow": "Radial 'ping/emote' wheel for no-chat multiplayer signalling (planned rooms with no chat); segmented two-option toggles instead of dropdowns; red-dot 'new' badges on tabs.",
+  "avoid": "Aggressive angular red/black esports style and store/battle-pass promotion in primary navigation.",
+  "phone_portrait": null,
+  "button_order": "Lobby tabs: Play, Legends, Armory, Battle Pass, Store. Settings tabs: Gameplay, Mouse/Keyboard, Controller, Video, Audio",
+  "colors_seen": [
+   "#da2e2e (approx, Apex red)",
+   "#2b2f36 (approx)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://interfaceingame.com/games/apex-legends/",
+   "https://interfaceingame.com/wp-content/uploads/apex-legends/apex-legends-main-menu-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/apex-legends/apex-legends-ping-menu-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/apex-legends/apex-legends-audio-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/apex-legends/apex-legends-match-summary-500x281.jpg"
+  ]
+ },
+ {
+  "game": "Celeste (assist mode)",
+  "id": "celeste",
+  "platforms": [
+   "PC",
+   "Switch",
+   "PS4",
+   "Xbox One",
+   "Stadia"
+  ],
+  "screens": [
+   "title",
+   "pause",
+   "settings",
+   "map",
+   "collection",
+   "modal"
+  ],
+  "layout_types": [
+   "left-list",
+   "centered-stack",
+   "fullscreen-map"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": true
+  },
+  "what_works": "Title menu is a tiny left list with an icon per item (big 'Climb' mountain icon, cog Options, heart Credits, back-arrow Exit) and the focused item turns green - playful, readable, icon+label. Pause is a centred stack with the collectible count (strawberry x10) pinned top-left and two groups separated by a gap: Resume, Retry, Options, Save and Quit / Restart Chapter, Return to Map - destructive/long actions grouped apart. Options groups rows under small caps headers (Controls, Video) with '< value >' pickers and includes Photosensitive Mode and Screen Shake toggles. Assist Mode (game speed, invincibility, infinite stamina, air dashes, chapter skip) is opt-in with a developer preamble; after criticism the copy was revised to say the game is 'intended to be a challenging and rewarding experience' and 'if the default game proves inaccessible to you, we hope that you can still find that experience with Assist Mode', and the save-file icon that branded assisted saves was removed.",
+  "borrow": "Icon + label menu items with a bright focus colour; pause menu split into 'keep playing' vs 'leave' groups with a visible gap; settings grouped under small headers; non-judgmental copy for assist/comfort options and no shaming badges.",
+  "avoid": "Pixel-font sizes that get tiny on phones; dark purple backgrounds for a bright game would need re-tinting.",
+  "phone_portrait": null,
+  "button_order": "Title: Climb, Options, Credits, Exit. Pause: Resume, Retry, Options, Save and Quit, (gap) Restart Chapter, Return to Map",
+  "colors_seen": [
+   "#7be86a (approx, green focus)",
+   "#f4e34a (approx, yellow pause focus)",
+   "#3a3f8f (approx, indigo bg)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://interfaceingame.com/games/celeste/",
+   "https://interfaceingame.com/wp-content/uploads/celeste/celeste-main-menu-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/celeste/celeste-paused-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/celeste/celeste-options-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/celeste/celeste-select-level-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/celeste/celeste-chapter-complete-500x281.jpg",
+   "https://www.vice.com/en/article/celeste-assist-mode-change-and-accessibility"
+  ]
+ },
+ {
+  "game": "Hades",
+  "id": "hades",
+  "platforms": [
+   "PC",
+   "Switch",
+   "PS4",
+   "PS5",
+   "Xbox"
+  ],
+  "screens": [
+   "title",
+   "settings",
+   "map",
+   "HUD"
+  ],
+  "layout_types": [
+   "left-list",
+   "centered-stack",
+   "corner-cluster-hud"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": false,
+   "light_or_bright_ui": false
+  },
+  "what_works": "Title is a short left list (Play, Options, Patch Notes, Quit) with Quit separated by a gap, over large character art. Settings is a single framed modal card over the dimmed title: sliders for brightness and volumes, then a two-column grid of checkbox toggles (Subtitles, Vibration, Damage Numbers, Show Timer, Mouse Lock, Screen Shake, Transmit Data, God Mode), a Reset button, and a round X close button centred on the bottom edge. God Mode (an assist toggle) sits among ordinary settings and is highlighted in gold, normalising it. The run HUD is corner-only (health bottom-left, currency bottom-right, boons on left edge), leaving the centre fully clear.",
+  "borrow": "Settings as one compact modal card with sliders first then a two-column checkbox grid, which fits a phone sheet; prominent round close button; assist toggle presented as normal, not hidden.",
+  "avoid": "Small caps serif labels are small; ornate red/gold frame is theme-specific.",
+  "phone_portrait": null,
+  "button_order": "Title: Play, Options, Patch Notes, (gap) Quit",
+  "colors_seen": [
+   "#2b2a28 (approx, modal bg)",
+   "#c8a24a (approx, gold frame)",
+   "#a31b1b (approx, red ornament)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://interfaceingame.com/games/hades/",
+   "https://interfaceingame.com/wp-content/uploads/hades/hades-main-menu-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/hades/hades-settings-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/hades/hades-in-game-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/hades/hades-map-500x281.jpg",
+   "https://interfaceingame.com/wp-content/uploads/hades/hades-display-500x281.jpg"
+  ]
+ },
+ {
+  "game": "Forza Horizon 5",
+  "id": "forza-horizon-5",
+  "platforms": [
+   "Xbox Series",
+   "Xbox One",
+   "PC",
+   "PS5"
+  ],
+  "screens": [
+   "title",
+   "settings",
+   "HUD"
+  ],
+  "layout_types": [
+   "left-list",
+   "split-list-detail",
+   "corner-cluster-hud"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": true
+  },
+  "what_works": "The clearest bright-UI reference in this batch: settings are WHITE rows with black bold caps text and a hot-pink full-width highlight bar for the focused row, a yellow tab label ('SETTINGS'/'ACCESSIBILITY'), and a plum-coloured DESCRIPTION panel on the right - all floating over a sunny, blurred live scene. Category list on the left (Difficulty, Accessibility, HUD and Gameplay, Controls, Advanced Controls, Audio, Video, Language) with values edited in place via sliders/arrows (apply-now). Footer: Back, Reset to Default, Preview Subtitles; the subtitle preview renders a real line ('HALEY: Welcome to my world...') at the chosen size/background so changes are seen live. The title screen offers 'Accessibility/Settings' as a second button next to Start Game, before play begins. HUD and Gameplay lets players switch individual HUD elements (map, lap time, speedometer, names over cars) on/off.",
+  "borrow": "White cards + black text + one saturated highlight colour (pink) over a blurred bright 3D scene; a live preview button for subtitle/text-size settings; per-element HUD toggles (minimap, collectible counter, names) and 'Accessibility/Settings' reachable from the title screen.",
+  "avoid": "All-caps condensed labels get truncated ('SUBTITLES KEYWORD HIG...') - in a DOM UI, wrap or widen rather than truncate; Interface Visuals 'High Contrast' mode changes the palette (per the review), so don't rely on pink alone to mark focus.",
+  "phone_portrait": null,
+  "button_order": "Title: Start Game, Accessibility/Settings. Settings categories: Difficulty, Accessibility, HUD and Gameplay, Controls, Advanced Controls, Audio, Video, Language Select",
+  "colors_seen": [
+   "#ffffff (white rows)",
+   "#e0158c (approx, pink focus bar)",
+   "#f5d000 (approx, yellow tab)",
+   "#4a2a4a (approx, plum description panel)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://caniplaythat.com/2021/11/04/forza-horizon-5-accessibility-menu-deep-dive/",
+   "https://i0.wp.com/caniplaythat.com/wp-content/uploads/2021/10/Forza-Horizon-5-accessibility-menu.jpg?resize=800%2C450&ssl=1",
+   "https://i0.wp.com/caniplaythat.com/wp-content/uploads/2021/10/Forza-Horizon-5-HUD-and-gameplay-menu.jpg?resize=800%2C450&ssl=1",
+   "https://i0.wp.com/caniplaythat.com/wp-content/uploads/2021/10/Forza-Horizon-5-subtitle-preview-and-large-text.png?resize=800%2C450&ssl=1",
+   "https://i0.wp.com/caniplaythat.com/wp-content/uploads/2021/10/Forza-Horizon-5-and-small-text-menu.png?resize=800%2C450&ssl=1",
+   "https://i0.wp.com/caniplaythat.com/wp-content/uploads/2021/10/Forza-Horizon-5-difficulty-menu.jpg?resize=800%2C450&ssl=1",
+   "https://i0.wp.com/caniplaythat.com/wp-content/uploads/2021/10/30-10-2021_21-51-09-tym44syy.png?resize=800%2C450&ssl=1",
+   "https://news.xbox.com/en-us/2021/11/04/gaming-for-everyone-the-accessibility-features-of-forza-horizon-5/",
+   "https://store.steampowered.com/app/1551360/"
+  ]
+ },
+ {
+  "game": "Ori and the Will of the Wisps",
+  "id": "ori-wotw",
+  "platforms": [
+   "Xbox One",
+   "Xbox Series",
+   "PC",
+   "Switch"
+  ],
+  "screens": [
+   "HUD",
+   "toast"
+  ],
+  "layout_types": [
+   "corner-cluster-hud"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": false
+  },
+  "what_works": "The in-play HUD is a single small cluster at bottom-centre (energy pips, a three-slot ability trinity, life pips) that is otherwise out of the way of the painterly scene; in other viewed shots no HUD is visible at all. Speech is a centred, unboxed two-line caption near the top with the speaker's name tinted gold, and narration is set as large thin text directly over the scene - type treatment rather than boxes keeps the art clear.",
+  "borrow": "Keep the always-on HUD to one compact cluster; colour only the speaker name in captions; let narrative/discovery text sit directly on the scene with a soft shadow instead of a panel (with a background option for legibility).",
+  "avoid": "Unboxed thin text over busy bright backgrounds can fail contrast (the Deaf/HoH review exists precisely to check caption legibility) - offer a caption background. Menus (pause/map/shards) were not viewed for this entry.",
+  "phone_portrait": null,
+  "button_order": null,
+  "colors_seen": [
+   "#e6b84a (approx, gold speaker name)",
+   "#7fb3ff (approx, energy pips)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://caniplaythat.com/2020/03/17/deaf-hoh-game-review-ori-and-the-will-of-the-wisps/",
+   "https://i0.wp.com/caniplaythat.com/wp-content/uploads/2020/03/IMG_3303.jpg?resize=800%2C450&ssl=1",
+   "https://i0.wp.com/caniplaythat.com/wp-content/uploads/2020/03/IMG_3304.jpg?resize=800%2C450&ssl=1",
+   "https://i0.wp.com/caniplaythat.com/wp-content/uploads/2020/03/IMG_3308.jpg?resize=800%2C450&ssl=1",
+   "https://store.steampowered.com/app/1057090/"
+  ]
+ },
+ {
+  "game": "Firewatch",
+  "id": "firewatch",
+  "platforms": [
+   "PC",
+   "Mac",
+   "PS4",
+   "Xbox One",
+   "Switch"
+  ],
+  "screens": [
+   "HUD",
+   "map",
+   "modal"
+  ],
+  "layout_types": [
+   "diegetic"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": true
+  },
+  "what_works": "No conventional HUD: the map and compass are physical objects held up in first person over the bright, flat-shaded landscape, and the map is a paper sheet Henry annotates as he explores (per Wikipedia, 'a map that Henry appends additional information to'). Dialogue choices appear as tiny orange tags next to the walkie-talkie in the scene, so conversation never interrupts walking. The bold, flat illustrative colour palette (orange sunsets, teal skies) is close to a bright playful campus look.",
+  "borrow": "A paper-style campus map that gets hand-drawn annotations as places are discovered; tiny inline choice/prompt chips near the relevant object instead of full-screen dialogs; trust a strong flat-colour scene and keep UI minimal.",
+  "avoid": "Fully diegetic maps (raising the map hides the view and needs a key/hold) are slow on phones; tiny prompt chips are too small for touch targets without enlargement.",
+  "phone_portrait": null,
+  "button_order": null,
+  "colors_seen": [
+   "#f28c28 (approx, orange choice tag)",
+   "#e3d6a8 (approx, paper map)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://store.steampowered.com/app/383870/",
+   "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/383870/ss_4b9d67ae2af0da570d03731d93b095d0203b973d.600x338.jpg",
+   "https://upload.wikimedia.org/wikipedia/en/0/0e/Firewatch_gameplay.png",
+   "https://en.wikipedia.org/wiki/Firewatch"
+  ]
+ },
+ {
+  "game": "Outer Wilds",
+  "id": "outer-wilds",
+  "platforms": [
+   "PC",
+   "PS4",
+   "PS5",
+   "Xbox",
+   "Switch"
+  ],
+  "screens": [
+   "HUD",
+   "collection",
+   "modal"
+  ],
+  "layout_types": [
+   "diegetic",
+   "corner-cluster-hud"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": false
+  },
+  "what_works": "HUD appears only in the spacesuit: a small circular fuel/oxygen gauge top-left with a suit silhouette that turns red for damage instead of a number (per Wikipedia), plus a 'Put Away' hint top-right when a tool is out. Alien text is read through a translator tool whose output appears on a physical screen in the world, with unread text shown in blue. Progress is knowledge, not items: the ship computer keeps discoveries 'organized either by location or in a web of connections' (Wikipedia), which is the only thing that survives each time loop.",
+  "borrow": "A 'discovery log' that can be viewed by place or as a web of connected clues - a great fit for campus lore/collectibles; context-only HUD (show gauges only when relevant); damage/state shown as an icon colour change rather than numbers.",
+  "avoid": "Small monospace text on dark screens; the ship-log screen itself was not viewed, only described.",
+  "phone_portrait": null,
+  "button_order": null,
+  "colors_seen": [
+   "#3ab0e0 (approx, gauge cyan)",
+   "#5d78ff (approx, unread text blue)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://upload.wikimedia.org/wikipedia/en/b/ba/Outer_Wilds_screenshot_nomai.png",
+   "https://en.wikipedia.org/wiki/Outer_Wilds",
+   "https://store.steampowered.com/app/753640/",
+   "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/753640/ss_09f0fa8d9b8d7da1408cf4e03303d896cbd9be18.600x338.jpg"
+  ]
+ },
+ {
+  "game": "Subnautica",
+  "id": "subnautica",
+  "platforms": [
+   "PC",
+   "Mac",
+   "PS4",
+   "PS5",
+   "Xbox",
+   "Switch"
+  ],
+  "screens": [
+   "HUD",
+   "title"
+  ],
+  "layout_types": [
+   "corner-cluster-hud",
+   "diegetic"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": true
+  },
+  "what_works": "HUD is split into small rounded clusters: circular vital gauges bottom-left (oxygen as a big ring with the number inside, plus health/food/water dials), vehicle power/depth/temperature in a rounded pill bottom-right, a row of circular quick slots bottom-centre, and a single contextual prompt ('Exit') at screen centre only when relevant. The bright aqua underwater palette with soft white-cyan UI reads as friendly rather than technical. Wikipedia notes difficulty is chosen at new game (Survival / Freedom / Hardcore / Creative) and that low-oxygen warnings are removed in Hardcore - warnings are a tunable layer.",
+  "borrow": "Ring gauges with the number inside for one key resource; rounded pill clusters in corners; centre-screen contextual prompts that appear only near interactables; a new-game mode picker that also tunes how much warning/UI the player gets.",
+  "avoid": "Several gauges with similar circular shapes need colour + icon to be distinguishable; don't rely on colour alone.",
+  "phone_portrait": null,
+  "button_order": "New game modes: Survival, Freedom, Hardcore, Creative",
+  "colors_seen": [
+   "#7fd0c8 (approx, aqua scene)",
+   "#9fe3ff (approx, cyan UI)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://upload.wikimedia.org/wikipedia/en/9/9e/Subnautica_gameplay_screenshot.jpg",
+   "https://en.wikipedia.org/wiki/Subnautica",
+   "https://store.steampowered.com/app/264710/"
+  ]
+ },
+ {
+  "game": "Persona 5 Royal",
+  "id": "persona-5-royal",
+  "platforms": [
+   "PS4",
+   "PS5",
+   "PC",
+   "Switch",
+   "Xbox"
+  ],
+  "screens": [
+   "HUD",
+   "modal",
+   "toast"
+  ],
+  "layout_types": [
+   "radial",
+   "diegetic",
+   "corner-cluster-hud"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": false,
+   "light_or_bright_ui": false
+  },
+  "what_works": "Battle commands are a fan of tilted black/white labels (Attack, Guard, Gun, Persona, Item, Order) radiating from the character, each paired with its button, so command and input are read together; party HP/SP sit as tilted cut-out portraits along the bottom-right. Dialogue uses jagged speech-bubble shards stacked beside a large portrait, and the calendar date/time is a big stylised stamp top-left. Per Atlus's CEDEC 2017 talk (as reported), the UI kept red as the single main colour, avoided sub-colours outside HP/MP, and used central lines to guide the eye; director Hashino said early menus were 'impossible to read at first' and needed tuning for legibility.",
+  "borrow": "Strict palette discipline: one brand accent + black/white, with extra colours reserved for vital stats; snappy, playful angled shapes and motion can make a bright UI feel characterful; button glyph attached directly to each action label.",
+  "avoid": "Rotated text, heavy stylisation and dense overlap hurt legibility (admitted by the director); copy the energy, not the illegibility. Screenshots viewed are of base Persona 5, whose UI Royal shares; Royal-specific menus were not viewed (Steam page was age-gated).",
+  "phone_portrait": null,
+  "button_order": "Battle fan: Order, Gun, Item, Persona, Attack, Guard (as seen, approximate)",
+  "colors_seen": [
+   "#e3001b (approx, P5 red)",
+   "#000000",
+   "#ffffff"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://upload.wikimedia.org/wikipedia/en/a/a5/Persona_5_Palace_Combat.jpg",
+   "https://upload.wikimedia.org/wikipedia/en/d/d1/Persona_5_Classroom.jpg",
+   "https://en.wikipedia.org/wiki/Persona_5",
+   "https://www.siliconera.com/?p=668266",
+   "https://www.pcgamer.com/games/rpg/persona-series-director-says-atluss-flashy-menus-are-actually-really-annoying-to-design",
+   "https://caniplaythat.com/2020/04/02/deaf-hoh-review-persona-5-royal/"
+  ]
+ },
+ {
+  "game": "Mass Effect (radial/power wheel)",
+  "id": "mass-effect",
+  "platforms": [
+   "Xbox 360",
+   "PS3",
+   "PC",
+   "PS4",
+   "Xbox One"
+  ],
+  "screens": [
+   "radial",
+   "HUD"
+  ],
+  "layout_types": [
+   "radial",
+   "corner-cluster-hud"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": false,
+   "light_or_bright_ui": false
+  },
+  "what_works": "The power wheel paused combat and exposed all player and squad powers; highlighting a power showed its description in the lower-left, unusable powers were marked (red down-arrow), and one power per squadmate could be queued before closing (Fextralife ME2 wiki). BioWare later added direct hotkeys because constant pausing reduced intensity, and Andromeda dropped the wheel for speed - a clear lesson that radials are for occasional, deliberate choices, with shortcuts for frequent ones. The viewed ME2 combat screenshot shows the non-wheel HUD: a bottom-centre bar with squad portraits and power icons, enemy health top-centre.",
+  "borrow": "A radial that pauses (or slows) the scene for deliberate choices like emotes/tools, with a description area for the focused slice and disabled slices marked; also provide direct shortcuts/quick buttons for frequent actions.",
+  "avoid": "Requiring the wheel for routine actions (interrupts flow, per the developer quotes reported); radial on touch needs large slices and a clear cancel.",
+  "phone_portrait": null,
+  "button_order": null,
+  "colors_seen": null,
+  "evidence": "page text only",
+  "sources": [
+   "https://masseffect2.wiki.fextralife.com/Combat",
+   "https://gamerant.com/why-mass-effect-andromeda-removed-power-wheel/",
+   "https://upload.wikimedia.org/wikipedia/en/6/6b/Mass_Effect_2_Combat.jpg",
+   "https://en.wikipedia.org/wiki/Mass_Effect_2"
+  ]
+ },
+ {
+  "game": "Dead Space (2023, diegetic)",
+  "id": "dead-space-2023",
+  "platforms": [
+   "PS5",
+   "Xbox Series",
+   "PC"
+  ],
+  "screens": [
+   "HUD",
+   "settings"
+  ],
+  "layout_types": [
+   "diegetic"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": false,
+   "light_or_bright_ui": false
+  },
+  "what_works": "The viewed remake screenshot shows no screen-space HUD at all: health is the glowing segmented bar along the spine of Isaac's suit and stasis is a ring on his back, so status is read from the character the camera already follows (lineage: Dino Ignacio's GDC talk on the original's diegetic RIG, inventory and locator). Accessibility per EA/press: menu narration, a Kinesis-symbol HUD toggle, colourblind modes, subtitles, Story difficulty, and opt-in content warnings that can skip or hide disturbing scenes.",
+  "borrow": "Put status on the avatar/world where possible (e.g. a glowing ring under the player's character for collect radius or a backpack that fills with collectibles), so the screen stays clear; opt-in content notices presented before scenes.",
+  "avoid": "Diegetic-only status depends on camera framing and is unreadable on a small phone; keep an optional screen-space fallback. Rolling Stone noted no high-contrast mode, making glowing pickups hard to spot.",
+  "phone_portrait": null,
+  "button_order": null,
+  "colors_seen": [
+   "#3fe0c8 (approx, cyan-green RIG glow)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://upload.wikimedia.org/wikipedia/en/9/91/Dead_Space_Remake_gameplay_screenshot.jpg",
+   "https://en.wikipedia.org/wiki/Dead_Space_(2023_video_game)",
+   "https://upload.wikimedia.org/wikipedia/en/2/21/Dead_Space_gameplay.jpg",
+   "https://gamedeveloper.com/design/video-designing-i-dead-space-i-s-immersive-user-interface",
+   "https://www.inverse.com/gaming/dead-space-accessibility-review-pc",
+   "https://www.rollingstone.com/culture/culture-features/dead-space-horror-2023-game-review-1234663883/",
+   "https://caniplaythat.com/2021/07/26/dead-space-remake-accessibility-features-are-important-to-motive-studios/"
+  ]
+ },
+ {
+  "game": "Tunic",
+  "id": "tunic",
+  "platforms": [
+   "PC",
+   "Mac",
+   "Xbox",
+   "PS4",
+   "PS5",
+   "Switch"
+  ],
+  "screens": [
+   "HUD",
+   "map",
+   "collection"
+  ],
+  "layout_types": [
+   "corner-cluster-hud",
+   "diegetic",
+   "fullscreen-map"
+  ],
+  "flags": {
+   "touch_or_browser": false,
+   "exploration_minimap_collectibles": true,
+   "light_or_bright_ui": true
+  },
+  "what_works": "Gameplay HUD is two small vertical pill bars (health pink, stamina green) bottom-left and three round item slots top-right, nothing else over the bright isometric diorama. The map is a page of the in-game instruction manual - a pale blue, hand-labelled illustrated map ('DARK TOMB', 'WELL (P.29)', 'OLD HOUSE') - and manual pages themselves are the collectible, so exploring fills in the guide. Per Can I Play That?, a 'no fail' mode (unlimited health, optional no stamina loss) can be toggled on/off mid-game, and screen shake/rumble are adjustable.",
+  "borrow": "Illustrated, light-toned map styled like a printed guide/brochure with hand-lettered labels (perfect for a campus map); collectible 'pages' that reveal the map/lore; two tiny pill meters as the only persistent HUD; comfort toggles changeable mid-game.",
+  "avoid": "Deliberately cryptic invented-language text is part of Tunic's puzzle design and is the opposite of what menus need.",
+  "phone_portrait": null,
+  "button_order": null,
+  "colors_seen": [
+   "#bcd6e6 (approx, pale blue map)",
+   "#f07ab0 (approx, health pink)",
+   "#8ee06a (approx, stamina green)"
+  ],
+  "evidence": "screenshot viewed",
+  "sources": [
+   "https://upload.wikimedia.org/wikipedia/en/a/a5/Tunic_screenshot.png",
+   "https://store.steampowered.com/app/553420/",
+   "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/553420/ss_1ff04f3863a782037ca39d5d416459fbaeefd3a4.600x338.jpg",
+   "https://caniplaythat.com/2022/04/06/indie-spotlight-tunic/"
+  ]
+ }
+]

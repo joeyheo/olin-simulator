@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Olin Simulator: pause menu sample (olin-menu-ui skill)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Semi+Condensed:wght@600;700&family=Crimson+Pro:ital,wght@0,500;1,500&display=swap" rel="stylesheet" />
+<!--
+  Sample built by the olin-menu-ui skill. Standalone: no build step, no framework.
+  Scheme: menu-over-scene-light (white card, navy 0.62 scrim); switch with ?scheme=c1-dark or purple-gold-dark.
+  Layout: centered stack + split progress panel (desktop) -> bottom sheet (phone portrait).
+  Borrowed from: Hollow Knight / Celeste pause (short verb list, Resume first, gap before leaving group),
+  Ghost of Tsushima options (light screen, one accent focus), Forza Horizon 5 (bright tiles, accessibility
+  surfaced), Alto's Odyssey / Monument Valley (calm light overlays on touch). See references/menus.md.
+-->
+<style>
+:root {
+  --olin-blue: #009BDF; --olin-navy: #00458C;
+  --font-sans: 'Barlow', system-ui, sans-serif;
+  --font-cond: 'Barlow Semi Condensed', 'Barlow', sans-serif;
+  --font-serif: 'Crimson Pro', Georgia, serif;
+  --ui-scale: 1;
+  --radius: 14px;
+  --ease-out: cubic-bezier(.16,1,.3,1); --ease-in: cubic-bezier(.4,0,1,1); --ease-std: cubic-bezier(.2,.8,.2,1);
+  --safe-t: max(16px, env(safe-area-inset-top)); --safe-b: max(16px, env(safe-area-inset-bottom));
+  --safe-l: max(16px, env(safe-area-inset-left)); --safe-r: max(16px, env(safe-area-inset-right));
+}
+/* Scheme tokens (from data/olin-schemes.json). Roles -> custom properties. */
+.scheme-menu-over-scene-light {
+  --ui-bg: #EEF4F9; --ui-surface: #FFFFFF; --ui-primary: #009BDF; --ui-on-primary: #FFFFFF;
+  --ui-secondary: #00458C; --ui-accent: #00458C; --ui-text: #0D2A4A; --ui-muted: #5D6F82;
+  --ui-danger: #B61730; --ui-on-danger: #FFFFFF; --ui-success: #00653E; --ui-focus: #00458C; --ui-disabled: #A7A9AC;
+  --ui-border: rgba(0,69,140,.14); --ui-scrim: rgba(0,31,64,.62); --ui-scrim-text: #FFFFFF;
+  --ui-hover: #EEF4F9; --ui-head: #00458C; --ui-on-head: #FFFFFF; --ui-ring: #009BDF;
+  --cat-landmark: #009BDF; --cat-tradition: #F47920; --cat-hopper: #FFC20E;   /* category_colors_ok: true */
+}
+.scheme-c1-dark {
+  --ui-bg: #001F40; --ui-surface: #003062; --ui-primary: #009BDF; --ui-on-primary: #FFFFFF;
+  --ui-secondary: #FFFFFF; --ui-accent: #009BDF; --ui-text: #FFFFFF; --ui-muted: #B2C7DC;
+  --ui-danger: #F4A5B1; --ui-on-danger: #001F40; --ui-success: #BBD88C; --ui-focus: #FFFFFF; --ui-disabled: rgba(255,255,255,.38);
+  --ui-border: rgba(255,255,255,.16); --ui-scrim: rgba(0,31,64,.74); --ui-scrim-text: #FFFFFF;
+  --ui-hover: rgba(255,255,255,.08); --ui-head: #00458C; --ui-on-head: #FFFFFF; --ui-ring: #009BDF;
+  --cat-landmark: #009BDF; --cat-tradition: #F47920; --cat-hopper: #FFC20E;   /* category_colors_ok: true */
+}
+.scheme-purple-gold-dark {
+  --ui-bg: #200B2E; --ui-surface: #511C74; --ui-primary: #009BDF; --ui-on-primary: #FFFFFF;
+  --ui-secondary: #FFFFFF; --ui-accent: #FFC20E; --ui-text: #FFFFFF; --ui-muted: #E6C5DE;
+  --ui-danger: #F4A5B1; --ui-on-danger: #001F40; --ui-success: #BBD88C; --ui-focus: #FFC20E; --ui-disabled: rgba(255,255,255,.38);
+  --ui-border: rgba(199,126,181,.35); --ui-scrim: rgba(32,11,46,.78); --ui-scrim-text: #FFFFFF;
+  --ui-hover: rgba(255,255,255,.08); --ui-head: #200B2E; --ui-on-head: #FFFFFF; --ui-ring: #FFC20E;
+  /* category_colors_ok: false -> categories drawn in text color; shapes carry the meaning */
+  --cat-landmark: var(--ui-text); --cat-tradition: var(--ui-text); --cat-hopper: var(--ui-text);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus { outline: none; }
+:focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 2px; border-radius: 8px; }
+
+/* ---------- Stand-in for the live 3D scene (snow midday / 2 AM) ---------- */
+.scene { position: fixed; inset: 0; background: linear-gradient(#C6E2F5 0 55%, #F7FAFC 55%); }
+.scene::before { content: ''; position: absolute; left: 12%; bottom: 38%; width: 34%; height: 22%;
+  background: #8b5e3c; box-shadow: 46vw 2vh 0 -1vh #9c6b45; border-radius: 2px; }
+.scene.night { background: linear-gradient(#05070D 0 55%, #12203B 55%); }
+.scene.night::before { background: #2a2230; box-shadow: 46vw 2vh 0 -1vh #2d2535; }
+.scene-hud { position: fixed; top: var(--safe-t); left: var(--safe-l); display: flex; gap: 8px; }
+.scene-hud button { min-height: 44px; padding: 0 16px; border-radius: 10px; background: rgba(255,255,255,.94);
+  color: #0D2A4A; font-weight: 700; font-size: 16px; box-shadow: 0 6px 22px rgba(0,31,64,.16);
+  border: 1px solid rgba(0,69,140,.3); --ui-focus: #00458C; }
+.scene-hud .hint { align-self: center; font-size: 14px; color: #0D2A4A; background: rgba(255,255,255,.94);
+  padding: 10px 12px; border-radius: 10px; font-weight: 600; }
+.scene-hud { transition: opacity .16s linear; }
+body.menu-open .scene-hud { opacity: 0; }   /* the game HUD hides while a menu owns the screen */
+.scene.night ~ .scene-hud .hint { background: rgba(0,48,98,.9); color: #fff; }
+
+/* ---------- Layer: scrim + pause ---------- */
+.layer { position: fixed; inset: 0; display: grid; z-index: 60;
+  transition: opacity .2s linear, visibility 0s linear 0s; }
+.layer.hidden { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .16s linear, visibility 0s linear .16s; }
+.scrim { position: absolute; inset: 0; background: var(--ui-scrim); }
+/* Brand graphic language on the scrim: dotted rings + sine wave, decorative only, never under text */
+.rings { position: absolute; right: -8vmin; top: -10vmin; width: 70vmin; height: 70vmin; pointer-events: none; opacity: .55; }
+.rings circle { fill: none; stroke: var(--ui-ring); stroke-width: 1.4; }
+.rings .r2 { stroke-dasharray: 2 6; } .rings .r3 { stroke-dasharray: 10 8; } .rings .r4 { stroke-dasharray: 1 4; stroke-width: 2.4; }
+.rings g { transform-origin: 50% 50%; animation: spin 90s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.pause { position: relative; align-self: center; justify-self: center; width: min(860px, calc((100vw - 32px) / var(--ui-scale)));
+  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 20px; color: var(--ui-text); }
+.card { background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--radius);
+  box-shadow: 0 30px 70px rgba(0,31,64,.38); overflow: hidden; }
+.panel-in { transform: translateY(0) scale(1); opacity: 1;
+  transition: transform .24s var(--ease-out), opacity .24s var(--ease-out); }
+.hidden .panel-in { transform: translateY(12px) scale(.96); opacity: 0;
+  transition: transform .16s var(--ease-in), opacity .16s var(--ease-in); }
+
+.title-block { grid-column: 1 / -1; color: var(--ui-scrim-text); display: flex; align-items: baseline; gap: 14px; }
+.eyebrow { font-family: var(--font-cond); font-weight: 700; font-size: 14px; letter-spacing: .12em; text-transform: uppercase; }
+.title-block h1 { font-size: clamp(31px, 3vw + 14px, 49px); font-weight: 800; letter-spacing: -.01em; line-height: 1; }
+.title-block .where { font-family: var(--font-serif); font-style: italic; font-size: 18px; opacity: .95; }
+
+.menu { padding: 12px; display: flex; flex-direction: column; gap: 4px; }
+.item { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 0 14px;
+  border-radius: 10px; text-align: left; font-size: 18px; font-weight: 600; color: var(--ui-text);
+  transition: background .12s var(--ease-std), transform .08s ease-out; }
+.item .ico { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 50%;
+  border: 2px solid currentColor; color: var(--ui-secondary); }
+.item .ico svg { width: 16px; height: 16px; }
+.item .kbd { margin-left: auto; font-family: var(--font-cond); font-weight: 700; font-size: 14px; color: var(--ui-muted);
+  border: 1px solid var(--ui-border); border-bottom-width: 2px; border-radius: 5px; padding: 1px 7px; }
+@media (hover: hover) { .item:hover { background: var(--ui-hover); } }
+.item:active { transform: scale(.97); }
+.item.primary { background: var(--ui-primary); color: var(--ui-on-primary); font-size: 18px; font-weight: 700;
+  min-height: 60px; margin-bottom: 6px; }
+.item.primary .ico { color: var(--ui-on-primary); background: rgba(255,255,255,.16); }
+.item.primary .kbd { color: var(--ui-on-primary); border-color: rgba(255,255,255,.5); }
+@media (hover: hover) { .item.primary:hover { background: color-mix(in srgb, var(--ui-primary), #000 10%); } }
+.gap { height: 10px; border-bottom: 1px dashed var(--ui-border); margin: 0 14px 10px; }
+.item.leave { color: var(--ui-muted); font-size: 16px; min-height: 48px; }
+
+.side { display: flex; flex-direction: column; gap: 14px; }
+.progress { padding: 18px 20px; }
+.progress h2, .tip h2 { font-size: 14px; font-family: var(--font-cond); font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--ui-muted); margin-bottom: 12px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.stat { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; white-space: nowrap; font-size: 14px; color: var(--ui-muted); font-weight: 600; }
+.stat svg { width: 76px; height: 76px; }
+.stat .track { fill: none; stroke: var(--ui-border); stroke-width: 7; }
+.stat .val { fill: none; stroke-width: 7; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%;
+  transition: stroke-dashoffset .6s var(--ease-out); }
+.stat text { font-family: var(--font-cond); font-weight: 700; font-size: 18px; fill: var(--ui-text); }
+.tip { padding: 16px 20px; }
+.tip p { font-family: var(--font-serif); font-size: 18px; line-height: 1.4; }
+
+/* ---------- Settings (top tab bar) ---------- */
+.settings { position: relative; align-self: center; justify-self: center; width: min(760px, calc((100vw - 32px) / var(--ui-scale)));
+  max-height: calc(100vh - 32px); display: flex; flex-direction: column; color: var(--ui-text); }
+.settings .head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--ui-head); color: var(--ui-on-head); }
+.back { min-height: 44px; padding: 0 14px 0 8px; border-radius: 10px; display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 16px; }
+.head .back { color: var(--ui-on-head); --ui-focus: #FFFFFF; }
+@media (hover: hover) { .head .back:hover { background: rgba(255,255,255,.14); } }
+.settings h2 { font-size: 25px; font-weight: 800; }
+.tabs { display: flex; gap: 4px; padding: 0 12px; border-bottom: 2px solid var(--ui-border); overflow-x: auto; scrollbar-width: none; }
+.tab { position: relative; min-height: 48px; padding: 0 14px; font-weight: 600; font-size: 16px; color: var(--ui-muted); white-space: nowrap; }
+.tab[aria-selected="true"] { color: var(--ui-text); font-weight: 700; }
+.tab::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -2px; height: 3px; border-radius: 2px;
+  background: var(--ui-primary); transform: scaleX(0); transition: transform .18s var(--ease-std); }
+.tab[aria-selected="true"]::after { transform: scaleX(1); }
+.tabhint { margin-left: auto; align-self: center; font-size: 14px; color: var(--ui-muted); white-space: nowrap; padding-left: 8px; }
+.pane { overflow-y: auto; padding: 8px 16px 16px; }
+.row { display: flex; align-items: center; gap: 16px; padding: 14px 4px; border-bottom: 1px solid var(--ui-border); }
+.row .lab { flex: 1; min-width: 0; }
+.row .lab b { display: block; font-size: 16px; font-weight: 600; }
+.row .lab span { display: block; font-size: 14px; color: var(--ui-muted); margin-top: 2px; line-height: 1.35; }
+.switch { position: relative; width: 56px; height: 32px; border-radius: 16px; flex: none; background: var(--ui-muted);   /* off track in muted: a control edge needs 3:1 */
+  transition: background .18s var(--ease-std); }
+.switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0,31,64,.4); transition: transform .18s var(--ease-std); }
+.switch[aria-checked="true"] { background: var(--ui-secondary); }
+.scheme-c1-dark .switch[aria-checked="true"], .scheme-purple-gold-dark .switch[aria-checked="true"] { background: var(--ui-primary); }
+.switch[aria-checked="true"]::after { transform: translateX(24px); }
+.switch .st { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 700; font-family: var(--font-cond); }
+.switch[aria-checked="true"] .st { color: #fff; text-align: left; padding-left: 9px; }
+.switch[aria-checked="false"] .st { color: var(--ui-surface); text-align: right; padding-right: 7px; }
+.seg { display: inline-flex; padding: 3px; border-radius: 10px; border: 1px solid var(--ui-border); flex: none; }
+.seg button { min-height: 40px; min-width: 52px; padding: 0 10px; border-radius: 8px; font-weight: 600; font-size: 16px; color: var(--ui-muted); }
+.seg button[aria-checked="true"] { background: var(--ui-secondary); color: var(--ui-surface); font-weight: 700; }
+input[type=range] { width: min(220px, 40vw); accent-color: var(--ui-secondary); height: 32px; }
+.btn { min-height: 44px; padding: 0 18px; border-radius: 10px; font-weight: 700; font-size: 16px; display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.btn.outline { border: 2px solid var(--ui-secondary); color: var(--ui-secondary); }
+.btn.danger { border: 2px solid var(--ui-danger); color: var(--ui-danger); }
+.btn.danger-fill { background: var(--ui-danger); color: var(--ui-on-danger); }
+@media (hover: hover) { .btn.outline:hover, .btn.danger:hover { background: var(--ui-hover); } }
+.btn:active { transform: scale(.97); }
+.group-h { font-family: var(--font-cond); font-weight: 700; font-size: 14px; letter-spacing: .1em; text-transform: uppercase; color: var(--ui-muted); padding: 18px 4px 4px; }
+
+/* ---------- Confirm (alertdialog) ---------- */
+.confirm { position: relative; align-self: center; justify-self: center; width: min(440px, calc((100vw - 32px) / var(--ui-scale))); padding: 24px; color: var(--ui-text); }
+.confirm .badge { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; color: var(--ui-danger);
+  border: 2px dashed var(--ui-danger); margin-bottom: 14px; }
+.confirm h2 { font-size: 25px; font-weight: 800; margin-bottom: 8px; }
+.confirm p { font-size: 16px; line-height: 1.45; color: var(--ui-text); }
+.confirm p + p { color: var(--ui-muted); margin-top: 6px; font-size: 16px; }
+.confirm .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+
+/* UI scale: zoom whole panels so icons, padding and borders scale with the text */
+.pause, .settings, .confirm, .toasts { zoom: var(--ui-scale); }
+
+/* ---------- Toasts ---------- */
+.toasts { position: fixed; top: var(--safe-t); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column;
+  gap: 8px; z-index: 80; pointer-events: none; width: min(440px, 100vw - 32px); }
+.toast { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 10px; background: #00458C; color: #fff;
+  font-weight: 600; font-size: 16px; box-shadow: 0 6px 22px rgba(0,31,64,.3); border-left: 5px solid var(--c, #FFC20E);
+  animation: toast-in .22s var(--ease-out); }
+.toast.out { opacity: 0; transform: translateY(-8px); transition: opacity .18s var(--ease-in), transform .18s var(--ease-in); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-12px); } }
+
+/* ---------- Phone portrait: bottom sheet ---------- */
+@media (max-width: 640px) and (orientation: portrait) {
+  .pause { align-self: end; width: 100vw; grid-template-columns: 1fr; gap: 10px; padding: 0 var(--safe-r) 0 var(--safe-l); }
+  .title-block { flex-direction: column; gap: 4px; padding: 0 4px; }
+  .side { order: -1; }
+  .tip { display: none; }
+  .progress { padding: 12px 14px; }
+  .progress h2 { display: none; }
+  .stat svg { width: 56px; height: 56px; }
+  .menu-card { border-radius: 18px 18px 0 0; padding-bottom: var(--safe-b); }
+  .item .kbd { display: none; }
+  .hidden .panel-in { transform: translateY(40px); }
+  .settings { align-self: stretch; width: 100vw; max-height: none; border-radius: 0; }
+  .tabhint { display: none; }
+  .tabs { mask-image: linear-gradient(90deg, #000 85%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .row { flex-wrap: wrap; }
+  .row .seg, .row input[type=range] { margin-left: 0; }
+  .confirm { align-self: end; width: 100vw; border-radius: 18px 18px 0 0; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .confirm .actions { flex-direction: column-reverse; }
+  .confirm .actions .btn { justify-content: center; min-height: 52px; }
+  .toasts { top: 30%; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .pause { grid-template-columns: 1.1fr 1fr; gap: 12px; }
+  .title-block h1 { font-size: 31px; } .tip { display: none; }
+  .item { min-height: 44px; font-size: 16px; } .item.primary { min-height: 48px; font-size: 18px; }
+  .settings { max-height: calc(100vh - 16px); }
+}
+@media (min-width: 2400px) and (min-height: 1300px) { :root { --ui-scale: 1.5; } }
+@media (min-width: 3400px) and (min-height: 1900px) { :root { --ui-scale: 2; } }   /* 4K at DPR 1 = 1080p x2 */
+body.touch .item .kbd, body.touch .tabhint { display: none; }
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .panel-in, .hidden .panel-in { transform: none !important; transition: opacity .12s linear !important; }
+  .rings g { animation: none; } .stat .val { transition: none; }
+  .toast { animation: none; } .tab::after, .switch, .switch::after { transition: none; }
+}
+body.reduce-motion .panel-in, body.reduce-motion .hidden .panel-in { transform: none !important; transition: opacity .12s linear !important; }
+body.reduce-motion .rings g { animation: none; }
+</style>
+</head>
+<body>
+<div class="scene" id="scene" aria-hidden="true"></div>
+<div class="scene-hud" id="scene-hud">
+  <button id="open-pause" aria-label="Pause (Esc)">❚❚ Pause</button>
+  <button id="toggle-scene">Switch to 2 AM</button>
+  <span class="hint">Esc pauses · Esc again goes back</span>
+</div>
+
+<!-- Pause layer -->
+<div class="layer hidden scheme-menu-over-scene-light" id="pause-layer" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+  <div class="scrim" data-back></div>
+  <svg class="rings" viewBox="0 0 200 200" aria-hidden="true"><g>
+    <circle class="r1" cx="100" cy="100" r="70"/><circle class="r2" cx="118" cy="88" r="62"/>
+    <circle class="r3" cx="86" cy="112" r="80"/><circle class="r4" cx="104" cy="96" r="92"/></g></svg>
+  <div class="pause">
+    <div class="title-block panel-in">
+      <h1 id="pause-title">Paused</h1>
+      <span class="where">You're by the Oval, heading north</span>
+    </div>
+    <div class="card menu-card panel-in">
+      <nav class="menu" aria-label="Pause menu">
+        <button class="item primary" data-act="resume" data-default>
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M5 3l7 5-7 5z" fill="currentColor"/></svg></span>
+          Jump back in <span class="kbd" aria-hidden="true">Esc</span></button>
+        <button class="item" data-act="guide">
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/></svg></span>
+          Campus Guide <span class="kbd" aria-hidden="true">M</span></button>
+        <button class="item" data-act="photo">
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="2" y="4" width="12" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>
+          Photo mode <span class="kbd" aria-hidden="true">P</span></button>
+        <button class="item" data-act="settings">
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 8h9M8 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>
+          Settings</button>
+        <div class="gap" role="presentation"></div>
+        <button class="item leave" data-act="title">Back to title screen</button>
+      </nav>
+    </div>
+    <div class="side">
+      <section class="card progress panel-in" aria-labelledby="prog-h">
+        <h2 id="prog-h">Your progress</h2>
+        <div class="stats" id="stats"></div>
+      </section>
+      <section class="card tip panel-in" aria-labelledby="tip-h">
+        <h2 id="tip-h">Did you know?</h2>
+        <p>The Oval was planned as the heart of campus, and every building looks onto it.</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- Settings layer -->
+<div class="layer hidden scheme-menu-over-scene-light" id="settings-layer" role="dialog" aria-modal="true" aria-labelledby="set-title">
+  <div class="scrim" data-back></div>
+  <div class="card settings panel-in">
+    <div class="head">
+      <button class="back" data-back aria-label="Back to pause menu"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>Back</button>
+      <h2 id="set-title">Settings</h2>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Settings groups">
+      <button class="tab" role="tab" id="t-game" aria-controls="p-game" aria-selected="true">Gameplay</button>
+      <button class="tab" role="tab" id="t-display" aria-controls="p-display" aria-selected="false" tabindex="-1">Display</button>
+      <button class="tab" role="tab" id="t-audio" aria-controls="p-audio" aria-selected="false" tabindex="-1">Audio</button>
+      <button class="tab" role="tab" id="t-a11y" aria-controls="p-a11y" aria-selected="false" tabindex="-1">Accessibility</button>
+      <button class="tab" role="tab" id="t-data" aria-controls="p-data" aria-selected="false" tabindex="-1">Data</button>
+      <span class="tabhint" aria-hidden="true">Q / E to switch</span>
+    </div>
+    <div class="pane" role="tabpanel" id="p-game" aria-labelledby="t-game">
+      <div class="row"><div class="lab"><b>Look sensitivity</b><span>How fast dragging turns the camera.</span></div>
+        <input type="range" min="1" max="10" value="5" aria-label="Look sensitivity" data-setting="sens" /></div>
+      <div class="row"><div class="lab"><b>Invert vertical look</b><span>Drag up to look down.</span></div>
+        <button class="switch" role="switch" aria-checked="false" data-setting="invert"><span class="st"></span></button></div>
+      <div class="row"><div class="lab"><b>Show interact prompts</b><span>The “E Read the plaque” hints near things.</span></div>
+        <button class="switch" role="switch" aria-checked="true" data-setting="prompts"><span class="st"></span></button></div>
+    </div>
+    <div class="pane" role="tabpanel" id="p-display" aria-labelledby="t-display" hidden>
+      <div class="row"><div class="lab"><b>Menu style</b><span>Light, navy or purple and gold. Changes apply right away.</span></div>
+        <div class="seg" role="radiogroup" aria-label="Menu style">
+          <button role="radio" aria-checked="true" data-scheme="menu-over-scene-light">Light</button>
+          <button role="radio" aria-checked="false" data-scheme="c1-dark" tabindex="-1">Navy</button>
+          <button role="radio" aria-checked="false" data-scheme="purple-gold-dark" tabindex="-1">Purple</button></div></div>
+      <div class="row"><div class="lab"><b>HUD</b><span>Minimal keeps the zone, compass and prompts.</span></div>
+        <div class="seg" role="radiogroup" aria-label="HUD">
+          <button role="radio" aria-checked="true">Full</button><button role="radio" aria-checked="false" tabindex="-1">Minimal</button>
+          <button role="radio" aria-checked="false" tabindex="-1">Hidden</button></div></div>
+    </div>
+    <div class="pane" role="tabpanel" id="p-audio" aria-labelledby="t-audio" hidden>
+      <div class="row"><div class="lab"><b>Sound</b><span>Off by default. Turns on the breeze, footsteps and menu clicks.</span></div>
+        <button class="switch" role="switch" aria-checked="false" data-setting="sound"><span class="st"></span></button></div>
+      <div class="row"><div class="lab"><b>Menu sounds</b><span>Little ticks and chimes when you move around menus.</span></div>
+        <input type="range" min="0" max="5" value="3" aria-label="Menu sounds volume" data-setting="uivol" /></div>
+    </div>
+    <div class="pane" role="tabpanel" id="p-a11y" aria-labelledby="t-a11y" hidden>
+      <div class="row"><div class="lab"><b>Reduce motion</b><span>Swaps slides and spins for quick fades. Follows your system setting by default.</span></div>
+        <button class="switch" role="switch" aria-checked="false" data-setting="motion"><span class="st"></span></button></div>
+      <div class="row"><div class="lab"><b>UI size</b><span>Makes every menu and the HUD bigger.</span></div>
+        <div class="seg" role="radiogroup" aria-label="UI size">
+          <button role="radio" aria-checked="true" data-scale="1">100%</button><button role="radio" aria-checked="false" data-scale="1.25" tabindex="-1">125%</button>
+          <button role="radio" aria-checked="false" data-scale="1.5" tabindex="-1">150%</button></div></div>
+    </div>
+    <div class="pane" role="tabpanel" id="p-data" aria-labelledby="t-data" hidden>
+      <div class="group-h">Progress</div>
+      <div class="row"><div class="lab"><b>Reset hopper progress</b><span>Puts every hopper back where it was. Landmarks and traditions stay found.</span></div>
+        <button class="btn danger" data-act="ask-reset">↺ Reset hoppers…</button></div>
+      <div class="group-h">Settings</div>
+      <div class="row"><div class="lab"><b>Reset all settings</b><span>Back to defaults. You can undo this for a few seconds.</span></div>
+        <button class="btn outline" data-act="reset-settings">Reset settings</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm layer -->
+<div class="layer hidden scheme-menu-over-scene-light" id="confirm-layer" role="alertdialog" aria-modal="true" aria-labelledby="c-title" aria-describedby="c-body">
+  <div class="scrim" data-back></div>
+  <div class="card confirm panel-in">
+    <div class="badge" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2v3h-3" fill="none" stroke="currentColor" stroke-width="2"/></svg></div>
+    <h2 id="c-title">Reset hopper progress?</h2>
+    <div id="c-body"><p>You'll lose the <strong id="c-count">6 hoppers</strong> you've found. They'll hop back to their spots around campus.</p>
+    <p>Landmarks and traditions stay found. This can't be undone.</p></div>
+    <div class="actions">
+      <button class="btn outline" data-back data-default>Keep my hoppers</button>
+      <button class="btn danger-fill" data-act="do-reset">↺ Reset hoppers</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+
+  /* ---------- state ---------- */
+  const progress = { landmarks: [5, 13, 'var(--cat-landmark)', '●'], traditions: [4, 12, 'var(--cat-tradition)', '■'], hoppers: [6, 8, 'var(--cat-hopper)', '★'] };   // totals from src/data/campusData.json
+  const statsEl = $('#stats');
+  function renderStats() {
+    statsEl.innerHTML = Object.entries(progress).map(([k, [n, t, c, shape]]) => {
+      const C = 2 * Math.PI * 30, off = C * (1 - n / t);
+      return `<div class="stat" aria-label="${n} of ${t} ${k}">
+        <svg viewBox="0 0 76 76" aria-hidden="true"><circle class="track" cx="38" cy="38" r="30"/>
+        <circle class="val" cx="38" cy="38" r="30" style="stroke:${c}" stroke-dasharray="${C}" stroke-dashoffset="${off}"/>
+        <text x="38" y="44" text-anchor="middle">${n}/${t}</text></svg>
+        <span aria-hidden="true">${shape} ${k[0].toUpperCase() + k.slice(1)}</span></div>`;
+    }).join('');
+  }
+  renderStats();
+
+  /* ---------- UI sound (Web Audio, off by default, like src/gameplay/audio.ts) ---------- */
+  const snd = { ctx: null, on: false, vol: 0.6, last: {} };
+  function tone(type, f0, f1, t, peak, decay, slide) {
+    const c = snd.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(f1, t + slide);
+    g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(peak * snd.vol, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.001, t + decay);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + decay + 0.02);
+  }
+  function ui(kind, pointerType) {
+    if (!snd.on || !snd.ctx || snd.vol === 0) return;
+    if (kind === 'move' && pointerType === 'touch') return;
+    const now = snd.ctx.currentTime;
+    if (now - (snd.last[kind] || 0) < 0.04) return; snd.last[kind] = now;
+    switch (kind) {
+      case 'move': tone('sine', 1318.5, 0, now, 0.016, 0.045); break;
+      case 'select': tone('triangle', 783.99, 0, now, 0.05, 0.14); tone('triangle', 1046.5, 0, now + 0.045, 0.05, 0.14); break;
+      case 'back': tone('triangle', 1046.5, 0, now, 0.04, 0.11); tone('triangle', 783.99, 0, now + 0.04, 0.04, 0.11); break;
+      case 'toggleOn': tone('sine', 1046.5, 1318.5, now, 0.04, 0.12, 0.06); break;
+      case 'toggleOff': tone('sine', 1318.5, 1046.5, now, 0.035, 0.1, 0.06); break;
+      case 'tab': tone('triangle', 880, 0, now, 0.035, 0.07); break;
+      case 'slider': { const steps = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+        tone('sine', steps[Math.min(5, Math.max(0, pointerType | 0))], 0, now, 0.015, 0.035); break; }
+      case 'error': { const lp = snd.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+        [293.66, 311.13].forEach(f => { const o = snd.ctx.createOscillator(), g = snd.ctx.createGain();
+          o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.035 * snd.vol, now + 0.005); g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          o.connect(g); g.connect(lp); o.start(now); o.stop(now + 0.2); }); lp.connect(snd.ctx.destination); break; }
+    }
+  }
+  function setSound(on) {
+    snd.on = on;
+    if (on && !snd.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) snd.ctx = new AC(); }
+    snd.ctx?.resume?.();
+  }
+
+  /* ---------- layer stack: top layer owns input ---------- */
+  const stack = [];   // { el, returnTo, lastFocus }
+  const focusables = el => $$('button:not([disabled]), input, [tabindex]:not([tabindex="-1"])', el)
+    .filter(x => !x.closest('[hidden]') && x.offsetParent !== null);
+  function open(id, returnTo = document.activeElement) {
+    const el = document.getElementById(id);
+    if (stack.at(-1)) stack.at(-1).lastFocus = document.activeElement;
+    stack.push({ el, returnTo });
+    el.classList.remove('hidden');
+    $$('.layer').forEach(l => (l.inert = l !== el && !l.classList.contains('hidden') ? true : l === el ? false : l.inert));
+    $('#scene-hud').inert = true; document.body.classList.add('menu-open');
+    // a real game would also: clear held keys, hide touch controls, lock player input
+    requestAnimationFrame(() => (el.querySelector('[data-default]') || focusables(el)[0])?.focus({ preventScroll: true }));
+  }
+  function back() {
+    const top = stack.pop(); if (!top) return;
+    top.el.classList.add('hidden');
+    ui('back');
+    const prev = stack.at(-1);
+    if (prev) { prev.el.inert = false; (prev.lastFocus || focusables(prev.el)[0])?.focus({ preventScroll: true }); }
+    else { $('#scene-hud').inert = false; document.body.classList.remove('menu-open'); top.returnTo?.focus?.({ preventScroll: true }); }
+  }
+  const topLayer = () => stack.at(-1)?.el;
+
+  /* ---------- keyboard: Esc = back, trap Tab, arrows move, Q/E tabs ---------- */
+  window.addEventListener('keydown', e => {
+    const top = topLayer();
+    if (e.key === 'Escape') { e.preventDefault(); top ? back() : (open('pause-layer'), ui('select')); return; }
+    if (!top) return;
+    e.stopImmediatePropagation();   // the open menu owns input: game keys (WASD...) never reach the player
+    const f = focusables(top), i = f.indexOf(document.activeElement);
+    if (e.key === 'Tab') {           // focus trap
+      e.preventDefault(); const n = (i + (e.shiftKey ? -1 : 1) + f.length) % f.length; f[n]?.focus(); ui('move'); return;
+    }
+    const inMenu = document.activeElement?.closest('.menu');
+    if (inMenu && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {   // short list: wraps
+      e.preventDefault(); const items = $$('.item', inMenu), k = items.indexOf(document.activeElement);
+      items[(k + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); ui('move');
+    }
+    const group = document.activeElement?.closest('[role=tablist], [role=radiogroup]');
+    if (group && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      e.preventDefault(); const items = $$('[role=tab], [role=radio]', group), k = items.indexOf(document.activeElement);
+      const nx = items[(k + (e.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length]; nx.focus(); nx.click();
+    }
+    if (top.id === 'settings-layer' && (e.key === 'q' || e.key === 'e' || e.key === '[' || e.key === ']')) {
+      const tabs = $$('[role=tab]', top), k = tabs.findIndex(t => t.getAttribute('aria-selected') === 'true');
+      const nx = tabs[(k + (e.key === 'e' || e.key === ']' ? 1 : -1) + tabs.length) % tabs.length];
+      nx.click(); nx.focus();
+    }
+  }, true);
+
+  /* hover sound with a pointer only, never on touch */
+  document.addEventListener('pointerover', e => { if (e.target.closest?.('.item, .tab, .btn, .switch, .seg button')) ui('move', e.pointerType); });
+
+  /* ---------- actions ---------- */
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button, .scrim'); if (!b) return;
+    if (b.matches('[data-back]')) { back(); return; }
+    const act = b.dataset.act;
+    if (act === 'resume') back();
+    if (act === 'settings') { ui('select'); open('settings-layer', b); }
+    if (act === 'guide' || act === 'photo') { ui('select'); toast(act === 'guide' ? 'The Campus Guide would open here' : 'Photo mode: press P to bring the HUD back', '#009BDF', '●'); }
+    if (act === 'title') { ui('select'); toast('Back to the title screen. Progress stays until you reload the page', '#009BDF', '●'); }
+    if (act === 'ask-reset') {
+      if (progress.hoppers[0] === 0) { ui('error'); toast('No hoppers to reset yet', '#E31D3C', '⚠'); return; }
+      $('#c-count').textContent = `${progress.hoppers[0]} hopper${progress.hoppers[0] === 1 ? '' : 's'}`;
+      ui('select'); open('confirm-layer', b);
+    }
+    if (act === 'do-reset') { progress.hoppers[0] = 0; renderStats(); back(); ui('select'); toast('Hoppers reset. They’re back out on campus', 'var(--cat-hopper, #FFC20E)', '★'); }
+    if (act === 'reset-settings') { ui('select'); toast('Settings reset · press Z to undo', '#009BDF', '↺'); }
+  });
+  $('#open-pause').addEventListener('click', e => { ui('select'); open('pause-layer', e.currentTarget); });
+  $('#toggle-scene').addEventListener('click', e => {
+    const n = $('#scene').classList.toggle('night'); e.currentTarget.textContent = n ? 'Switch to snow midday' : 'Switch to 2 AM';
+  });
+
+  /* tabs */
+  $$('[role=tab]').forEach(t => t.addEventListener('click', () => {
+    const list = t.closest('[role=tablist]');
+    $$('[role=tab]', list).forEach(x => { const on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1;
+      document.getElementById(x.getAttribute('aria-controls')).hidden = !on; });
+    ui('tab');
+  }));
+  /* switches */
+  $$('.switch').forEach(s => { const lab = () => (s.querySelector('.st').textContent = s.getAttribute('aria-checked') === 'true' ? 'On' : 'Off'); lab();
+    s.addEventListener('click', () => { const on = s.getAttribute('aria-checked') !== 'true'; s.setAttribute('aria-checked', on); lab();
+      if (s.dataset.setting === 'sound') setSound(on);
+      if (s.dataset.setting === 'motion') document.body.classList.toggle('reduce-motion', on);
+      ui(on ? 'toggleOn' : 'toggleOff'); save(); }); });
+  /* segmented radios */
+  $$('[role=radiogroup]').forEach(g => $$('[role=radio]', g).forEach(r => r.addEventListener('click', () => {
+    $$('[role=radio]', g).forEach(x => { x.setAttribute('aria-checked', x === r); x.tabIndex = x === r ? 0 : -1; });
+    if (r.dataset.scheme) $$('.layer').forEach(l => { l.className = l.className.replace(/scheme-\S+/, 'scheme-' + r.dataset.scheme); });
+    if (r.dataset.scale) document.documentElement.style.setProperty('--ui-scale', r.dataset.scale);
+    ui('toggleOn'); save();
+  })));
+  /* sliders: pitch follows value */
+  $$('input[type=range]').forEach(s => s.addEventListener('input', () => {
+    if (s.dataset.setting === 'uivol') snd.vol = s.value / 5;
+    ui('slider', Math.round((s.value - s.min) / (s.max - s.min) * 5)); save(); }));
+
+  /* ---------- toasts: max 3, polite, never take focus ---------- */
+  function toast(msg, color, icon) {
+    const box = $('#toasts'), t = document.createElement('div');
+    t.className = 'toast'; t.style.setProperty('--c', color);
+    t.innerHTML = `<span aria-hidden="true">${icon}</span><span></span>`; t.lastChild.textContent = msg;
+    box.prepend(t); while (box.children.length > 3) box.lastChild.remove();
+    const ms = Math.min(6000, 2500 + msg.split(/\s+/).length * 60);
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 200); }, ms);
+  }
+
+  /* ---------- persistence (versioned key, safe fallback) ---------- */
+  const KEY = 'olin-sim:settings:v1';
+  function save() {
+    try {
+      const s = { version: 1, scheme: $('[data-scheme][aria-checked=true]')?.dataset.scheme,
+        motion: $('[data-setting=motion]').getAttribute('aria-checked') === 'true' };
+      localStorage.setItem(KEY, JSON.stringify(s));
+    } catch { /* private mode: keep defaults */ }
+  }
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (s?.scheme) $(`[data-scheme="${s.scheme}"]`)?.click();
+    if (s?.motion) $('[data-setting=motion]').click();
+  } catch {}
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) $('[data-setting=motion]').setAttribute('aria-checked', 'true');
+
+  /* demo: ?open=pause|settings|confirm&scheme=...&night=1 for screenshots */
+  const q = new URLSearchParams(location.search);
+  if (q.get('scheme')) $$('.layer').forEach(l => { l.className = l.className.replace(/scheme-\S+/, 'scheme-' + q.get('scheme')); });
+  if (q.get('night')) $('#toggle-scene').click();
+  if (q.get('open')) { open('pause-layer');
+    if (q.get('open') !== 'pause') open('settings-layer');
+    if (q.get('tab')) $('#t-' + q.get('tab'))?.click();
+    if (q.get('open') === 'confirm') { $('#t-data').click(); open('confirm-layer'); } }
+})();
+</script>
+</body>
+</html>
