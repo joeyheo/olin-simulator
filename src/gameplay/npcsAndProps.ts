@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { HopperData, LandmarkData, Vec2 } from '../types';
+import type { DynamicObstacle, HopperData, LandmarkData, Vec2 } from '../types';
 import { CampusGeo, mulberry32 } from '../scene/geo';
 
 export interface CampusNPC {
@@ -16,7 +16,15 @@ export interface CampusNPC {
   dir: number;
   speed: number;
   isPhoenix?: boolean;
+  /** Collision radius and height, for the player's hitbox checks. */
+  radius: number;
+  height: number;
 }
+
+/** Gap kept between an NPC and the player when the NPC stops to let them pass. */
+const NPC_PERSONAL_SPACE = 0.1;
+const ROVER_RADIUS = 0.65;
+const ROVER_HEIGHT = 0.5;
 
 interface HopperInstance {
   data: HopperData;
@@ -61,6 +69,7 @@ export class CampusLife {
   private readonly frisbee: THREE.Mesh;
   private readonly rover: THREE.Group;
   private readonly geo: CampusGeo;
+  private readonly obstacles: DynamicObstacle[] = [];
 
   constructor(geo: CampusGeo) {
     this.geo = geo;
@@ -122,6 +131,8 @@ export class CampusLife {
         t: rng(),
         dir: rng() > 0.5 ? 1 : -1,
         speed: 1.55 + rng() * 0.9,
+        radius: 0.38,
+        height: 1.95,
       });
     }
   }
@@ -240,6 +251,8 @@ export class CampusLife {
       dir: 1,
       speed: 0.75,
       isPhoenix: true,
+      radius: 0.7, // wings out
+      height: 2.45,
     };
   }
 
@@ -396,6 +409,18 @@ export class CampusLife {
     b.crystal.scale.setScalar(0.62);
   }
 
+  /** Current hitboxes of everything that walks or drives around campus. */
+  getObstacles(): readonly DynamicObstacle[] {
+    this.obstacles.length = 0;
+    for (const npc of this.npcs) {
+      const p = npc.mesh.position;
+      this.obstacles.push({ x: p.x, z: p.z, radius: npc.radius, topY: this.geo.getElevation(p.x, p.z) + npc.height });
+    }
+    const r = this.rover.position;
+    this.obstacles.push({ x: r.x, z: r.z, radius: ROVER_RADIUS, topY: r.y + ROVER_HEIGHT });
+    return this.obstacles;
+  }
+
   getNearestNPC(pos: THREE.Vector3, maxDist = 5.5): CampusNPC | null {
     let best: CampusNPC | null = null;
     let bestD = maxDist * maxDist;
@@ -419,11 +444,13 @@ export class CampusLife {
     dt: number,
     elapsed: number,
     playerPos: THREE.Vector3,
-    onCollectHopper: (h: HopperData) => void
+    onCollectHopper: (h: HopperData) => void,
+    playerRadius = 0
   ) {
     // 1. Animate Olin NPCs patrolling real footpaths
     for (const npc of this.npcs) {
       if (npc.path.length < 2) continue;
+      const prev = { segIdx: npc.segIdx, t: npc.t, dir: npc.dir };
       const a = npc.path[npc.segIdx];
       const b = npc.path[npc.segIdx + 1];
       const segLen = Math.max(0.5, Math.hypot(b[0] - a[0], b[1] - a[1]));
@@ -452,6 +479,22 @@ export class CampusLife {
       const nx = p0[0] + (p1[0] - p0[0]) * npc.t;
       const nz = p0[1] + (p1[1] - p0[1]) * npc.t;
       const ny = this.geo.getElevation(nx, nz);
+
+      // Stop and wait rather than walk through the player (only when the step would move closer,
+      // so an NPC the player teleported onto can still walk away)
+      if (playerRadius > 0) {
+        const minD = npc.radius + playerRadius + NPC_PERSONAL_SPACE;
+        const dNew = Math.hypot(nx - playerPos.x, nz - playerPos.z);
+        const dOld = Math.hypot(npc.mesh.position.x - playerPos.x, npc.mesh.position.z - playerPos.z);
+        if (dNew < minD && dNew < dOld) {
+          npc.segIdx = prev.segIdx;
+          npc.t = prev.t;
+          npc.dir = prev.dir;
+          npc.leftLeg.rotation.x = 0;
+          npc.rightLeg.rotation.x = 0;
+          continue;
+        }
+      }
 
       const dx = (p1[0] - p0[0]) * npc.dir;
       const dz = (p1[1] - p0[1]) * npc.dir;
