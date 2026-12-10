@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { SeasonPreset, Vec2 } from '../types';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CampusGeo, distToSegmentSq, mulberry32, pointInPolygon } from './geo';
+import { CampusGeo, distToSegmentSq, markSolid, mulberry32, pointInPolygon } from './geo';
 import { terrainMeshHeight } from './terrain';
 import { createAsphaltTexture, createWalkwayTexture, OLIN_PALETTE } from './textures';
 
@@ -193,6 +193,9 @@ export class CampusLandscape {
 
     this.buildSeasonalForest();
     this.setSeason('autumn');
+
+    // Everything tagged with markSolid() above (seat walls, trunks, posts, …) gets a hitbox
+    this.geo.addSolidsFrom(this.group, 'Prop');
   }
 
   private buildRoadsAndPaths() {
@@ -610,6 +613,7 @@ export class CampusLandscape {
       cap.position.set(segLen * 0.4 + 0.3, 0.35, 0);
       cap.castShadow = true;
       wall.add(cap);
+      markSolid(seat, cap);
       const light = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.12), uplightMat);
       light.position.set(segLen * 0.4 + 0.3, 0.45, 0.38);
       wall.add(light);
@@ -651,6 +655,7 @@ export class CampusLandscape {
     });
     this.jMapleInst.castShadow = true;
     jmTrunks.castShadow = true;
+    markSolid(jmTrunks);
     this.group.add(this.jMapleInst, jmTrunks);
   }
 
@@ -668,6 +673,7 @@ export class CampusLandscape {
     const base = new THREE.Mesh(new THREE.BoxGeometry(7.2, 2.3, 0.9), stoneMat);
     base.position.y = 1.15;
     base.castShadow = true;
+    markSolid(base);
     sign.add(base);
 
     const plaqueCanvas = document.createElement('canvas');
@@ -726,6 +732,7 @@ export class CampusLandscape {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 4.6, 8), poleMat);
       pole.position.y = 2.3;
       pole.castShadow = true;
+      markSolid(pole);
       g.add(pole);
 
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.45, 0.12, 20), poleMat);
@@ -771,6 +778,7 @@ export class CampusLandscape {
       const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 0.22, 12), metalMat);
       tray.position.y = 0.92;
       b.add(tray);
+      markSolid(pole, tray);
 
       const topBand = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.14, 12), basketAccent);
       topBand.position.y = 1.6;
@@ -797,6 +805,7 @@ export class CampusLandscape {
     for (const px of [-4.6, 4.6]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.5, 8), metalMat);
       post.position.set(px, 1.25, 0);
+      markSolid(post);
       vball.add(post);
     }
     const net = new THREE.Mesh(
@@ -817,6 +826,7 @@ export class CampusLandscape {
         [[lawn[0] - 6, lawn[1] + 16], [lawn[0] + 34, lawn[1] - 2]],
       ];
       for (const [[x0, z0], [x1, z1]] of walls) {
+        this.geo.addSegmentCollider([x0, z0], [x1, z1], 1.0, 0.75, 'Stone wall');
         const len = Math.hypot(x1 - x0, z1 - z0);
         const n = Math.floor(len / 0.5);
         for (let i = 0; i <= n; i++) {
@@ -851,6 +861,7 @@ export class CampusLandscape {
       const cone = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.72, 10), coneMat);
       cone.position.set(cx, cy + 0.36, cz);
       cone.castShadow = true;
+      markSolid(cone);
       this.group.add(cone);
     }
 
@@ -864,6 +875,7 @@ export class CampusLandscape {
     );
     sBench.position.set(ssx, ssy + 0.25, ssz);
     sBench.rotation.y = 0.6;
+    markSolid(sBench);
     this.group.add(sBench);
   }
 
@@ -882,6 +894,7 @@ export class CampusLandscape {
       const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), stoneMat);
       st.position.set(Math.cos(ang) * 1.65, 0.22, Math.sin(ang) * 1.65);
       st.scale.set(1.2, 0.65, 1.0);
+      markSolid(st);
       pit.add(st);
     }
 
@@ -903,6 +916,7 @@ export class CampusLandscape {
       seatLog.rotation.y = ang + Math.PI / 2;
       seatLog.position.set(Math.cos(ang) * 4.4, 0.3, Math.sin(ang) * 4.4);
       seatLog.castShadow = true;
+      markSolid(seatLog);
       pit.add(seatLog);
     }
 
@@ -912,6 +926,7 @@ export class CampusLandscape {
       new THREE.MeshBasicMaterial({ color: '#ff8a24' })
     );
     fireCore.position.y = 0.85;
+    markSolid(fireCore); // no standing in the bonfire
     pit.add(fireCore);
 
     // Rising ember sparks
@@ -1039,6 +1054,7 @@ export class CampusLandscape {
     const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, totalTrees);
     trunkInst.castShadow = true;
     trunkInst.receiveShadow = true;
+    markSolid(trunkInst);
 
     const dummy = new THREE.Object3D();
     let tIdx = 0;

@@ -1,3 +1,5 @@
+import type { Object3D } from 'three';
+
 export type Vec2 = [number, number];
 
 export interface ElevationGrid {
@@ -148,4 +150,20 @@ export interface CollisionPoly {
   minZ: number;
   maxZ: number;
   polygon: Vec2[];
+  /**
+   * Absolute world height of the collider's top. Buildings leave this unset (infinitely tall);
+   * props set it so the player can jump onto or over low things like benches.
+   */
+  topY?: number;
+  /** Scene object the collider came from; the collider is ignored while it is hidden. */
+  source?: Object3D;
+}
+
+/** A moving circular obstacle (NPCs, the PoE rover) the player can't pass through. */
+export interface DynamicObstacle {
+  x: number;
+  z: number;
+  radius: number;
+  /** Absolute world height of its top; a player whose feet are above it can jump over. */
+  topY: number;
 }
