@@ -488,7 +488,7 @@ export class PlayerController {
 
       const vx = -Math.sin(this.yaw) * this.speed;
       const vz = -Math.cos(this.yaw) * this.speed;
-      const res = this.geo.resolveCollisions(this.position.x + vx * dt, this.position.z + vz * dt, radius);
+      const res = this.geo.resolveCollisions(this.position.x + vx * dt, this.position.z + vz * dt, radius, this.position.y);
       if (res.collided) this.speed *= 0.45;
       this.position.x = res.x;
       this.position.z = res.z;
@@ -538,7 +538,7 @@ export class PlayerController {
 
       const vx = -Math.sin(this.yaw) * this.speed;
       const vz = -Math.cos(this.yaw) * this.speed;
-      const res = this.geo.resolveCollisions(this.position.x + vx * dt, this.position.z + vz * dt, radius);
+      const res = this.geo.resolveCollisions(this.position.x + vx * dt, this.position.z + vz * dt, radius, this.position.y);
       this.position.x = res.x;
       this.position.z = res.z;
 
@@ -549,8 +549,11 @@ export class PlayerController {
       }
     }
 
-    // Terrain height & vertical gravity
-    const groundY = this.geo.getElevation(this.position.x, this.position.z);
+    // Terrain (or prop top, e.g. after jumping onto a bench) height & vertical gravity
+    const groundY =
+      this.vehicleMode === 'baja'
+        ? this.geo.getElevation(this.position.x, this.position.z)
+        : this.geo.getSupportHeight(this.position.x, this.position.z, this.position.y);
     if (this.vehicleMode === 'baja') {
       this.position.y = groundY;
       this.vy = 0;

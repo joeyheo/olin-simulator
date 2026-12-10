@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { SeasonPreset, TraditionData } from '../types';
-import { CampusGeo, mulberry32 } from './geo';
+import { CampusGeo, markSolid, mulberry32 } from './geo';
 
 interface TraditionMarker {
   data: TraditionData;
@@ -138,6 +138,9 @@ export class CampusTraditions {
       this.group.add(pennant);
       this.markers.push({ data: t, pennant, baseY, discovered: false });
     }
+
+    // Tables, chairs, poles, etc. tagged with markSolid() get hitboxes
+    geo.addSolidsFrom(this.group, 'Set piece');
   }
 
   private addBanner(g: THREE.Group, t: TraditionData, offsetX: number) {
@@ -145,6 +148,7 @@ export class CampusTraditions {
     b.position.set(offsetX, 0, 0);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 3.6, 8), this.mats.dark);
     pole.position.y = 1.8;
+    markSolid(pole);
     b.add(pole);
     const arm = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.05, 0.05), this.mats.dark);
     arm.position.set(0.5, 3.5, 0);
@@ -167,6 +171,7 @@ export class CampusTraditions {
       for (const sz of [-1, 1]) {
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, eave, 8), this.mats.metal);
         pole.position.set((sx * w) / 2, eave / 2, (sz * d) / 2);
+        markSolid(pole);
         g.add(pole);
       }
     }
@@ -189,6 +194,7 @@ export class CampusTraditions {
       const tz = i > 1 ? 2 : -2;
       const top = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.06, 16), this.mats.white);
       top.position.set(tx * 0.6, 0.76, tz);
+      markSolid(top);
       g.add(top);
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.74, 6), this.mats.metal);
       leg.position.set(tx * 0.6, 0.37, tz);
@@ -201,6 +207,7 @@ export class CampusTraditions {
     const lectern = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.1, 0.4), this.mats.olinBlue);
     lectern.position.set(0, 1.0, -d / 2 + 1.3);
     g.add(lectern);
+    markSolid(stage, lectern);
     // String lights that glow at night
     const bulbMat = new THREE.MeshStandardMaterial({ color: '#fff2c4', emissive: new THREE.Color('#ffcf6b'), emissiveIntensity: 0.1 });
     this.nightLights.push(bulbMat);
@@ -224,6 +231,7 @@ export class CampusTraditions {
       tg.position.set((i - 1) * 2.6, 0, 0);
       const top = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.06, 0.9), this.mats.white);
       top.position.y = 0.76;
+      markSolid(top);
       tg.add(top);
       for (const lx of [-0.9, 0.9]) {
         const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.74, 0.8), this.mats.metal);
@@ -255,6 +263,7 @@ export class CampusTraditions {
   private buildOrchestra(g: THREE.Group) {
     const podium = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.25, 0.9), this.mats.wood);
     podium.position.set(0, 0.12, 2.6);
+    markSolid(podium);
     g.add(podium);
     const n = 9;
     for (let i = 0; i < n; i++) {
@@ -278,6 +287,7 @@ export class CampusTraditions {
       desk.position.set(0, 1.15, 0.6);
       desk.rotation.x = 0.4;
       chair.add(desk);
+      markSolid(seat, back, stand);
       g.add(chair);
     }
   }
@@ -287,6 +297,7 @@ export class CampusTraditions {
     const umbrella = new THREE.Group();
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 6), this.mats.white);
     pole.position.y = 1.1;
+    markSolid(pole);
     umbrella.add(pole);
     const stripes = ['#ff5e5e', '#ffffff', '#3cb4ff', '#ffd23f'];
     for (let i = 0; i < 8; i++) {
@@ -304,6 +315,7 @@ export class CampusTraditions {
     const chair = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 1.2), chairMat);
     chair.position.set(0.9, 0.3, 0.3);
     chair.rotation.x = -0.35;
+    markSolid(chair);
     g.add(chair);
     const towel = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.02, 1.6), new THREE.MeshStandardMaterial({ color: '#ff8a3d' }));
     towel.position.set(-1.0, 0.03, 0.6);
@@ -321,10 +333,12 @@ export class CampusTraditions {
     }
     const fort = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.8, 0.6), this.mats.snow);
     fort.position.set(0, 0.4, -2.4);
+    markSolid(fort); // only blocks in winter, while the fort is visible
     winter.add(fort);
     for (const [r, y] of [[0.55, 0.5], [0.4, 1.3], [0.28, 1.9]] as [number, number][]) {
       const s = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), this.mats.snow);
       s.position.set(2.2, y, -1.0);
+      markSolid(s);
       winter.add(s);
     }
     // Snowman wearing sunglasses, naturally
@@ -341,6 +355,7 @@ export class CampusTraditions {
     const grill = new THREE.Group();
     const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), this.mats.dark);
     bowl.position.y = 0.85;
+    markSolid(bowl);
     grill.add(bowl);
     const lid = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), this.mats.dark);
     lid.position.set(0.35, 1.0, 0);
@@ -367,10 +382,12 @@ export class CampusTraditions {
       t.position.set(tx, 0, 0);
       const top = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.07, 0.8), this.mats.wood);
       top.position.y = 0.75;
+      markSolid(top);
       t.add(top);
       for (const bz of [-0.7, 0.7]) {
         const bench = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.06, 0.3), this.mats.wood);
         bench.position.set(0, 0.45, bz);
+        markSolid(bench);
         t.add(bench);
       }
       for (const lx of [-0.75, 0.75]) {
@@ -394,6 +411,7 @@ export class CampusTraditions {
         new THREE.MeshStandardMaterial({ color: cloths[i], roughness: 0.9 })
       );
       cloth.position.y = 0.37;
+      markSolid(cloth);
       tg.add(cloth);
       const trifold = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.7, 0.03), this.mats.white);
       trifold.position.set(0, 1.1, -0.2);
@@ -406,6 +424,7 @@ export class CampusTraditions {
   private buildDesignChallenge(g: THREE.Group) {
     const top = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.06, 1.1), this.mats.white);
     top.position.y = 0.76;
+    markSolid(top);
     g.add(top);
     for (const lx of [-1.1, 1.1]) {
       const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.74, 1.0), this.mats.metal);
@@ -426,6 +445,7 @@ export class CampusTraditions {
     for (let i = 0; i < 3; i++) {
       const crate = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.6), this.mats.cardboard);
       crate.position.set(-1.6 + i * 0.7, 0.22, 1.1);
+      markSolid(crate);
       g.add(crate);
     }
   }
@@ -450,10 +470,12 @@ export class CampusTraditions {
     }
     const plank = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.05, 0.3), this.mats.wood);
     plank.position.set(0, 0.88, 0);
+    markSolid(plank);
     g.add(plank);
     for (let i = 0; i < 6; i++) {
       const l = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.09, 0.19), this.mats.wood);
       l.position.set(0, 0.05 + (i % 3) * 0.1, 1.3 + Math.floor(i / 3) * 0.22);
+      markSolid(l);
       g.add(l);
     }
   }
