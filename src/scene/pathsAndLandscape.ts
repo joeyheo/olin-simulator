@@ -371,6 +371,184 @@ export class CampusLandscape {
     add(rails, new THREE.MeshStandardMaterial({ color: '#c9ccd0', roughness: 0.35, metalness: 0.75 }));
   }
 
+  /**
+   * Outdoor basketball court: a painted hard-court surface draped over the terrain, plus a
+   * pole-mounted hoop (backboard, rim, net) at each end. Only the poles are solid, so you can
+   * walk under the backboards.
+   */
+  private buildBasketballCourt(poly: Vec2[]) {
+    if (poly.length !== 4) return;
+    // Local frame: origin at a corner, U along the long side, V along the short side
+    let o = 0;
+    const len = (i: number) => {
+      const [ax, az] = poly[i];
+      const [bx, bz] = poly[(i + 1) % 4];
+      return Math.hypot(bx - ax, bz - az);
+    };
+    if (len(0) > len(1)) o = 3; // make poly[o]→poly[o+1] a short side, poly[o+1]→poly[o+2] a long side
+    const p0 = poly[(o + 1) % 4];
+    const pU = poly[(o + 2) % 4];
+    const pV = poly[o];
+    const L = Math.hypot(pU[0] - p0[0], pU[1] - p0[1]);
+    const W = Math.hypot(pV[0] - p0[0], pV[1] - p0[1]);
+    const ux = (pU[0] - p0[0]) / L, uz = (pU[1] - p0[1]) / L;
+    const vx = (pV[0] - p0[0]) / W, vz = (pV[1] - p0[1]) / W;
+    const toWorld = (u: number, v: number): Vec2 => [p0[0] + ux * u + vx * v, p0[1] + uz * u + vz * v];
+
+    // Painted surface texture, 40 px per metre
+    const PX = 40;
+    const c = document.createElement('canvas');
+    c.width = Math.round(L * PX);
+    c.height = Math.round(W * PX);
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#9a4b3a'; // out-of-bounds apron
+    g.fillRect(0, 0, c.width, c.height);
+    const inset = 0.7;
+    const iL = L - inset * 2, iW = W - inset * 2;
+    g.fillStyle = '#2f5d7c'; // playing area
+    g.fillRect(inset * PX, inset * PX, iL * PX, iW * PX);
+    const midV = W / 2;
+    g.fillStyle = '#c4613f'; // keys
+    const keyLen = Math.min(5.8, iL / 2 - 2), keyW = Math.min(4.9, iW - 1);
+    g.fillRect(inset * PX, (midV - keyW / 2) * PX, keyLen * PX, keyW * PX);
+    g.fillRect((L - inset - keyLen) * PX, (midV - keyW / 2) * PX, keyLen * PX, keyW * PX);
+
+    g.strokeStyle = '#f4f1ea';
+    g.lineWidth = 0.08 * PX;
+    g.strokeRect(inset * PX, inset * PX, iL * PX, iW * PX);
+    g.beginPath();
+    g.moveTo((L / 2) * PX, inset * PX);
+    g.lineTo((L / 2) * PX, (W - inset) * PX);
+    g.stroke();
+    g.beginPath();
+    g.arc((L / 2) * PX, midV * PX, 1.8 * PX, 0, Math.PI * 2);
+    g.stroke();
+    const threeR = Math.min(6.75, iW / 2 - 0.4);
+    for (const end of [0, 1]) {
+      const base = end === 0 ? inset : L - inset;
+      const dir = end === 0 ? 1 : -1;
+      const keyEnd = base + dir * keyLen;
+      g.strokeRect(Math.min(base, keyEnd) * PX, (midV - keyW / 2) * PX, keyLen * PX, keyW * PX);
+      // Free-throw circle
+      g.beginPath();
+      g.arc(keyEnd * PX, midV * PX, 1.8 * PX, 0, Math.PI * 2);
+      g.stroke();
+      // Three-point arc around the rim
+      const rimU = base + dir * 1.575;
+      // Half-circle bulging toward mid-court
+      const start = end === 0 ? -Math.PI / 2 : Math.PI / 2;
+      g.beginPath();
+      g.arc(rimU * PX, midV * PX, threeR * PX, start, start + Math.PI, false);
+      g.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+
+    const geom = buildTerrainPolygon(poly, this.geo, 0.16);
+    if (!geom) return;
+    // Project world XZ into the court's local frame for UVs
+    const pos = geom.attributes.position as THREE.BufferAttribute;
+    const uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      const dx = pos.getX(i) - p0[0];
+      const dz = pos.getZ(i) - p0[1];
+      uv[i * 2] = (dx * ux + dz * uz) / L;
+      uv[i * 2 + 1] = 1 - (dx * vx + dz * vz) / W;
+    }
+    geom.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    const court = new THREE.Mesh(
+      geom,
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 })
+    );
+    court.receiveShadow = true;
+    this.group.add(court);
+
+    // Hoops
+    const poleMat = new THREE.MeshStandardMaterial({ color: '#2b2f35', roughness: 0.5, metalness: 0.6 });
+    const boardMat = new THREE.MeshStandardMaterial({ color: '#f4f6f8', roughness: 0.35 });
+    const boardTrimMat = new THREE.MeshStandardMaterial({ color: '#c8371f', roughness: 0.5 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: '#e2561d', roughness: 0.4, metalness: 0.5 });
+    const netMat = new THREE.MeshBasicMaterial({ color: '#f5f5f5', wireframe: true, transparent: true, opacity: 0.85 });
+
+    for (const end of [0, 1]) {
+      const dir = end === 0 ? 1 : -1;
+      const base = end === 0 ? inset : L - inset;
+      const [px, pz] = toWorld(base - dir * 0.35, midV); // pole just behind the baseline
+      const groundY = this.geo.getElevation(px, pz) + 0.16;
+      const hoop = new THREE.Group();
+      hoop.position.set(px, groundY, pz);
+      // Local +Z points into the court
+      hoop.rotation.y = Math.atan2(ux * dir, uz * dir);
+      this.group.add(hoop);
+
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 3.6, 12), poleMat);
+      pole.position.y = 1.8;
+      pole.castShadow = true;
+      hoop.add(pole);
+      markSolid(pole);
+
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.3), poleMat);
+      arm.position.set(0, 3.45, 0.65);
+      hoop.add(arm);
+
+      // Backboard 1.2 m inside the baseline, bottom edge at 2.9 m
+      const boardZ = 0.35 + 1.2;
+      const board = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.05, 0.05), boardMat);
+      board.position.set(0, 2.9 + 0.525, boardZ);
+      board.castShadow = true;
+      hoop.add(board);
+      // Shooter's square
+      const sq = new THREE.Mesh(new THREE.EdgesGeometry(new THREE.PlaneGeometry(0.59, 0.45)), new THREE.LineBasicMaterial({ color: '#c8371f' }));
+      sq.position.set(0, 3.05 + 0.2, boardZ + 0.03);
+      hoop.add(sq);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.05, 0.07), boardTrimMat);
+      trim.position.set(0, 2.9, boardZ);
+      hoop.add(trim);
+
+      // Rim (inner diameter 0.45 m) and net
+      const rimZ = boardZ + 0.15 + 0.23;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.012, 6, 24), rimMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(0, 3.05, rimZ);
+      hoop.add(rim);
+      const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.16), rimMat);
+      bracket.position.set(0, 3.04, boardZ + 0.1);
+      hoop.add(bracket);
+      const net = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.15, 0.42, 12, 3, true), netMat);
+      net.position.set(0, 3.05 - 0.21, rimZ);
+      hoop.add(net);
+    }
+
+    // A ball someone left behind
+    const [bx, bz] = toWorld(L / 2 + 2.2, midV + 1.4);
+    const ballTex = document.createElement('canvas');
+    ballTex.width = 128;
+    ballTex.height = 64;
+    const bg = ballTex.getContext('2d')!;
+    bg.fillStyle = '#d4632a';
+    bg.fillRect(0, 0, 128, 64);
+    bg.strokeStyle = '#1e140f';
+    bg.lineWidth = 2;
+    for (const x of [0, 32, 64, 96]) {
+      bg.beginPath();
+      bg.moveTo(x, 0);
+      bg.lineTo(x, 64);
+      bg.stroke();
+    }
+    bg.beginPath();
+    bg.moveTo(0, 32);
+    bg.lineTo(128, 32);
+    bg.stroke();
+    const ballMap = new THREE.CanvasTexture(ballTex);
+    ballMap.colorSpace = THREE.SRGBColorSpace;
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 14), new THREE.MeshStandardMaterial({ map: ballMap, roughness: 0.7 }));
+    ball.position.set(bx, this.geo.getElevation(bx, bz) + 0.16 + 0.12, bz);
+    ball.rotation.set(0.4, 1.1, 0.2);
+    ball.castShadow = true;
+    this.group.add(ball);
+  }
+
   private buildAreasAndSports() {
     const parkingMat = new THREE.MeshStandardMaterial({
       color: '#434850',
@@ -442,6 +620,9 @@ export class CampusLandscape {
       } else if (a.kind === 'wildflower') {
         mat = flowerBedMat;
         yOff = 0.1;
+      } else if (a.kind === 'basketball') {
+        this.buildBasketballCourt(a.polygon);
+        continue;
       }
 
       const geom = buildTerrainPolygon(a.polygon, this.geo, yOff);
@@ -965,7 +1146,7 @@ export class CampusLandscape {
     const pines: { x: number; y: number; z: number; s: number; rot: number }[] = [];
 
     const clearAreas = this.geo.data.areas.filter(
-      (a) => a.kind === 'parking' || a.kind === 'tennis' || a.kind === 'baseball' || a.kind === 'grass_pitch' || a.kind === 'pool'
+      (a) => a.kind === 'parking' || a.kind === 'tennis' || a.kind === 'baseball' || a.kind === 'basketball' || a.kind === 'grass_pitch' || a.kind === 'pool'
     );
 
     const isClearForTree = (x: number, z: number): boolean => {

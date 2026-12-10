@@ -243,7 +243,7 @@ export class CampusBuildings {
     };
 
     const mats = {
-      milas: makeWallMat(createOlinBuffFacade(11, 'fins'), 0.7, 1.4),
+      milas: makeWallMat(createOlinBuffFacade(11, 'glassband'), 0.7, 1.6),
       academic: makeWallMat(createOlinBuffFacade(23, 'ribbon'), 0.7, 1.6),
       cc: makeWallMat(createOlinBuffFacade(37, 'ribbon'), 0.7, 1.5),
       dorm: makeWallMat(createOlinBuffFacade(108, 'punched'), 0.75, 1.35),
@@ -323,9 +323,10 @@ export class CampusBuildings {
         case 'olin_milas':
         case 'olin_ac':
         case 'olin_cc': {
-          // Buff masonry with glass curtain walls on the sides that face the O
+          // Buff masonry; the Campus Center gets glass curtain walls on the sides that face the O
+          // (Milas's glass bands are in its facade texture, and its atrium is added below)
           const field = b.category === 'olin_milas' ? mats.milas : b.category === 'olin_ac' ? mats.academic : mats.cc;
-          const glassOnOval = b.category !== 'olin_ac';
+          const glassOnOval = b.category === 'olin_cc';
           const g = createGroupedWallsGeometry(poly, yGroundTop - 0.15, yRoof, 10.5, 7.6, (i) => (glassOnOval && edgeInfo[i].facesOval ? 1 : 0), 2);
           wallMesh = new THREE.Mesh(g, [field, mats.glass]);
           break;
@@ -362,9 +363,10 @@ export class CampusBuildings {
 
       // 4. Roofs & signature details
       if (b.category === 'olin_milas' || b.category === 'olin_ac' || b.category === 'olin_cc') {
-        // Deep cantilevered grey metal eave (Milas's is the deepest, a wedge-like overhang)
-        const eaveDepth = b.category === 'olin_milas' ? 2.8 : b.category === 'olin_cc' ? 2.0 : 1.2;
-        const eave = new THREE.Mesh(createPolygonSlab(offsetPolygonOutward(poly, eaveDepth), yRoof - 0.3, b.category === 'olin_milas' ? 1.0 : 0.7), fasciaMat);
+        // Cantilevered grey metal eave; Milas has a thin slate parapet cap instead
+        const isMilas = b.category === 'olin_milas';
+        const eaveDepth = isMilas ? 0.3 : b.category === 'olin_cc' ? 2.0 : 1.2;
+        const eave = new THREE.Mesh(createPolygonSlab(offsetPolygonOutward(poly, eaveDepth), yRoof - 0.3, isMilas ? 1.1 : 0.7), fasciaMat);
         eave.castShadow = true;
         eave.receiveShadow = true;
         bGroup.add(eave);
@@ -375,10 +377,52 @@ export class CampusBuildings {
         // Small mechanical penthouse
         const [cx, cz] = b.center;
         if (geo.isInsideAnyBuilding(cx, cz, 0)) {
-          const mech = new THREE.Mesh(new THREE.BoxGeometry(8, 2.4, 6), silverMat);
-          mech.position.set(cx, yRoof + 1.9, cz);
+          const mech = isMilas
+            ? new THREE.Mesh(new THREE.BoxGeometry(14, 3.2, 9), fasciaMat)
+            : new THREE.Mesh(new THREE.BoxGeometry(8, 2.4, 6), silverMat);
+          mech.position.set(cx, yRoof + (isMilas ? 2.3 : 1.9), cz);
           mech.castShadow = true;
           bGroup.add(mech);
+        }
+
+        if (isMilas) {
+          // The tall glass atrium set back between the two wings, framed in slate grey and
+          // rising a storey above the roofline. It sits on the recessed face toward the O.
+          const recess = edgeInfo
+            .filter((e) => e.facesOval && e.len >= 8 && e.len <= 20)
+            .reduce<(typeof edgeInfo)[number] | null>(
+              (best, e) => (!best || Math.hypot(e.mx - ovalX, e.mz - ovalZ) > Math.hypot(best.mx - ovalX, best.mz - ovalZ) ? e : best),
+              null
+            );
+          if (recess) {
+            const depth = Math.min(12, rayToPolygon(recess.mx - recess.nx * 0.2, recess.mz - recess.nz * 0.2, -recess.nx, -recess.nz, poly));
+            if (Number.isFinite(depth) && depth > 4) {
+              const { p, q, nx, nz } = recess;
+              const out = 0.15; // proud of the wall so it doesn't z-fight
+              const box: Vec2[] = [
+                [p[0] + nx * out, p[1] + nz * out],
+                [q[0] + nx * out, q[1] + nz * out],
+                [q[0] - nx * depth, q[1] - nz * depth],
+                [p[0] - nx * depth, p[1] - nz * depth],
+              ];
+              const yTop = yRoof + 4.2;
+              const atrium = new THREE.Mesh(createGroupedWallsGeometry(box, yGroundTop - 0.15, yTop, 10.5, 7.6, () => 0, 1), mats.glass);
+              atrium.castShadow = true;
+              bGroup.add(atrium);
+              const cap = new THREE.Mesh(createPolygonSlab(offsetPolygonOutward(box, 0.6), yTop - 0.2, 1.0), fasciaMat);
+              cap.castShadow = true;
+              bGroup.add(cap);
+              // Slate frame down both sides of the glass face
+              const h = yTop - yGroundTop;
+              for (const [ex, ez] of [p, q]) {
+                const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.9, h, 0.9), fasciaMat);
+                jamb.position.set(ex + nx * (out + 0.3), yGroundTop + h / 2, ez + nz * (out + 0.3));
+                jamb.rotation.y = Math.atan2(nx, nz);
+                jamb.castShadow = true;
+                bGroup.add(jamb);
+              }
+            }
+          }
         }
 
         if (b.category === 'olin_ac') {

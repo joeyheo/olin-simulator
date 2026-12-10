@@ -300,6 +300,8 @@ def main():
                     kind = "tennis"
                 elif sport == "baseball" or sport == "softball":
                     kind = "baseball"
+                elif sport == "basketball":
+                    kind = "basketball"
                 else:
                     kind = "grass_pitch"
             elif tags.get("leisure") == "garden":

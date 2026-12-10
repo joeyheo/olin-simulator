@@ -348,10 +348,11 @@ function paintGlassPane(
 /**
  * Buff/cream masonry walls with silver-framed windows. One tile = 2 floors.
  *  - 'ribbon'  : long horizontal window bands (Academic Center, Campus Center)
- *  - 'fins'    : ribbon windows behind vertical silver sun fins (Milas Hall's long facade)
+ *  - 'fins'    : ribbon windows behind vertical silver sun fins
+ *  - 'glassband': near floor-to-ceiling glass bands between thin buff spandrels (Milas Hall)
  *  - 'punched' : pairs of tall punched windows (West & East Hall)
  */
-export function createOlinBuffFacade(seed: number, style: 'ribbon' | 'fins' | 'punched'): FacadeTextureSet {
+export function createOlinBuffFacade(seed: number, style: 'ribbon' | 'fins' | 'glassband' | 'punched'): FacadeTextureSet {
   const w = 512;
   const h = 512;
   const rng = mulberry32(seed);
@@ -387,14 +388,22 @@ export function createOlinBuffFacade(seed: number, style: 'ribbon' | 'fins' | 'p
       }
     } else {
       // Continuous ribbon window with silver mullions
-      const wy = fy + floorH * 0.24;
-      const winH = floorH * 0.5;
+      const tall = style === 'glassband';
+      const wy = fy + floorH * (tall ? 0.12 : 0.24);
+      const winH = floorH * (tall ? 0.76 : 0.5);
       ctx.fillStyle = OLIN_PALETTE.silver;
       ctx.fillRect(0, wy - 5, w, winH + 10);
-      const panes = 8;
+      const panes = tall ? 6 : 8;
       const paneW = w / panes;
       for (let p = 0; p < panes; p++) {
         paintGlassPane(ctx, ectx, p * paneW + 3, wy, paneW - 6, winH, rng, 0.72);
+      }
+      if (tall) {
+        // Transom bar across the upper third of each band
+        ctx.fillStyle = OLIN_PALETTE.silver;
+        ctx.fillRect(0, wy + winH * 0.3, w, 5);
+        ectx.fillStyle = '#000';
+        ectx.fillRect(0, wy + winH * 0.3, w, 5);
       }
       if (style === 'fins') {
         // Vertical sunshade fins in front of the glass

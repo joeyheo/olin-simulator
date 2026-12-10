@@ -57,7 +57,7 @@ export interface PathData {
 export interface AreaData {
   id: string;
   name: string;
-  kind: 'parking' | 'tennis' | 'baseball' | 'grass_pitch' | 'wildflower' | 'park' | 'pool' | 'wetland';
+  kind: 'parking' | 'tennis' | 'baseball' | 'basketball' | 'grass_pitch' | 'wildflower' | 'park' | 'pool' | 'wetland';
   sport: string;
   center: Vec2;
   area: number;
