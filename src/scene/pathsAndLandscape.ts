@@ -1,0 +1,949 @@
+import * as THREE from 'three';
+import type { SeasonPreset, Vec2 } from '../types';
+import { CampusGeo, distToSegmentSq, mulberry32, pointInPolygon } from './geo';
+import { createAsphaltTexture, createOvalMedallionTexture, createWalkwayTexture } from './textures';
+
+interface EmberParticle {
+  mesh: THREE.Mesh;
+  baseX: number;
+  baseY: number;
+  baseZ: number;
+  phase: number;
+  speed: number;
+  radius: number;
+}
+
+/**
+ * Drapes a ribbon polyline smoothly across the real elevation terrain.
+ */
+function buildTerrainRibbon(
+  points: Vec2[],
+  width: number,
+  geo: CampusGeo,
+  yOffset: number,
+  tileRepeatLen: number
+): THREE.BufferGeometry | null {
+  if (points.length < 2) return null;
+
+  // Subdivide long segments every ~4.5m so ribbons hug terrain hills cleanly without sinking!
+  const dense: Vec2[] = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const [x0, z0] = points[i - 1];
+    const [x1, z1] = points[i];
+    const dist = Math.hypot(x1 - x0, z1 - z0);
+    const steps = Math.max(1, Math.ceil(dist / 4.5));
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps;
+      dense.push([x0 + (x1 - x0) * t, z0 + (z1 - z0) * t]);
+    }
+  }
+
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const halfW = width * 0.5;
+  let accumLen = 0;
+
+  for (let i = 0; i < dense.length; i++) {
+    const [x, z] = dense[i];
+    if (i > 0) accumLen += Math.hypot(x - dense[i - 1][0], z - dense[i - 1][1]);
+
+    const prev = dense[Math.max(0, i - 1)];
+    const next = dense[Math.min(dense.length - 1, i + 1)];
+    let tx = next[0] - prev[0];
+    let tz = next[1] - prev[1];
+    const tlen = Math.hypot(tx, tz) || 1;
+    tx /= tlen;
+    tz /= tlen;
+
+    // Perpendicular right vector in XZ
+    const rx = -tz;
+    const rz = tx;
+
+    const lx = x - rx * halfW;
+    const lz = z - rz * halfW;
+    const rxx = x + rx * halfW;
+    const rzz = z + rz * halfW;
+
+    const ly = geo.getElevation(lx, lz) + yOffset;
+    const ry = geo.getElevation(rxx, rzz) + yOffset;
+
+    positions.push(lx, ly, lz, rxx, ry, rzz);
+    const v = accumLen / tileRepeatLen;
+    uvs.push(0, v, 1, v);
+
+    if (i > 0) {
+      const base = (i - 1) * 2;
+      // Upward (+Y) front-facing winding in right-handed XZ
+      indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Builds a terrain-conforming triangulated polygon patch (for parking lots, fields, courts). */
+function buildTerrainPolygon(poly: Vec2[], geo: CampusGeo, yOffset: number): THREE.BufferGeometry | null {
+  if (poly.length < 3) return null;
+  const shape = new THREE.Shape();
+  poly.forEach(([x, z], i) => {
+    if (i === 0) shape.moveTo(x, -z);
+    else shape.lineTo(x, -z);
+  });
+  shape.closePath();
+
+  const geom = new THREE.ShapeGeometry(shape, 1);
+  geom.rotateX(-Math.PI / 2);
+  const pos = geom.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    pos.setY(i, geo.getElevation(x, z) + yOffset);
+  }
+  geom.computeVertexNormals();
+  return geom;
+}
+
+export class CampusLandscape {
+  public readonly group = new THREE.Group();
+  private readonly geo: CampusGeo;
+  private readonly lampBulbs: THREE.MeshStandardMaterial;
+  private readonly lampLights: THREE.PointLight[] = [];
+  private readonly bonfireLight: THREE.PointLight;
+  private readonly fireCore: THREE.Mesh;
+  private readonly embers: EmberParticle[] = [];
+
+  // Instanced foliage & seasonal ground material references
+  private mapleCrownInst!: THREE.InstancedMesh;
+  private oakCrownInst!: THREE.InstancedMesh;
+  private pineCrownInst!: THREE.InstancedMesh;
+  private mapleSeeds: number[] = [];
+  private oakSeeds: number[] = [];
+  private pineSeeds: number[] = [];
+  private grassAreaMats: { mat: THREE.MeshStandardMaterial; autumn: string; spring: string; winter: string }[] = [];
+
+  constructor(geo: CampusGeo) {
+    this.geo = geo;
+    this.lampBulbs = new THREE.MeshStandardMaterial({
+      color: '#fff4d6',
+      emissive: new THREE.Color('#ffbe5c'),
+      emissiveIntensity: 0.4,
+      roughness: 0.25,
+    });
+
+    this.buildRoadsAndPaths();
+    this.buildAreasAndSports();
+    this.buildOvalCenterpiece();
+    this.buildOlinWaySign();
+    this.buildLampposts();
+    this.buildDiscGolfAndProps();
+
+    const { light, fireCore } = this.buildParcelBBonfire();
+    this.bonfireLight = light;
+    this.fireCore = fireCore;
+
+    this.buildSeasonalForest();
+    this.setSeason('autumn');
+  }
+
+  private buildRoadsAndPaths() {
+    const roadTexMain = createAsphaltTexture(true);
+    const roadTexService = createAsphaltTexture(false);
+    const walkTex = createWalkwayTexture();
+
+    const roadMatMain = new THREE.MeshStandardMaterial({
+      map: roadTexMain,
+      roughness: 0.9,
+      metalness: 0.04,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    const roadMatService = new THREE.MeshStandardMaterial({
+      map: roadTexService,
+      roughness: 0.92,
+      metalness: 0.04,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    const walkMat = new THREE.MeshStandardMaterial({
+      map: walkTex,
+      roughness: 0.85,
+      metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    const trailMat = new THREE.MeshStandardMaterial({
+      color: '#9b8364',
+      roughness: 0.96,
+      metalness: 0.0,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+
+    for (const r of this.geo.data.roads) {
+      const isMain = r.kind === 'primary' || r.name === 'Olin Way' || r.name === 'Map Hill Drive';
+      const g = buildTerrainRibbon(r.points, r.width, this.geo, 0.14, 10.0);
+      if (!g) continue;
+      const mesh = new THREE.Mesh(g, isMain ? roadMatMain : roadMatService);
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+    }
+
+    for (const p of this.geo.data.paths) {
+      const isDirt = p.kind === 'track' || p.kind === 'path';
+      const g = buildTerrainRibbon(p.points, p.width, this.geo, isDirt ? 0.12 : 0.18, 4.5);
+      if (!g) continue;
+      const mesh = new THREE.Mesh(g, isDirt ? trailMat : walkMat);
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+    }
+  }
+
+  private buildAreasAndSports() {
+    const parkingMat = new THREE.MeshStandardMaterial({
+      color: '#434850',
+      roughness: 0.92,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    const tennisMat = new THREE.MeshStandardMaterial({
+      color: '#2e6b58',
+      roughness: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    const baseballMat = new THREE.MeshStandardMaterial({
+      color: '#5a9244',
+      roughness: 0.9,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    const pitchMat = new THREE.MeshStandardMaterial({
+      color: '#63a049',
+      roughness: 0.92,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    const poolMat = new THREE.MeshStandardMaterial({
+      color: '#329ed8',
+      roughness: 0.18,
+      metalness: 0.12,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    const flowerBedMat = new THREE.MeshStandardMaterial({
+      color: '#4e6f3b',
+      roughness: 0.95,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+
+    this.grassAreaMats.push(
+      { mat: baseballMat, autumn: '#5a9244', spring: '#4fa345', winter: '#ced9e4' },
+      { mat: pitchMat, autumn: '#63a049', spring: '#56ad49', winter: '#d5e0eb' },
+      { mat: flowerBedMat, autumn: '#4e6f3b', spring: '#49823c', winter: '#c7d3df' }
+    );
+
+    const rng = mulberry32(404);
+    const carPositions: { x: number; z: number; rot: number; color: string }[] = [];
+    const carPalette = ['#d84a3b', '#2864a8', '#e6e8ec', '#4a525d', '#3e7c59', '#c99338', '#8a95a5'];
+    const flowerPositions: { x: number; y: number; z: number; color: string }[] = [];
+    const flowerPalette = ['#f4c430', '#c06be8', '#ff7ea5', '#ffffff', '#64b5f6', '#ffa336'];
+
+    for (const a of this.geo.data.areas) {
+      if (a.kind === 'wetland' || a.kind === 'park') continue;
+
+      let mat = pitchMat;
+      let yOff = 0.08;
+      if (a.kind === 'parking') {
+        mat = parkingMat;
+        yOff = 0.1;
+      } else if (a.kind === 'tennis') {
+        mat = tennisMat;
+        yOff = 0.16;
+      } else if (a.kind === 'baseball') {
+        mat = baseballMat;
+        yOff = 0.08;
+      } else if (a.kind === 'pool') {
+        mat = poolMat;
+        yOff = 0.16;
+      } else if (a.kind === 'wildflower') {
+        mat = flowerBedMat;
+        yOff = 0.1;
+      }
+
+      const geom = buildTerrainPolygon(a.polygon, this.geo, yOff);
+      if (geom) {
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.receiveShadow = true;
+        this.group.add(mesh);
+      }
+
+      // Add stylized parked cars in Lot A, Lot B, Lot C, Trim Lot
+      if (a.kind === 'parking' && a.area > 350) {
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        for (const [x, z] of a.polygon) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+        const count = Math.min(10, Math.floor(a.area / 320));
+        for (let k = 0; k < count; k++) {
+          for (let tries = 0; tries < 10; tries++) {
+            const px = minX + 4 + rng() * Math.max(1, maxX - minX - 8);
+            const pz = minZ + 4 + rng() * Math.max(1, maxZ - minZ - 8);
+            if (
+              pointInPolygon(px, pz, a.polygon) &&
+              carPositions.every((c) => Math.hypot(c.x - px, c.z - pz) > 5.8)
+            ) {
+              carPositions.push({
+                x: px,
+                z: pz,
+                rot: (Math.floor(rng() * 4) * Math.PI) / 2 + (rng() - 0.5) * 0.12,
+                color: carPalette[Math.floor(rng() * carPalette.length)],
+              });
+              break;
+            }
+          }
+        }
+      }
+
+      // Tennis court white net
+      if (a.kind === 'tennis') {
+        const [cx, cz] = a.center;
+        const cy = this.geo.getElevation(cx, cz) + 0.6;
+        const net = new THREE.Mesh(
+          new THREE.BoxGeometry(10.5, 0.9, 0.08),
+          new THREE.MeshStandardMaterial({ color: '#eef2f6', roughness: 0.7 })
+        );
+        net.position.set(cx, cy, cz);
+        net.rotation.y = 0.72;
+        this.group.add(net);
+      }
+
+      // Baseball infield dirt diamond on Govoni Field
+      if (a.kind === 'baseball' && a.name === 'Govoni Field') {
+        const [cx, cz] = a.center;
+        const y = this.geo.getElevation(cx, cz) + 0.14;
+        const infield = new THREE.Mesh(
+          new THREE.CircleGeometry(22, 4),
+          new THREE.MeshStandardMaterial({ color: '#c49664', roughness: 0.95 })
+        );
+        infield.rotation.x = -Math.PI / 2;
+        infield.position.set(cx - 10, y, cz + 10);
+        infield.receiveShadow = true;
+        this.group.add(infield);
+      }
+
+      // Wildflower patch blossoms!
+      if (a.kind === 'wildflower') {
+        for (let k = 0; k < 55; k++) {
+          const ang = rng() * Math.PI * 2;
+          const rad = Math.sqrt(rng()) * 11;
+          const fx = a.center[0] + Math.cos(ang) * rad;
+          const fz = a.center[1] + Math.sin(ang) * rad;
+          if (pointInPolygon(fx, fz, a.polygon)) {
+            flowerPositions.push({
+              x: fx,
+              y: this.geo.getElevation(fx, fz) + 0.35 + rng() * 0.25,
+              z: fz,
+              color: flowerPalette[Math.floor(rng() * flowerPalette.length)],
+            });
+          }
+        }
+      }
+    }
+
+    // Build stylized parked cars
+    const wheelMat = new THREE.MeshStandardMaterial({ color: '#22262b', roughness: 0.85 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: '#4c677d', roughness: 0.2, metalness: 0.3 });
+    for (const c of carPositions) {
+      const car = new THREE.Group();
+      const y = this.geo.getElevation(c.x, c.z) + 0.12;
+      car.position.set(c.x, y, c.z);
+      car.rotation.y = c.rot;
+
+      const bodyMat = new THREE.MeshStandardMaterial({ color: c.color, roughness: 0.38, metalness: 0.25 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.72, 4.1), bodyMat);
+      body.position.y = 0.62;
+      body.castShadow = true;
+      car.add(body);
+
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.56, 2.05), glassMat);
+      cabin.position.set(0, 1.18, -0.15);
+      car.add(cabin);
+
+      for (const wx of [-0.92, 0.92]) {
+        for (const wz of [-1.25, 1.25]) {
+          const w = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 10), wheelMat);
+          w.rotation.z = Math.PI / 2;
+          w.position.set(wx, 0.32, wz);
+          car.add(w);
+        }
+      }
+      this.group.add(car);
+    }
+
+    // Instanced Wildflower blossoms
+    if (flowerPositions.length > 0) {
+      const flGeo = new THREE.DodecahedronGeometry(0.24, 0);
+      const flMat = new THREE.MeshStandardMaterial({ roughness: 0.75 });
+      const flInst = new THREE.InstancedMesh(flGeo, flMat, flowerPositions.length);
+      const dummy = new THREE.Object3D();
+      const col = new THREE.Color();
+      flowerPositions.forEach((f, idx) => {
+        dummy.position.set(f.x, f.y, f.z);
+        dummy.scale.setScalar(0.75 + (idx % 4) * 0.18);
+        dummy.updateMatrix();
+        flInst.setMatrixAt(idx, dummy.matrix);
+        col.set(f.color);
+        flInst.setColorAt(idx, col);
+      });
+      flInst.instanceMatrix.needsUpdate = true;
+      if (flInst.instanceColor) flInst.instanceColor.needsUpdate = true;
+      this.group.add(flInst);
+    }
+  }
+
+  private buildOvalCenterpiece() {
+    const [ox, oz] = this.geo.data.ovalCenter;
+    const oy = this.geo.getElevation(ox, oz) + 0.18;
+
+    // Iconic Olin "O" granite medallion at the heart of The Oval
+    const medTex = createOvalMedallionTexture();
+    const medGeo = new THREE.CircleGeometry(7.2, 40);
+    medGeo.rotateX(-Math.PI / 2);
+    const medMat = new THREE.MeshStandardMaterial({
+      map: medTex,
+      transparent: true,
+      roughness: 0.78,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+    });
+    const medMesh = new THREE.Mesh(medGeo, medMat);
+    medMesh.position.set(ox, oy, oz);
+    medMesh.receiveShadow = true;
+    this.group.add(medMesh);
+
+    // Curved wood & steel benches around the Oval perimeter
+    const woodMat = new THREE.MeshStandardMaterial({ color: '#9c6842', roughness: 0.8 });
+    const legMat = new THREE.MeshStandardMaterial({ color: '#3b434b', roughness: 0.5, metalness: 0.5 });
+
+    const benchSpots: [number, number, number][] = [
+      [ox - 16, oz - 14, 0.7],
+      [ox + 15, oz - 16, -0.75],
+      [ox + 22, oz + 8, -1.7],
+      [ox - 18, oz + 12, 1.4],
+      [4.0, 14.0, 0.0], // Facing Oval from Campus Center
+      [-12.0, -24.0, 1.5], // AC-CC courtyard
+    ];
+
+    for (const [bx, bz, rot] of benchSpots) {
+      const bench = new THREE.Group();
+      const by = this.geo.getElevation(bx, bz);
+      bench.position.set(bx, by, bz);
+      bench.rotation.y = rot;
+
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 0.58), woodMat);
+      seat.position.y = 0.48;
+      seat.castShadow = true;
+      bench.add(seat);
+
+      const back = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.42, 0.08), woodMat);
+      back.position.set(0, 0.78, -0.25);
+      back.rotation.x = -0.15;
+      back.castShadow = true;
+      bench.add(back);
+
+      for (const lx of [-0.95, 0.95]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.48, 0.5), legMat);
+        leg.position.set(lx, 0.24, 0);
+        bench.add(leg);
+      }
+
+      this.group.add(bench);
+    }
+  }
+
+  private buildOlinWaySign() {
+    // Granite entrance sign at 1000 Olin Way hill entrance
+    const sx = -58;
+    const sz = 432;
+    const sy = this.geo.getElevation(sx, sz);
+
+    const sign = new THREE.Group();
+    sign.position.set(sx, sy, sz);
+    sign.rotation.y = -0.35;
+
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#9c968b', roughness: 0.92 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(7.2, 2.3, 0.9), stoneMat);
+    base.position.y = 1.15;
+    base.castShadow = true;
+    sign.add(base);
+
+    const plaqueCanvas = document.createElement('canvas');
+    plaqueCanvas.width = 512;
+    plaqueCanvas.height = 160;
+    const ctx = plaqueCanvas.getContext('2d')!;
+    ctx.fillStyle = '#0c2340';
+    ctx.fillRect(0, 0, 512, 160);
+    ctx.strokeStyle = '#0072ce';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(8, 8, 496, 144);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 40px "Space Grotesk", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('OLIN COLLEGE', 256, 72);
+    ctx.fillStyle = '#9ac8f5';
+    ctx.font = '600 22px "Inter", sans-serif';
+    ctx.fillText('OF ENGINEERING • 1000 OLIN WAY', 256, 118);
+
+    const plaqueTex = new THREE.CanvasTexture(plaqueCanvas);
+    plaqueTex.colorSpace = THREE.SRGBColorSpace;
+    const plaque = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.2, 1.85),
+      new THREE.MeshStandardMaterial({ map: plaqueTex, roughness: 0.4 })
+    );
+    plaque.position.set(0, 1.25, 0.47);
+    sign.add(plaque);
+
+    this.group.add(sign);
+  }
+
+  private buildLampposts() {
+    const poleMat = new THREE.MeshStandardMaterial({ color: '#2b323a', roughness: 0.5, metalness: 0.6 });
+    const lampCoords: Vec2[] = [
+      // Ringing The Oval & core walkways
+      [4, 34], [38, 38], [46, 72], [8, 82], [-8, 58],
+      [-10, 16], [18, 12], [-22, -16], [64, 52], [96, 86],
+      [-86, -24], [32, 130], [-74, 150], [-88, 250], [-78, 355],
+      [159.9, 63.0], // Secret Spot cozy lantern!
+    ];
+
+    lampCoords.forEach(([lx, lz], idx) => {
+      const ly = this.geo.getElevation(lx, lz);
+      const g = new THREE.Group();
+      g.position.set(lx, ly, lz);
+
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 4.4, 8), poleMat);
+      pole.position.y = 2.2;
+      pole.castShadow = true;
+      g.add(pole);
+
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.25, 10), poleMat);
+      cap.position.y = 4.6;
+      g.add(cap);
+
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), this.lampBulbs);
+      bulb.position.y = 4.35;
+      g.add(bulb);
+
+      // Attach real warm point lights to core Oval / plaza lampposts for gorgeous Night lighting
+      if (idx < 7) {
+        const pt = new THREE.PointLight('#ffbe63', 0, 28, 1.6);
+        pt.position.set(0, 4.2, 0);
+        g.add(pt);
+        this.lampLights.push(pt);
+      }
+
+      this.group.add(g);
+    });
+  }
+
+  private buildDiscGolfAndProps() {
+    const metalMat = new THREE.MeshStandardMaterial({ color: '#d0d5db', roughness: 0.4, metalness: 0.7 });
+    const basketAccent = new THREE.MeshStandardMaterial({ color: '#e8aa24', roughness: 0.45 });
+
+    // Olin Disc Golf Baskets starting near real OSM Tee #1!
+    const baskets: Vec2[] = [
+      [81.7, -98.9],
+      [135.0, -78.0],
+      [172.0, -18.0],
+      [165.0, 118.0],
+    ];
+    for (const [bx, bz] of baskets) {
+      const by = this.geo.getElevation(bx, bz);
+      const b = new THREE.Group();
+      b.position.set(bx, by, bz);
+
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.65, 8), metalMat);
+      pole.position.y = 0.82;
+      b.add(pole);
+
+      const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 0.22, 12), metalMat);
+      tray.position.y = 0.92;
+      b.add(tray);
+
+      const topBand = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.14, 12), basketAccent);
+      topBand.position.y = 1.6;
+      b.add(topBand);
+
+      const chains = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.16, 0.56, 8, 1, true),
+        new THREE.MeshStandardMaterial({ color: '#b4bcc4', wireframe: true })
+      );
+      chains.position.y = 1.28;
+      b.add(chains);
+
+      this.group.add(b);
+    }
+
+    // Great Lawn Volleyball Net
+    const vx = 52;
+    const vz = 165;
+    const vy = this.geo.getElevation(vx, vz);
+    const vball = new THREE.Group();
+    vball.position.set(vx, vy, vz);
+    vball.rotation.y = 0.35;
+    for (const px of [-4.6, 4.6]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.5, 8), metalMat);
+      post.position.set(px, 1.25, 0);
+      vball.add(post);
+    }
+    const net = new THREE.Mesh(
+      new THREE.PlaneGeometry(9.2, 0.95, 12, 3),
+      new THREE.MeshStandardMaterial({ color: '#ffffff', side: THREE.DoubleSide, wireframe: true })
+    );
+    net.position.y = 1.95;
+    vball.add(net);
+    this.group.add(vball);
+
+    // LPB Baja Paddock orange safety cones!
+    const coneMat = new THREE.MeshStandardMaterial({ color: '#ff5e1a', roughness: 0.6 });
+    const coneSpots: Vec2[] = [
+      [-94, -36], [-98, -32], [-104, -30], [-108, -35], [-102, -26],
+    ];
+    for (const [cx, cz] of coneSpots) {
+      const cy = this.geo.getElevation(cx, cz);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.72, 10), coneMat);
+      cone.position.set(cx, cy + 0.36, cz);
+      cone.castShadow = true;
+      this.group.add(cone);
+    }
+
+    // Secret Spot cozy wooden bench facing the woods
+    const ssx = 158.0;
+    const ssz = 64.5;
+    const ssy = this.geo.getElevation(ssx, ssz);
+    const sBench = new THREE.Mesh(
+      new THREE.BoxGeometry(2.0, 0.45, 0.65),
+      new THREE.MeshStandardMaterial({ color: '#7a5233', roughness: 0.9 })
+    );
+    sBench.position.set(ssx, ssy + 0.25, ssz);
+    sBench.rotation.y = 0.6;
+    this.group.add(sBench);
+  }
+
+  private buildParcelBBonfire() {
+    const bx = 225.0;
+    const bz = 145.0;
+    const by = this.geo.getElevation(bx, bz);
+
+    const pit = new THREE.Group();
+    pit.position.set(bx, by, bz);
+
+    // Ring of Needham fieldstones
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#7a7770', roughness: 0.95 });
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2;
+      const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), stoneMat);
+      st.position.set(Math.cos(ang) * 1.65, 0.22, Math.sin(ang) * 1.65);
+      st.scale.set(1.2, 0.65, 1.0);
+      pit.add(st);
+    }
+
+    // Crossed logs
+    const logMat = new THREE.MeshStandardMaterial({ color: '#4d3320', roughness: 0.95 });
+    for (let i = 0; i < 4; i++) {
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.0, 7), logMat);
+      log.position.set(0, 0.35, 0);
+      log.rotation.z = 0.95;
+      log.rotation.y = (i * Math.PI) / 4;
+      pit.add(log);
+    }
+
+    // Sitting logs around the bonfire clearing!
+    for (let i = 0; i < 4; i++) {
+      const ang = i * 1.45 + 0.3;
+      const seatLog = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 3.2, 8), logMat);
+      seatLog.rotation.z = Math.PI / 2;
+      seatLog.rotation.y = ang + Math.PI / 2;
+      seatLog.position.set(Math.cos(ang) * 4.4, 0.3, Math.sin(ang) * 4.4);
+      seatLog.castShadow = true;
+      pit.add(seatLog);
+    }
+
+    // Glowing fire core
+    const fireCore = new THREE.Mesh(
+      new THREE.ConeGeometry(0.72, 1.7, 7),
+      new THREE.MeshBasicMaterial({ color: '#ff8a24' })
+    );
+    fireCore.position.y = 0.85;
+    pit.add(fireCore);
+
+    // Rising ember sparks
+    const emberGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+    const emberMat = new THREE.MeshBasicMaterial({ color: '#ffd35c' });
+    for (let i = 0; i < 16; i++) {
+      const m = new THREE.Mesh(emberGeo, emberMat);
+      this.group.add(m);
+      this.embers.push({
+        mesh: m,
+        baseX: bx,
+        baseY: by + 0.6,
+        baseZ: bz,
+        phase: (i / 16) * Math.PI * 2,
+        speed: 1.4 + (i % 4) * 0.35,
+        radius: 0.45 + (i % 5) * 0.18,
+      });
+    }
+
+    const light = new THREE.PointLight('#ff842b', 18, 42, 1.5);
+    light.position.set(0, 2.2, 0);
+    pit.add(light);
+
+    this.group.add(pit);
+    return { light, fireCore };
+  }
+
+  private buildSeasonalForest() {
+    const rng = mulberry32(2006); // Olin's inaugural Class of 2006!
+    const b = this.geo.data.bounds;
+    const [ovalX, ovalZ] = this.geo.data.ovalCenter;
+
+    const maples: { x: number; y: number; z: number; s: number; rot: number }[] = [];
+    const oaks: { x: number; y: number; z: number; s: number; rot: number }[] = [];
+    const pines: { x: number; y: number; z: number; s: number; rot: number }[] = [];
+
+    const clearAreas = this.geo.data.areas.filter(
+      (a) => a.kind === 'parking' || a.kind === 'tennis' || a.kind === 'baseball' || a.kind === 'grass_pitch' || a.kind === 'pool'
+    );
+
+    const isClearForTree = (x: number, z: number): boolean => {
+      // Keep The Oval and Great Lawn wide open
+      if (Math.hypot((x - ovalX) / 48, (z - ovalZ) / 42) < 1.0) return false;
+      if (Math.hypot((x - 66) / 62, (z - 175) / 62) < 1.0) return false;
+      // Keep Parcel B bonfire clearing open
+      if (Math.hypot(x - 225, z - 145) < 12.5) return false;
+      // Keep buildings clear
+      if (this.geo.isInsideAnyBuilding(x, z, 5.5)) return false;
+      // Keep sports & parking areas clear
+      for (const a of clearAreas) {
+        if (Math.hypot(x - a.center[0], z - a.center[1]) < 95 && pointInPolygon(x, z, a.polygon)) {
+          return false;
+        }
+      }
+      // Keep roads clear
+      for (const r of this.geo.data.roads) {
+        const minClear = (r.width * 0.5 + 3.2) ** 2;
+        for (let i = 0; i < r.points.length - 1; i++) {
+          if (distToSegmentSq(x, z, r.points[i][0], r.points[i][1], r.points[i + 1][0], r.points[i + 1][1]) < minClear) {
+            return false;
+          }
+        }
+      }
+      // Keep core footpaths clear
+      for (const p of this.geo.data.paths) {
+        const minClear = 2.6 * 2.6;
+        for (let i = 0; i < p.points.length - 1; i++) {
+          if (distToSegmentSq(x, z, p.points[i][0], p.points[i][1], p.points[i + 1][0], p.points[i + 1][1]) < minClear) {
+            return false;
+          }
+        }
+      }
+      return true;
+    };
+
+    const allPlaced: Vec2[] = [];
+    const maxAttempts = 2200;
+    for (let i = 0; i < maxAttempts && allPlaced.length < 620; i++) {
+      // Bias extra density into Parcel B woods (east & south-east) and Olin Way hillside!
+      let x: number;
+      let z: number;
+      const roll = rng();
+      if (roll < 0.42) {
+        // Parcel B lush forest!
+        x = 148 + rng() * 290;
+        z = -50 + rng() * 440;
+      } else if (roll < 0.62) {
+        // Olin Way wooded hillside & West campus fringe
+        x = b.minX + 20 + rng() * 260;
+        z = 70 + rng() * 360;
+      } else {
+        // Whole campus perimeter & Babson border
+        x = b.minX + 18 + rng() * (b.maxX - b.minX - 36);
+        z = b.minZ + 18 + rng() * (b.maxZ - b.minZ - 36);
+      }
+
+      const minSpacing = x > 148 ? 7.8 : 10.5;
+      if (allPlaced.some(([px, pz]) => (px - x) ** 2 + (pz - z) ** 2 < minSpacing * minSpacing)) {
+        continue;
+      }
+      if (!isClearForTree(x, z)) continue;
+
+      allPlaced.push([x, z]);
+      const y = this.geo.getElevation(x, z);
+      const s = 0.8 + rng() * 0.7;
+      const rot = rng() * Math.PI * 2;
+      const species = rng();
+      if (species < 0.38) {
+        maples.push({ x, y, z, s, rot });
+        this.mapleSeeds.push(rng());
+      } else if (species < 0.68) {
+        oaks.push({ x, y, z, s, rot });
+        this.oakSeeds.push(rng());
+      } else {
+        pines.push({ x, y, z, s, rot });
+        this.pineSeeds.push(rng());
+      }
+    }
+
+    const totalTrees = maples.length + oaks.length + pines.length;
+    const trunkGeo = new THREE.CylinderGeometry(0.24, 0.42, 4.2, 6);
+    trunkGeo.translate(0, 2.1, 0);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: '#5c4433', roughness: 0.95 });
+    const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, totalTrees);
+    trunkInst.castShadow = true;
+    trunkInst.receiveShadow = true;
+
+    const dummy = new THREE.Object3D();
+    let tIdx = 0;
+
+    // 1. Sugar Maples (rounded multi-faceted crown)
+    const mapleGeo = new THREE.IcosahedronGeometry(3.2, 1);
+    mapleGeo.scale(1.0, 1.12, 1.0);
+    mapleGeo.translate(0, 6.2, 0);
+    const mapleMat = new THREE.MeshStandardMaterial({ roughness: 0.86, flatShading: true });
+    this.mapleCrownInst = new THREE.InstancedMesh(mapleGeo, mapleMat, maples.length);
+    this.mapleCrownInst.castShadow = true;
+    this.mapleCrownInst.receiveShadow = true;
+
+    maples.forEach((t, i) => {
+      dummy.position.set(t.x, t.y, t.z);
+      dummy.rotation.set(0, t.rot, 0);
+      dummy.scale.setScalar(t.s);
+      dummy.updateMatrix();
+      this.mapleCrownInst.setMatrixAt(i, dummy.matrix);
+      trunkInst.setMatrixAt(tIdx++, dummy.matrix);
+    });
+
+    // 2. Red Oaks (broader canopy)
+    const oakGeo = new THREE.DodecahedronGeometry(3.5, 1);
+    oakGeo.scale(1.18, 0.92, 1.12);
+    oakGeo.translate(0, 6.0, 0);
+    const oakMat = new THREE.MeshStandardMaterial({ roughness: 0.88, flatShading: true });
+    this.oakCrownInst = new THREE.InstancedMesh(oakGeo, oakMat, oaks.length);
+    this.oakCrownInst.castShadow = true;
+    this.oakCrownInst.receiveShadow = true;
+
+    oaks.forEach((t, i) => {
+      dummy.position.set(t.x, t.y, t.z);
+      dummy.rotation.set(0, t.rot, 0);
+      dummy.scale.setScalar(t.s);
+      dummy.updateMatrix();
+      this.oakCrownInst.setMatrixAt(i, dummy.matrix);
+      trunkInst.setMatrixAt(tIdx++, dummy.matrix);
+    });
+
+    // 3. Eastern White Pines (tall New England evergreen cones)
+    const pineGeo = new THREE.ConeGeometry(2.7, 9.2, 7);
+    pineGeo.translate(0, 7.2, 0);
+    const pineMat = new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true });
+    this.pineCrownInst = new THREE.InstancedMesh(pineGeo, pineMat, pines.length);
+    this.pineCrownInst.castShadow = true;
+    this.pineCrownInst.receiveShadow = true;
+
+    pines.forEach((t, i) => {
+      dummy.position.set(t.x, t.y, t.z);
+      dummy.rotation.set(0, t.rot, 0);
+      dummy.scale.setScalar(t.s);
+      dummy.updateMatrix();
+      this.pineCrownInst.setMatrixAt(i, dummy.matrix);
+      trunkInst.setMatrixAt(tIdx++, dummy.matrix);
+    });
+
+    trunkInst.instanceMatrix.needsUpdate = true;
+    this.mapleCrownInst.instanceMatrix.needsUpdate = true;
+    this.oakCrownInst.instanceMatrix.needsUpdate = true;
+    this.pineCrownInst.instanceMatrix.needsUpdate = true;
+
+    this.group.add(trunkInst, this.mapleCrownInst, this.oakCrownInst, this.pineCrownInst);
+  }
+
+  setSeason(season: SeasonPreset) {
+    const col = new THREE.Color();
+
+    const maplePalette = {
+      autumn: ['#d64527', '#e67822', '#f0b429', '#b83227', '#dd5d26'],
+      spring: ['#4ea345', '#64b851', '#f3b7c7', '#45963e', '#76c25b'],
+      winter: ['#cfd8e2', '#b9c6d4', '#dce4ec', '#a9b6c4', '#c5d0dc'],
+    }[season];
+
+    const oakPalette = {
+      autumn: ['#9e4624', '#c26927', '#7b8c38', '#ad5929', '#d4942a'],
+      spring: ['#3f853c', '#509c44', '#387a38', '#5ba84b', '#448c3e'],
+      winter: ['#a39b92', '#c3ced9', '#998f86', '#bac6d2', '#8e867f'],
+    }[season];
+
+    const pinePalette = {
+      autumn: ['#285234', '#2f5e3b', '#1f472c', '#356640'],
+      spring: ['#2b5e38', '#336b40', '#245230', '#3a7547'],
+      winter: ['#4d6e62', '#628076', '#89a39b', '#3d5c52'],
+    }[season];
+
+    this.mapleSeeds.forEach((s, i) => {
+      col.set(maplePalette[Math.floor(s * maplePalette.length)]);
+      this.mapleCrownInst.setColorAt(i, col);
+    });
+    this.oakSeeds.forEach((s, i) => {
+      col.set(oakPalette[Math.floor(s * oakPalette.length)]);
+      this.oakCrownInst.setColorAt(i, col);
+    });
+    this.pineSeeds.forEach((s, i) => {
+      col.set(pinePalette[Math.floor(s * pinePalette.length)]);
+      this.pineCrownInst.setColorAt(i, col);
+    });
+
+    if (this.mapleCrownInst.instanceColor) this.mapleCrownInst.instanceColor.needsUpdate = true;
+    if (this.oakCrownInst.instanceColor) this.oakCrownInst.instanceColor.needsUpdate = true;
+    if (this.pineCrownInst.instanceColor) this.pineCrownInst.instanceColor.needsUpdate = true;
+
+    for (const gm of this.grassAreaMats) {
+      gm.mat.color.set(gm[season]);
+    }
+  }
+
+  setNightFactor(nightFactor: number) {
+    this.lampBulbs.emissiveIntensity = nightFactor > 0.4 ? 2.4 : nightFactor * 1.1;
+    const lightIntensity = nightFactor > 0.4 ? 14 * nightFactor : 0;
+    for (const pt of this.lampLights) {
+      pt.intensity = lightIntensity;
+    }
+  }
+
+  update(elapsed: number, nightFactor: number) {
+    // Animate Parcel B Bonfire flicker & rising embers
+    const flicker = 0.85 + Math.sin(elapsed * 11.3) * 0.14 + Math.sin(elapsed * 23.7) * 0.08;
+    this.fireCore.scale.set(0.9 + flicker * 0.12, 0.8 + flicker * 0.25, 0.9 + flicker * 0.12);
+    this.fireCore.rotation.y = elapsed * 1.8;
+    this.bonfireLight.intensity = (14 + nightFactor * 22) * flicker;
+
+    for (const e of this.embers) {
+      const cycle = ((elapsed * e.speed + e.phase) % 2.8) / 2.8;
+      const angle = elapsed * 2.2 + e.phase;
+      e.mesh.position.set(
+        e.baseX + Math.cos(angle) * e.radius * (0.4 + cycle),
+        e.baseY + cycle * 4.8,
+        e.baseZ + Math.sin(angle) * e.radius * (0.4 + cycle)
+      );
+      const sc = Math.max(0.01, (1 - cycle) * 1.15);
+      e.mesh.scale.setScalar(sc);
+    }
+  }
+}
