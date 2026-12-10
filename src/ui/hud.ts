@@ -98,8 +98,15 @@ export class CampusHUD {
             <span class="splash-pill">${this.data.hoppers.length} Design Nature Hoppers</span>
             <span class="splash-pill">4 Times • 3 Seasons</span>
           </div>
-          <button class="splash-btn" id="start-btn">Explore Olin Campus →</button>
-          <div class="splash-keys">
+          <button class="splash-btn" id="start-btn">Explore Olin campus →</button>
+          <div class="splash-keys splash-touch-keys">
+            <span><kbd>Left thumb</kbd> Move</span>
+            <span><kbd>Drag</kbd> Look</span>
+            <span><kbd>Pinch</kbd> Zoom</span>
+            <span><kbd>Tap map</kbd> Travel</span>
+            <span><kbd>⋯</kbd> Time & season</span>
+          </div>
+          <div class="splash-keys splash-desktop-keys">
             <span><kbd>WASD</kbd> Move</span>
             <span><kbd>Drag</kbd> Look</span>
             <span><kbd>B</kbd> Longboard</span>
@@ -152,10 +159,11 @@ export class CampusHUD {
               <button class="seg-btn" data-vehicle="baja">Baja SAE</button>
             </div>
             <button class="icon-btn" id="cam-btn" title="Switch Camera [C]">Cam: 3rd</button>
-            <button class="icon-btn" id="map-drawer-btn" title="Fast Travel & Guide [M]">Campus Guide</button>
+            <button class="icon-btn" id="map-drawer-btn" title="Fast Travel & Guide [M]"><span class="long-label">Campus</span>Guide</button>
+            <button class="icon-btn more-btn" id="more-btn" title="Time, season, labels, sound & photo" aria-expanded="false">⋯</button>
           </div>
 
-          <div class="toolbar-row">
+          <div class="toolbar-row env-row">
             <div class="seg-group" id="time-group" title="Time of Day">
               <button class="seg-btn active" data-time="golden">Golden</button>
               <button class="seg-btn" data-time="day">Day</button>
@@ -208,7 +216,7 @@ export class CampusHUD {
         <!-- Bottom Right: Interactive Click-to-Teleport Minimap -->
         <div class="minimap-wrap">
           <div class="minimap-header">
-            <span>CAMPUS MAP • CLICK TO GO</span>
+            <span>CAMPUS MAP • <span class="word-click">CLICK</span><span class="word-tap">TAP</span> TO GO</span>
             <button id="minimap-expand-btn">List</button>
           </div>
           <canvas id="minimap-canvas" width="214" height="196"></canvas>
@@ -219,7 +227,7 @@ export class CampusHUD {
       <div class="drawer-backdrop hidden" id="campus-drawer">
         <div class="drawer-panel">
           <div class="drawer-head">
-            <h2>Olin Campus Explorer</h2>
+            <h2>Olin campus explorer</h2>
             <button class="icon-btn" id="drawer-close-btn">✕ Close</button>
           </div>
           <div class="drawer-tabs">
@@ -324,6 +332,12 @@ export class CampusHUD {
     });
 
     this.root.querySelector('#photo-btn')!.addEventListener('click', () => this.togglePhotoMode());
+    const moreBtn = this.root.querySelector<HTMLElement>('#more-btn')!;
+    moreBtn.addEventListener('click', () => {
+      const open = this.root.classList.toggle('show-more');
+      moreBtn.setAttribute('aria-expanded', String(open));
+      moreBtn.classList.toggle('active', open);
+    });
     this.root.querySelector('#photo-exit-btn')!.addEventListener('click', () => this.togglePhotoMode());
     this.root.querySelector('#info-close')!.addEventListener('click', () => this.hideInfoCard());
     this.promptEl.addEventListener('click', () => this.cb.onInteractClick());
@@ -640,7 +654,7 @@ export class CampusHUD {
     ctx.fillText('BABSON', bx, by);
 
     const [px, py] = this.worldToMap(222, 145, w, h);
-    ctx.fillStyle = '#3c6e3a';
+    ctx.fillStyle = '#00653e';
     ctx.fillText('PARCEL B', px, py);
 
     this.mapStaticCanvas = off;

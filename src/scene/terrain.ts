@@ -2,6 +2,40 @@ import * as THREE from 'three';
 import type { SeasonPreset } from '../types';
 import { CampusGeo, pointInPolygon } from './geo';
 
+const TERRAIN_SEGS = 140;
+const TERRAIN_PAD = 120;
+
+/**
+ * Height of the rendered terrain mesh (not the smooth elevation function) at (x, z).
+ * The mesh is a 140×140 grid, ~7 m per cell, so its triangles cut corners off sharp
+ * features like the O stairs; props that must sit on top of the grass use this.
+ */
+export function terrainMeshHeight(geo: CampusGeo, x: number, z: number): number {
+  const b = geo.data.bounds;
+  const width = b.maxX - b.minX + TERRAIN_PAD;
+  const depth = b.maxZ - b.minZ + TERRAIN_PAD;
+  const x0 = (b.minX + b.maxX) / 2 - width / 2;
+  const z0 = (b.minZ + b.maxZ) / 2 - depth / 2;
+  const dx = width / TERRAIN_SEGS;
+  const dz = depth / TERRAIN_SEGS;
+  const fx = Math.max(0, Math.min(TERRAIN_SEGS - 1e-6, (x - x0) / dx));
+  const fz = Math.max(0, Math.min(TERRAIN_SEGS - 1e-6, (z - z0) / dz));
+  const ix = Math.floor(fx);
+  const iz = Math.floor(fz);
+  const u = fx - ix;
+  const v = fz - iz;
+  const h = (cx: number, cz: number) => geo.getElevation(x0 + cx * dx, z0 + cz * dz);
+  // PlaneGeometry splits each cell along the (ix, iz+1)–(ix+1, iz) diagonal
+  const hb = h(ix, iz + 1);
+  const hd = h(ix + 1, iz);
+  if (u + v <= 1) {
+    const ha = h(ix, iz);
+    return ha + u * (hd - ha) + v * (hb - ha);
+  }
+  const hc = h(ix + 1, iz + 1);
+  return hc + (1 - u) * (hb - hc) + (1 - v) * (hd - hc);
+}
+
 export class CampusTerrain {
   public readonly group = new THREE.Group();
   private readonly mainMesh: THREE.Mesh;
@@ -11,13 +45,13 @@ export class CampusTerrain {
   constructor(geo: CampusGeo) {
     this.geo = geo;
     const b = geo.data.bounds;
-    const width = b.maxX - b.minX + 120;
-    const depth = b.maxZ - b.minZ + 120;
+    const width = b.maxX - b.minX + TERRAIN_PAD;
+    const depth = b.maxZ - b.minZ + TERRAIN_PAD;
     const cx = (b.minX + b.maxX) / 2;
     const cz = (b.minZ + b.maxZ) / 2;
 
-    const segsX = 140;
-    const segsZ = 140;
+    const segsX = TERRAIN_SEGS;
+    const segsZ = TERRAIN_SEGS;
     const plane = new THREE.PlaneGeometry(width, depth, segsX, segsZ);
     plane.rotateX(-Math.PI / 2);
 

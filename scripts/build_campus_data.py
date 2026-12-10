@@ -28,6 +28,14 @@ MIN_Z, MAX_Z = -320.0, 500.0
 # OSM footways (paving stones) that together trace the elliptical Oval ring
 OVAL_RING_WAY_IDS = ("42527191", "1042557972")
 
+# The twin granite stair flights that drop from the flagpole plaza on the O down toward
+# Milas walkway and the residence halls (OSM highway=steps). The DEM is ~35 m per cell, so
+# it smears the O's terrace into a gentle slope (~0.6 m across these stairs). The real
+# flights have ~15 risers (~2.6 m), so we lift the O side of the stairs by O_TERRACE_LIFT.
+O_STAIR_WAY_IDS = ("42527194", "42527197")
+O_TERRACE_LIFT = 2.0
+O_TERRACE_FADE = (120.0, 220.0)  # lift fades out laterally between these distances (m)
+
 
 def latlon_to_xz(lat: float, lon: float):
     x = (lon - ORIGIN_LON) * METERS_PER_DEG_LON
@@ -387,6 +395,49 @@ def main():
         bot = v(r0 + 1, c0) * (1 - tx) + v(r0 + 1, c0 + 1) * tx
         return top * (1 - tz) + bot * tz
 
+    # The O terrace: everything on the O side of the twin stairs sits O_TERRACE_LIFT higher,
+    # ramping linearly across the stair run. Mirrored exactly by CampusGeo.getElevation.
+    o_terrace = None
+    stair_ways = [p["points"] for p in paths if p["id"] in O_STAIR_WAY_IDS]
+    if len(stair_ways) == len(O_STAIR_WAY_IDS):
+        tops, bots = [], []
+        for pts in stair_ways:
+            a, b = pts[0], pts[-1]
+            # The top end is the one nearer The Oval
+            if math.hypot(a[0] - oval_x, a[1] - oval_z) < math.hypot(b[0] - oval_x, b[1] - oval_z):
+                a, b = b, a
+            bots.append(a)
+            tops.append(b)
+        top = [sum(p[0] for p in tops) / len(tops), sum(p[1] for p in tops) / len(tops)]
+        bot = [sum(p[0] for p in bots) / len(bots), sum(p[1] for p in bots) / len(bots)]
+        ax, az = top[0] - bot[0], top[1] - bot[1]
+        run = math.hypot(ax, az)
+        o_terrace = {
+            "wayIds": list(O_STAIR_WAY_IDS),
+            "top": [round(top[0], 2), round(top[1], 2)],
+            "axis": [round(ax / run, 4), round(az / run, 4)],
+            "run": round(run, 2),
+            "lift": O_TERRACE_LIFT,
+            "center": [round((top[0] + bot[0]) / 2, 2), round((top[1] + bot[1]) / 2, 2)],
+            "fade": list(O_TERRACE_FADE),
+        }
+
+    def terrace_lift(x, z):
+        t = o_terrace
+        if not t:
+            return 0.0
+        s = (x - t["top"][0]) * t["axis"][0] + (z - t["top"][1]) * t["axis"][1]
+        k = max(0.0, min(1.0, (s + t["run"]) / t["run"]))
+        r = math.hypot(x - t["center"][0], z - t["center"][1])
+        f0, f1 = t["fade"]
+        fade = 1.0 if r <= f0 else (0.0 if r >= f1 else 1.0 - (r - f0) / (f1 - f0))
+        return t["lift"] * k * fade
+
+    dem_elev_at = elev_at
+
+    def elev_at(x, z):
+        return dem_elev_at(x, z) + terrace_lift(x, z)
+
     olin_way_gain = round(elev_at(oval_x, oval_z) - elev_at(-66.0, 465.0))
 
     mh_front = approach("Milas Hall", 6, [-41.1, 6.8])
@@ -459,7 +510,7 @@ def main():
             "spawn": spawn_from(wh_front),
             "radius": 20,
             "tagline": "Mostly first- and second-years, just off the O.",
-            "description": "Built in 2002 for the first full entering class. Four floors of mostly double rooms (each with a private bathroom), plus some triples and singles. It has floor lounges, a community kitchen, a Freecycle room and the \"Anti Lounge\".",
+            "description": "Built in 2002 for the first full entering class. Four floors of mostly double rooms (each with a private bathroom), plus some triples and singles. It has floor lounges, a community kitchen, a Freecycle room and three \"Anti Lounges\".",
             "funFact": "Olin's 30 Partners spent 2001–02 in temporary modular housing. West Hall was ready for the Class of 2006 when it arrived in August 2002."
         },
         {
@@ -563,7 +614,7 @@ def main():
     # Design Nature collectibles: first-year students build bio-inspired jumping toys
     hoppers = [
         {"id": "h1", "name": "Click-Beetle Jumper", "hint": "On the O lawn, near the Milas side", "position": [round(oval_x - 6, 1), round(oval_z + 10, 1)]},
-        {"id": "h2", "name": "Milas Walkway Hopper", "hint": "South of Milas Hall", "position": [-5.0, 68.0]},
+        {"id": "h2", "name": "Back Loop Hopper", "hint": "On the footpath loop behind West Hall & East Hall", "position": [123.0, -11.0]},
         {"id": "h3", "name": "MAC–CC Gap Hopper", "hint": "In the gap between the MAC and Campus Center, toward Babson", "position": [-5.0, -84.0]},
         {"id": "h4", "name": "LPB High-Bay Hopper", "hint": "In front of the Large Project Building", "position": [-96.0, -30.0]},
         {"id": "h5", "name": "West–East Breezeway Hopper", "hint": "Between West Hall & East Hall", "position": [68.0, 48.0]},
@@ -731,6 +782,11 @@ def main():
         px, pz = h["position"]
         for b in buildings:
             assert not pip(px, pz, b["polygon"]), f"Hopper {h['id']} collides with {b['name']}"
+    # Hoppers must be spread out: no two within 30 m of each other
+    for i, a in enumerate(hoppers):
+        for b in hoppers[i + 1:]:
+            gap = math.hypot(a["position"][0] - b["position"][0], a["position"][1] - b["position"][1])
+            assert gap >= 30.0, f"Hoppers {a['id']} and {b['id']} are only {gap:.1f} m apart"
     for t in traditions:
         for key in ("position", "spawn"):
             px, pz = t[key]
@@ -744,6 +800,7 @@ def main():
         "ovalRing": oval_ring,
         "greatLawn": great_lawn,
         "elevation": elevation,
+        "oTerrace": o_terrace,
         "olinBoundary": olin_boundary,
         "buildings": buildings,
         "roads": roads,

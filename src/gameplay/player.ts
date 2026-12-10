@@ -19,9 +19,16 @@ export class PlayerController {
   // Drone free-cam position
   public dronePos = new THREE.Vector3(22, 52, 130);
 
+  /** On-screen touch controls: analog stick (-1..1) and held buttons */
+  public readonly touchInput = { forward: 0, strafe: 0, jump: false, sprint: false, down: false };
+
   // Key state
   private keys = new Set<string>();
   private dragging = false;
+  private dragPointerId: number | null = null;
+  /** Touch pointers on the canvas, for one-finger look and two-finger pinch zoom */
+  private canvasTouches = new Map<number, { x: number; y: number }>();
+  private pinchDist = 0;
   private lastPointerX = 0;
   private lastPointerY = 0;
   private pointerLocked = false;
@@ -323,20 +330,47 @@ export class PlayerController {
     window.addEventListener('blur', () => {
       this.keys.clear();
       this.dragging = false;
+      this.dragPointerId = null;
+      this.canvasTouches.clear();
     });
 
     dom.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
+      if (e.pointerType === 'touch') {
+        this.canvasTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (this.canvasTouches.size === 2) {
+          // Second finger: switch from look to pinch zoom
+          this.dragging = false;
+          this.dragPointerId = null;
+          const [a, b] = [...this.canvasTouches.values()];
+          this.pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+          return;
+        }
+        if (this.canvasTouches.size > 2) return;
+      }
       this.dragging = true;
+      this.dragPointerId = e.pointerId;
       this.lastPointerX = e.clientX;
       this.lastPointerY = e.clientY;
     });
 
     window.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' && this.canvasTouches.has(e.pointerId)) {
+        this.canvasTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (this.canvasTouches.size === 2) {
+          const [a, b] = [...this.canvasTouches.values()];
+          const d = Math.hypot(a.x - b.x, a.y - b.y);
+          if (this.pinchDist > 0 && this.cameraMode === 'third') {
+            this.camDistance = Math.max(5.5, Math.min(34, this.camDistance * (this.pinchDist / d)));
+          }
+          this.pinchDist = d;
+          return;
+        }
+      }
       if (this.pointerLocked) {
         this.camYaw -= e.movementX * 0.0028;
         this.camPitch = Math.max(-0.22, Math.min(1.22, this.camPitch + e.movementY * 0.0024));
-      } else if (this.dragging) {
+      } else if (this.dragging && e.pointerId === this.dragPointerId) {
         const dx = e.clientX - this.lastPointerX;
         const dy = e.clientY - this.lastPointerY;
         this.lastPointerX = e.clientX;
@@ -346,9 +380,16 @@ export class PlayerController {
       }
     });
 
-    window.addEventListener('pointerup', () => {
-      this.dragging = false;
-    });
+    const endPointer = (e: PointerEvent) => {
+      this.canvasTouches.delete(e.pointerId);
+      if (e.pointerId === this.dragPointerId) {
+        this.dragging = false;
+        this.dragPointerId = null;
+      }
+      if (this.canvasTouches.size < 2) this.pinchDist = 0;
+    };
+    window.addEventListener('pointerup', endPointer);
+    window.addEventListener('pointercancel', endPointer);
 
     dom.addEventListener(
       'wheel',
@@ -435,10 +476,16 @@ export class PlayerController {
       return;
     }
 
-    const forwardIn = (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) - (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0);
-    const strafeIn = (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0);
-    const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-    const jumpPressed = this.keys.has('Space');
+    const t = this.touchInput;
+    const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
+    const forwardIn = clamp1(
+      (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) - (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0) + t.forward
+    );
+    const strafeIn = clamp1(
+      (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0) + t.strafe
+    );
+    const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || t.sprint;
+    const jumpPressed = this.keys.has('Space') || t.jump;
 
     // Keyboard camera look fallback (Q/R or J/L)
     if (this.keys.has('KeyQ')) this.camYaw += 1.8 * dt;
@@ -451,7 +498,7 @@ export class PlayerController {
       this.dronePos.addScaledVector(fwd, forwardIn * flySpeed * dt);
       this.dronePos.addScaledVector(right, strafeIn * flySpeed * dt);
       if (jumpPressed) this.dronePos.y += flySpeed * 0.7 * dt;
-      if (this.keys.has('ControlLeft') || this.keys.has('KeyF')) this.dronePos.y -= flySpeed * 0.7 * dt;
+      if (this.keys.has('ControlLeft') || this.keys.has('KeyF') || t.down) this.dronePos.y -= flySpeed * 0.7 * dt;
 
       const b = this.geo.data.bounds;
       this.dronePos.x = Math.max(b.minX - 60, Math.min(b.maxX + 60, this.dronePos.x));
@@ -526,7 +573,9 @@ export class PlayerController {
       if (hasInput) {
         this.moveDir.normalize();
         const accel = this.vehicleMode === 'longboard' ? 16 : 36;
-        this.speed = Math.min(maxSpeed, this.speed + accel * dt);
+        // Analog stick: a partial push walks slower (keyboard input is always full)
+        const targetMax = maxSpeed * Math.min(1, Math.hypot(forwardIn, strafeIn));
+        this.speed = this.speed > targetMax ? Math.max(targetMax, this.speed - accel * dt) : Math.min(targetMax, this.speed + accel * dt);
         const targetYaw = Math.atan2(-this.moveDir.x, -this.moveDir.z);
         const diff = normalizeAngle(targetYaw - this.yaw);
         this.yaw += diff * Math.min(1, dt * (this.vehicleMode === 'longboard' ? 7 : 13));

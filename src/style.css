@@ -810,3 +810,305 @@ body {
     bottom: 176px;
   }
 }
+
+/* ===== TOUCH / MOBILE ===== */
+.more-btn,
+.word-tap,
+.splash-touch-keys,
+.touch-controls {
+  display: none;
+}
+
+body.touch .word-click,
+body.touch .splash-desktop-keys,
+body.touch .controls-bar,
+body.touch .bottom-left-hud {
+  display: none;
+}
+body.touch .word-tap,
+body.touch .splash-touch-keys,
+body.touch .more-btn {
+  display: inline;
+}
+body.touch .splash-touch-keys {
+  display: flex;
+}
+body.touch .more-btn {
+  display: inline-flex;
+  font-size: 16px;
+  line-height: 1;
+  padding: 5px 12px;
+}
+
+/* No browser scrolling, zooming, text selection or callouts while playing */
+body.touch,
+body.touch #canvas-root {
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+body.touch .splash-backdrop {
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+/* Time / season / labels / sound / photo tuck behind the ⋯ button */
+body.touch .top-right-hud .env-row {
+  display: none;
+}
+body.touch .show-more .top-right-hud .env-row {
+  display: flex;
+}
+
+/* Bigger tap targets */
+body.touch .seg-btn,
+body.touch .icon-btn {
+  min-height: 34px;
+}
+body.touch .interact-prompt {
+  min-height: 44px;
+}
+
+.touch-controls.visible {
+  display: block;
+}
+.hud-hidden .touch-controls {
+  display: none;
+}
+
+.touch-stick-zone {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 48vw;
+  height: 62vh;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-stick-base {
+  position: fixed;
+  left: 92px;
+  top: calc(100% - 104px);
+  width: 120px;
+  height: 120px;
+  margin: -60px 0 0 -60px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 0 4px 18px rgba(0, 31, 64, 0.25);
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+.touch-stick-base.active {
+  opacity: 1;
+}
+
+.touch-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 54px;
+  height: 54px;
+  margin: -27px 0 0 -27px;
+  border-radius: 50%;
+  background: var(--olin-blue);
+  border: 2px solid #ffffff;
+  box-shadow: 0 3px 10px rgba(0, 31, 64, 0.35);
+}
+
+.touch-buttons {
+  position: fixed;
+  right: 14px;
+  bottom: 16px;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas:
+    'boost jump'
+    'down  jump';
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.touch-btn {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  background: rgba(0, 69, 140, 0.62); /* Olin Navy */
+  color: #ffffff;
+  font-family: var(--font-cond);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.touch-btn[data-hold='sprint'] {
+  grid-area: boost;
+}
+.touch-btn-down {
+  grid-area: down;
+}
+.touch-btn-big {
+  grid-area: jump;
+  width: 76px;
+  height: 76px;
+  background: rgba(0, 155, 223, 0.85); /* Olin Blue */
+  font-size: 15px;
+}
+.touch-btn.pressed {
+  background: var(--olin-orange);
+  transform: scale(0.94);
+}
+
+body.touch .minimap-wrap {
+  width: 136px;
+}
+body.touch #minimap-canvas {
+  width: 136px;
+  height: 124px;
+}
+body.touch .minimap-header {
+  font-size: 9.5px;
+  padding: 5px 7px;
+}
+
+body.touch .bottom-center-hud {
+  width: min(480px, calc(100vw - 24px));
+  min-width: 0;
+}
+body.touch .info-card {
+  max-height: 52vh;
+  overflow-y: auto;
+}
+
+/* Phone held sideways: short screen, so the map moves up under the toolbar */
+@media (orientation: landscape) and (max-height: 520px) {
+  body.touch .top-left-hud,
+  body.touch .top-right-hud {
+    top: 8px;
+  }
+  body.touch .top-left-hud {
+    left: 8px;
+  }
+  body.touch .top-right-hud {
+    right: 8px;
+  }
+  body.touch .zone-card {
+    padding: 5px 10px 5px 5px;
+    gap: 8px;
+  }
+  body.touch .zone-badge {
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
+  body.touch .zone-title {
+    font-size: 13px;
+  }
+  body.touch .zone-meta {
+    font-size: 10px;
+  }
+  body.touch .stat-chip {
+    font-size: 11px;
+    padding: 3px 7px;
+  }
+  body.touch .minimap-wrap {
+    top: 56px;
+    right: 8px;
+    bottom: auto;
+  }
+  body.touch .show-more .minimap-wrap,
+  body.touch .show-more .progress-row {
+    display: none;
+  }
+  body.touch .bottom-center-hud {
+    bottom: 8px;
+    width: min(440px, calc(100vw - 300px));
+  }
+  body.touch .info-card {
+    max-height: 62vh;
+    padding: 10px 14px;
+  }
+}
+
+/* Phone held upright: toolbar across the top, map tucked top-right under it */
+@media (orientation: portrait) and (max-width: 640px) {
+  body.touch .top-right-hud {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    align-items: stretch;
+  }
+  body.touch .toolbar-row {
+    justify-content: flex-start;
+  }
+  body.touch .top-right-hud .toolbar-row:first-child {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+  body.touch .long-label {
+    display: none;
+  }
+  body.touch .seg-btn {
+    padding: 5px 8px;
+  }
+  body.touch .icon-btn {
+    padding: 6px 9px;
+  }
+  body.touch .top-left-hud {
+    top: 58px;
+    left: 8px;
+    right: 146px;
+  }
+  body.touch .show-more .top-left-hud,
+  body.touch .show-more .minimap-wrap {
+    display: none;
+  }
+  body.touch .progress-row {
+    flex-wrap: wrap;
+  }
+  body.touch .zone-card {
+    padding: 6px 10px 6px 6px;
+    gap: 8px;
+  }
+  body.touch .zone-badge {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+  body.touch .zone-title {
+    font-size: 14px;
+  }
+  body.touch .minimap-wrap {
+    top: 58px;
+    right: 8px;
+    bottom: auto;
+    width: 130px;
+  }
+  body.touch #minimap-canvas {
+    width: 130px;
+    height: 120px;
+  }
+  body.touch .bottom-center-hud {
+    bottom: 180px;
+  }
+  body.touch .info-card {
+    max-height: 46vh;
+  }
+}
+
+/* On phones the toolbar fills the top edge, so toasts drop into open sky */
+body.touch .toast-banner {
+  top: 34%;
+  max-width: calc(100vw - 32px);
+}

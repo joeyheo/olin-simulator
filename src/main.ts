@@ -12,16 +12,20 @@ import { PlayerController } from './gameplay/player';
 import { CampusLife, type CampusNPC } from './gameplay/npcsAndProps';
 import { SoundEngine } from './gameplay/audio';
 import { CampusHUD } from './ui/hud';
+import { TouchControls, isTouchDevice } from './ui/touchControls';
 // hi
 const campusData = rawCampusData as unknown as CampusData;
 
 function init() {
   const canvasRoot = document.getElementById('canvas-root')!;
   const uiRoot = document.getElementById('ui-root')!;
+  const touchDevice = isTouchDevice();
+  document.body.classList.toggle('touch', touchDevice);
 
   // 1. Renderer & Scene
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  // Phones have very dense screens; 1.5× keeps them sharp without cooking the GPU
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, touchDevice ? 1.5 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -35,6 +39,7 @@ function init() {
   // 2. Geospatial Core & 1:1 Campus World
   const geo = new CampusGeo(campusData);
   const sky = new SkyAndLighting(scene, renderer);
+  if (touchDevice) sky.sun.shadow.mapSize.set(1024, 1024);
   const terrain = new CampusTerrain(geo);
   const buildings = new CampusBuildings(geo);
   const landscape = new CampusLandscape(geo);
@@ -78,6 +83,7 @@ function init() {
   const hud = new CampusHUD(uiRoot, campusData, {
     onStart: () => {
       playing = true;
+      touch?.setVisible(true);
       // Mark The Oval discovered silently on arrival
       const oval = campusData.landmarks.find((l) => l.id === 'oval');
       if (oval) {
@@ -116,6 +122,9 @@ function init() {
     onInteractClick: triggerInteract,
   });
 
+  // After the HUD: it replaces ui-root's contents when it renders
+  const touch = touchDevice ? new TouchControls(uiRoot, player) : null;
+
   player.onVehicleChange = (mode) => {
     hud.syncVehicleUI(mode);
     const label = mode === 'baja' ? 'Olin Baja SAE Buggy' : mode === 'longboard' ? 'Electric Longboard' : 'On Foot';
@@ -123,6 +132,7 @@ function init() {
   };
   player.onCameraChange = (mode) => {
     hud.syncCameraUI(mode);
+    touch?.syncCamera(mode);
     if (playing) {
       const label = mode === 'drone' ? 'Free Aerial Drone (WASD + Space/F)' : mode === 'first' ? 'First-Person View' : 'Third-Person View';
       hud.showToast(`Camera: ${label}`);

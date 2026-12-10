@@ -75,6 +75,22 @@ export interface LandmarkData {
   funFact: string;
 }
 
+export interface OTerrace {
+  /** OSM ids of the stair flights the terrace drops down */
+  wayIds: string[];
+  /** Midpoint of the stair tops */
+  top: Vec2;
+  /** Unit vector pointing up the stairs (bottom → top) */
+  axis: Vec2;
+  /** Horizontal length of the stair run, meters */
+  run: number;
+  /** Extra height of the O side, meters */
+  lift: number;
+  center: Vec2;
+  /** Lift fades to zero between these distances from center */
+  fade: [number, number];
+}
+
 export interface HopperData {
   id: string;
   name: string;
@@ -91,6 +107,8 @@ export interface CampusData {
   /** Outline of the open lawn / fields south of the residence halls */
   greatLawn: Vec2[];
   elevation: ElevationGrid;
+  /** Terrace lift that gives the O its real drop down the twin stairs (the DEM is too coarse) */
+  oTerrace: OTerrace | null;
   olinBoundary: Vec2[];
   buildings: BuildingData[];
   roads: RoadData[];

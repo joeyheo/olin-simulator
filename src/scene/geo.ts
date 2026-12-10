@@ -65,6 +65,23 @@ export class CampusGeo {
 
   /** Bilinear real elevation in meters (0m ≈ Olin Oval). */
   getElevation(x: number, z: number): number {
+    return this.getDemElevation(x, z) + this.getTerraceLift(x, z);
+  }
+
+  /** Extra height of the O terrace; mirrors terrace_lift() in scripts/build_campus_data.py. */
+  getTerraceLift(x: number, z: number): number {
+    const t = this.data.oTerrace;
+    if (!t) return 0;
+    const s = (x - t.top[0]) * t.axis[0] + (z - t.top[1]) * t.axis[1];
+    const k = Math.max(0, Math.min(1, (s + t.run) / t.run));
+    if (k === 0) return 0;
+    const r = Math.hypot(x - t.center[0], z - t.center[1]);
+    const [f0, f1] = t.fade;
+    const fade = r <= f0 ? 1 : r >= f1 ? 0 : 1 - (r - f0) / (f1 - f0);
+    return t.lift * k * fade;
+  }
+
+  private getDemElevation(x: number, z: number): number {
     const e = this.data.elevation;
     const fx = ((x - e.minX) / (e.maxX - e.minX)) * (e.cols - 1);
     const fz = ((z - e.minZ) / (e.maxZ - e.minZ)) * (e.rows - 1);

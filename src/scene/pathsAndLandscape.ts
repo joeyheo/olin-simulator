@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { SeasonPreset, Vec2 } from '../types';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CampusGeo, distToSegmentSq, mulberry32, pointInPolygon } from './geo';
+import { terrainMeshHeight } from './terrain';
 import { createAsphaltTexture, createWalkwayTexture, OLIN_PALETTE } from './textures';
 
 interface EmberParticle {
@@ -16,6 +18,9 @@ interface EmberParticle {
 /**
  * Drapes a ribbon polyline smoothly across the real elevation terrain.
  */
+/** OSM steps that climb less than this stay flat walkway ribbons. */
+const MIN_STAIR_RISE = 0.45;
+
 function buildTerrainRibbon(
   points: Vec2[],
   width: number,
@@ -175,6 +180,7 @@ export class CampusLandscape {
     });
 
     this.buildRoadsAndPaths();
+    this.buildStairs();
     this.buildAreasAndSports();
     this.buildOvalCenterpiece();
     this.buildOlinWaySign();
@@ -233,6 +239,7 @@ export class CampusLandscape {
     }
 
     for (const p of this.geo.data.paths) {
+      if (this.stairWayIds.has(p.id)) continue; // drawn as real steps by buildStairs()
       const isDirt = p.kind === 'track' || p.kind === 'path';
       const g = buildTerrainRibbon(p.points, p.width, this.geo, isDirt ? 0.12 : 0.18, 4.5);
       if (!g) continue;
@@ -240,6 +247,125 @@ export class CampusLandscape {
       mesh.receiveShadow = true;
       this.group.add(mesh);
     }
+  }
+
+  /** OSM steps ways that climb enough to be built as real stair flights. */
+  private get stairWayIds(): Set<string> {
+    if (!this._stairWayIds) {
+      this._stairWayIds = new Set(
+        this.geo.data.paths
+          .filter((p) => p.kind === 'steps' && this.stairEnds(p.points).rise >= MIN_STAIR_RISE)
+          .map((p) => p.id)
+      );
+    }
+    return this._stairWayIds;
+  }
+  private _stairWayIds?: Set<string>;
+
+  private stairEnds(points: Vec2[]) {
+    let bot = points[0];
+    let top = points[points.length - 1];
+    if (this.geo.getElevation(bot[0], bot[1]) > this.geo.getElevation(top[0], top[1])) [bot, top] = [top, bot];
+    const rise = this.geo.getElevation(top[0], top[1]) - this.geo.getElevation(bot[0], bot[1]);
+    return { bot, top, rise };
+  }
+
+  /**
+   * Real stair flights (granite treads, cheek walls and steel handrails) for OSM steps,
+   * like the twin flights that drop from the flagpole plaza on the O.
+   */
+  private buildStairs() {
+    const treads: THREE.BufferGeometry[] = [];
+    const walls: THREE.BufferGeometry[] = [];
+    const rails: THREE.BufferGeometry[] = [];
+
+    for (const p of this.geo.data.paths) {
+      if (!this.stairWayIds.has(p.id)) continue;
+      const { bot, top, rise } = this.stairEnds(p.points);
+      const yBot = this.geo.getElevation(bot[0], bot[1]);
+      const ax = top[0] - bot[0];
+      const az = top[1] - bot[1];
+      const run = Math.hypot(ax, az);
+      const ux = ax / run;
+      const uz = az / run;
+      const rx = -uz; // across the flight
+      const rz = ux;
+      const yaw = Math.atan2(ux, uz);
+      const width = Math.max(p.width, 2.8);
+      const n = Math.max(3, Math.round(rise / 0.17));
+      const depth = run / n;
+
+      // Lowest and highest rendered ground under a rectangle of the flight
+      const groundRange = (s0: number, s1: number, w: number) => {
+        let lo = Infinity;
+        let hi = -Infinity;
+        for (let a = 0; a <= 2; a++) {
+          for (let c = -2; c <= 2; c++) {
+            const sAlong = s0 + ((s1 - s0) * a) / 2;
+            const sAcross = (w / 2) * (c / 2);
+            const y = terrainMeshHeight(this.geo, bot[0] + ux * sAlong + rx * sAcross, bot[1] + uz * sAlong + rz * sAcross);
+            lo = Math.min(lo, y);
+            hi = Math.max(hi, y);
+          }
+        }
+        return { lo, hi };
+      };
+
+      const box = (w: number, h: number, d: number, sAlong: number, sAcross: number, yMid: number) => {
+        const g = new THREE.BoxGeometry(w, h, d);
+        g.rotateY(yaw);
+        g.translate(bot[0] + ux * sAlong + rx * sAcross, yMid, bot[1] + uz * sAlong + rz * sAcross);
+        return g;
+      };
+
+      let prevY = -Infinity;
+      const stepTops: number[] = [];
+      for (let i = 0; i < n; i++) {
+        const s0 = i * depth;
+        const s1 = (i + 1) * depth;
+        const g = groundRange(s0, s1, width + 0.8);
+        // Each tread is level; keep it above the coarse grass mesh and never below the one before
+        const y = Math.max(yBot + (rise * (i + 1)) / n, g.hi + 0.03, prevY);
+        prevY = y;
+        stepTops.push(y);
+        const base = g.lo - 0.6;
+        treads.push(box(width, y - base, depth + 0.02, (s0 + s1) / 2, 0, (y + base) / 2));
+        // Low granite cheek walls on both sides
+        for (const side of [-1, 1]) {
+          walls.push(box(0.32, y + 0.38 - base, depth + 0.02, (s0 + s1) / 2, side * (width / 2 + 0.16), (y + 0.38 + base) / 2));
+        }
+      }
+
+      // Handrails: both sides plus a center rail, as on the O stairs
+      const railH = 0.92;
+      for (const sAcross of [-width / 2 + 0.12, 0, width / 2 - 0.12]) {
+        const postS = [depth * 0.5, run / 2, run - depth * 0.5];
+        const postY = postS.map((s) => stepTops[Math.min(n - 1, Math.floor(s / depth))]);
+        postS.forEach((s, k) => {
+          rails.push(box(0.05, railH, 0.05, s, sAcross, postY[k] + railH / 2));
+        });
+        const y0 = postY[0] + railH;
+        const y1 = postY[2] + railH;
+        const len3d = Math.hypot(postS[2] - postS[0], y1 - y0);
+        const rail = new THREE.CylinderGeometry(0.03, 0.03, len3d, 6);
+        rail.rotateX(Math.PI / 2 - Math.atan2(y1 - y0, postS[2] - postS[0]));
+        rail.rotateY(yaw);
+        const sMid = (postS[0] + postS[2]) / 2;
+        rail.translate(bot[0] + ux * sMid + rx * sAcross, (y0 + y1) / 2, bot[1] + uz * sMid + rz * sAcross);
+        rails.push(rail);
+      }
+    }
+
+    if (!treads.length) return;
+    const add = (geos: THREE.BufferGeometry[], mat: THREE.Material) => {
+      const mesh = new THREE.Mesh(mergeGeometries(geos), mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+    };
+    add(treads, new THREE.MeshStandardMaterial({ color: '#b9b2a6', roughness: 0.82 }));
+    add(walls, new THREE.MeshStandardMaterial({ color: '#a39b8e', roughness: 0.88 }));
+    add(rails, new THREE.MeshStandardMaterial({ color: '#c9ccd0', roughness: 0.35, metalness: 0.75 }));
   }
 
   private buildAreasAndSports() {
