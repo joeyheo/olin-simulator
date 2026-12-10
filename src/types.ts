@@ -86,6 +86,10 @@ export interface CampusData {
   origin: { lat: number; lon: number };
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   ovalCenter: Vec2;
+  /** Closed outline of the real paving-stone footway ring around The Oval */
+  ovalRing: Vec2[];
+  /** Outline of the open lawn / fields south of the residence halls */
+  greatLawn: Vec2[];
   elevation: ElevationGrid;
   olinBoundary: Vec2[];
   buildings: BuildingData[];
@@ -94,6 +98,23 @@ export interface CampusData {
   areas: AreaData[];
   landmarks: LandmarkData[];
   hoppers: HopperData[];
+  traditions: TraditionData[];
+}
+
+export interface TraditionData {
+  id: string;
+  name: string;
+  /** When it happens in the Olin year, e.g. "Every May" */
+  when: string;
+  /** Where on campus it happens */
+  where: string;
+  position: Vec2;
+  spawn: Vec2;
+  radius: number;
+  /** Which in-world set piece to build for it */
+  prop: string;
+  description: string;
+  funFact: string;
 }
 
 export type TimePreset = 'golden' | 'day' | 'morning' | 'night';

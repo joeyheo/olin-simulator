@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { SeasonPreset, Vec2 } from '../types';
 import { CampusGeo, distToSegmentSq, mulberry32, pointInPolygon } from './geo';
-import { createAsphaltTexture, createOvalMedallionTexture, createWalkwayTexture } from './textures';
+import { createAsphaltTexture, createWalkwayTexture, OLIN_PALETTE } from './textures';
 
 interface EmberParticle {
   mesh: THREE.Mesh;
@@ -125,6 +125,8 @@ export class CampusLandscape {
   private mapleSeeds: number[] = [];
   private oakSeeds: number[] = [];
   private pineSeeds: number[] = [];
+  private jMapleInst!: THREE.InstancedMesh;
+  private uplightMat?: THREE.MeshStandardMaterial;
   private grassAreaMats: { mat: THREE.MeshStandardMaterial; autumn: string; spring: string; winter: string }[] = [];
 
   constructor(geo: CampusGeo) {
@@ -413,62 +415,81 @@ export class CampusLandscape {
 
   private buildOvalCenterpiece() {
     const [ox, oz] = this.geo.data.ovalCenter;
-    const oy = this.geo.getElevation(ox, oz) + 0.18;
+    const ring = this.geo.data.ovalRing;
 
-    // Iconic Olin "O" granite medallion at the heart of The Oval
-    const medTex = createOvalMedallionTexture();
-    const medGeo = new THREE.CircleGeometry(7.2, 40);
-    medGeo.rotateX(-Math.PI / 2);
-    const medMat = new THREE.MeshStandardMaterial({
-      map: medTex,
-      transparent: true,
-      roughness: 0.78,
-      polygonOffset: true,
-      polygonOffsetFactor: -3,
-    });
-    const medMesh = new THREE.Mesh(medGeo, medMat);
-    medMesh.position.set(ox, oy, oz);
-    medMesh.receiveShadow = true;
-    this.group.add(medMesh);
-
-    // Curved wood & steel benches around the Oval perimeter
-    const woodMat = new THREE.MeshStandardMaterial({ color: '#9c6842', roughness: 0.8 });
-    const legMat = new THREE.MeshStandardMaterial({ color: '#3b434b', roughness: 0.5, metalness: 0.5 });
-
-    const benchSpots: [number, number, number][] = [
-      [ox - 16, oz - 14, 0.7],
-      [ox + 15, oz - 16, -0.75],
-      [ox + 22, oz + 8, -1.7],
-      [ox - 18, oz + 12, 1.4],
-      [4.0, 14.0, 0.0], // Facing Oval from Campus Center
-      [-12.0, -24.0, 1.5], // AC-CC courtyard
-    ];
-
-    for (const [bx, bz, rot] of benchSpots) {
-      const bench = new THREE.Group();
-      const by = this.geo.getElevation(bx, bz);
-      bench.position.set(bx, by, bz);
-      bench.rotation.y = rot;
-
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 0.58), woodMat);
-      seat.position.y = 0.48;
+    // Rough-cut pale granite seat-wall blocks line the lawn edge just inside the paver ring,
+    // with taller end blocks (several hold small uplights) — as in photos of the O.
+    const graniteMat = new THREE.MeshStandardMaterial({ color: OLIN_PALETTE.granite, roughness: 0.95 });
+    const uplightMat = new THREE.MeshStandardMaterial({ color: '#fff4d6', emissive: new THREE.Color('#ffcf7a'), emissiveIntensity: 0.2 });
+    this.uplightMat = uplightMat;
+    for (let i = 0; i < ring.length - 1; i++) {
+      const [ax, az] = ring[i];
+      const [bx, bz] = ring[i + 1];
+      const segLen = Math.hypot(bx - ax, bz - az);
+      // Leave openings where paths cross onto the lawn
+      if (i % 3 === 2) continue;
+      const mx = (ax + bx) / 2;
+      const mz = (az + bz) / 2;
+      const dx = ox - mx;
+      const dz = oz - mz;
+      const len = Math.hypot(dx, dz) || 1;
+      const sx = mx + (dx / len) * 2.0;
+      const sz = mz + (dz / len) * 2.0;
+      const sy = this.geo.getElevation(sx, sz);
+      const wall = new THREE.Group();
+      wall.position.set(sx, sy, sz);
+      wall.rotation.y = Math.atan2(bx - ax, bz - az) + Math.PI / 2;
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(segLen * 0.8, 0.45, 0.55), graniteMat);
+      seat.position.y = 0.22;
       seat.castShadow = true;
-      bench.add(seat);
-
-      const back = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.42, 0.08), woodMat);
-      back.position.set(0, 0.78, -0.25);
-      back.rotation.x = -0.15;
-      back.castShadow = true;
-      bench.add(back);
-
-      for (const lx of [-0.95, 0.95]) {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.48, 0.5), legMat);
-        leg.position.set(lx, 0.24, 0);
-        bench.add(leg);
-      }
-
-      this.group.add(bench);
+      seat.receiveShadow = true;
+      wall.add(seat);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.7, 0.75), graniteMat);
+      cap.position.set(segLen * 0.4 + 0.3, 0.35, 0);
+      cap.castShadow = true;
+      wall.add(cap);
+      const light = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.12), uplightMat);
+      light.position.set(segLen * 0.4 + 0.3, 0.45, 0.38);
+      wall.add(light);
+      this.group.add(wall);
     }
+
+    // Red-leaf Japanese maples spaced around the lawn edge, plus a couple of taller shade trees
+    const jmGeo = new THREE.IcosahedronGeometry(1.9, 1);
+    jmGeo.scale(1.25, 0.8, 1.25);
+    jmGeo.translate(0, 3.0, 0);
+    const jmTrunkGeo = new THREE.CylinderGeometry(0.1, 0.16, 2.4, 6);
+    jmTrunkGeo.translate(0, 1.2, 0);
+    const spots: Vec2[] = [];
+    for (let i = 1; i < ring.length - 1; i += 2) {
+      const [rx, rz] = ring[i];
+      const dx = ox - rx;
+      const dz = oz - rz;
+      const len = Math.hypot(dx, dz) || 1;
+      const tx = rx + (dx / len) * 6.5;
+      const tz = rz + (dz / len) * 6.5;
+      // Keep tradition set pieces & paths clear
+      const blocked =
+        this.geo.data.traditions.some((t) => Math.hypot(t.position[0] - tx, t.position[1] - tz) < 7) ||
+        this.geo.data.paths.some((p) =>
+          p.points.some((pt, k) => k < p.points.length - 1 && distToSegmentSq(tx, tz, pt[0], pt[1], p.points[k + 1][0], p.points[k + 1][1]) < 4)
+        );
+      if (!blocked) spots.push([tx, tz]);
+    }
+    this.jMapleInst = new THREE.InstancedMesh(jmGeo, new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), spots.length);
+    const jmTrunks = new THREE.InstancedMesh(jmTrunkGeo, new THREE.MeshStandardMaterial({ color: '#4a3a30', roughness: 0.9 }), spots.length);
+    const dummy = new THREE.Object3D();
+    spots.forEach(([tx, tz], i) => {
+      dummy.position.set(tx, this.geo.getElevation(tx, tz), tz);
+      dummy.rotation.set(0, i * 1.7, 0);
+      dummy.scale.setScalar(0.85 + ((i * 37) % 10) / 30);
+      dummy.updateMatrix();
+      this.jMapleInst.setMatrixAt(i, dummy.matrix);
+      jmTrunks.setMatrixAt(i, dummy.matrix);
+    });
+    this.jMapleInst.castShadow = true;
+    jmTrunks.castShadow = true;
+    this.group.add(this.jMapleInst, jmTrunks);
   }
 
   private buildOlinWaySign() {
@@ -517,31 +538,40 @@ export class CampusLandscape {
   }
 
   private buildLampposts() {
-    const poleMat = new THREE.MeshStandardMaterial({ color: '#2b323a', roughness: 0.5, metalness: 0.6 });
-    const lampCoords: Vec2[] = [
-      // Ringing The Oval & core walkways
-      [4, 34], [38, 38], [46, 72], [8, 82], [-8, 58],
-      [-10, 16], [18, 12], [-22, -16], [64, 52], [96, 86],
+    const poleMat = new THREE.MeshStandardMaterial({ color: OLIN_PALETTE.silver, roughness: 0.35, metalness: 0.7 });
+    // Lampposts ring The Oval just outside the real footway, then line the main walks
+    const [ox, oz] = this.geo.data.ovalCenter;
+    const ring = this.geo.data.ovalRing;
+    const lampCoords: Vec2[] = [];
+    for (let i = 0; i < ring.length; i += 4) {
+      const [rx, rz] = ring[i];
+      const dx = rx - ox;
+      const dz = rz - oz;
+      const len = Math.hypot(dx, dz) || 1;
+      lampCoords.push([rx + (dx / len) * 2.4, rz + (dz / len) * 2.4]);
+    }
+    lampCoords.push(
       [-86, -24], [32, 130], [-74, 150], [-88, 250], [-78, 355],
-      [159.9, 63.0], // Secret Spot cozy lantern!
-    ];
+      [159.9, 63.0], // the "Secret Spot" parking space
+    );
 
     lampCoords.forEach(([lx, lz], idx) => {
       const ly = this.geo.getElevation(lx, lz);
       const g = new THREE.Group();
       g.position.set(lx, ly, lz);
 
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 4.4, 8), poleMat);
-      pole.position.y = 2.2;
+      // Contemporary slim silver pole with a flat saucer head (as on Olin's walks)
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 4.6, 8), poleMat);
+      pole.position.y = 2.3;
       pole.castShadow = true;
       g.add(pole);
 
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.25, 10), poleMat);
-      cap.position.y = 4.6;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.45, 0.12, 20), poleMat);
+      cap.position.y = 4.66;
       g.add(cap);
 
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), this.lampBulbs);
-      bulb.position.y = 4.35;
+      const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.03, 20), this.lampBulbs);
+      bulb.position.y = 4.59;
       g.add(bulb);
 
       // Attach real warm point lights to core Oval / plaza lampposts for gorgeous Night lighting
@@ -595,8 +625,9 @@ export class CampusLandscape {
     }
 
     // Great Lawn Volleyball Net
-    const vx = 52;
-    const vz = 165;
+    const lawn = this.geo.data.landmarks.find((l) => l.id === 'great_lawn')?.position ?? [88, 195];
+    const vx = lawn[0] + 4;
+    const vz = lawn[1] + 22;
     const vy = this.geo.getElevation(vx, vz);
     const vball = new THREE.Group();
     vball.position.set(vx, vy, vz);
@@ -715,7 +746,8 @@ export class CampusLandscape {
   private buildSeasonalForest() {
     const rng = mulberry32(2006); // Olin's inaugural Class of 2006!
     const b = this.geo.data.bounds;
-    const [ovalX, ovalZ] = this.geo.data.ovalCenter;
+    const ovalRing = this.geo.data.ovalRing;
+    const greatLawn = this.geo.data.greatLawn;
 
     const maples: { x: number; y: number; z: number; s: number; rot: number }[] = [];
     const oaks: { x: number; y: number; z: number; s: number; rot: number }[] = [];
@@ -727,8 +759,8 @@ export class CampusLandscape {
 
     const isClearForTree = (x: number, z: number): boolean => {
       // Keep The Oval and Great Lawn wide open
-      if (Math.hypot((x - ovalX) / 48, (z - ovalZ) / 42) < 1.0) return false;
-      if (Math.hypot((x - 66) / 62, (z - 175) / 62) < 1.0) return false;
+      if (pointInPolygon(x, z, ovalRing)) return false;
+      if (pointInPolygon(x, z, greatLawn)) return false;
       // Keep Parcel B bonfire clearing open
       if (Math.hypot(x - 225, z - 145) < 12.5) return false;
       // Keep buildings clear
@@ -917,10 +949,19 @@ export class CampusLandscape {
     for (const gm of this.grassAreaMats) {
       gm.mat.color.set(gm[season]);
     }
+
+    // Red-leaf Japanese maples: burgundy in spring, scarlet in autumn, bare in winter
+    const jm = { autumn: ['#b3172b', '#c22a22', '#9e1430'], spring: ['#7d1a2a', '#8e2130', '#6f1626'], winter: [] as string[] }[season];
+    this.jMapleInst.visible = jm.length > 0;
+    for (let i = 0; i < this.jMapleInst.count; i++) {
+      if (jm.length) this.jMapleInst.setColorAt(i, col.set(jm[i % jm.length]));
+    }
+    if (this.jMapleInst.instanceColor) this.jMapleInst.instanceColor.needsUpdate = true;
   }
 
   setNightFactor(nightFactor: number) {
     this.lampBulbs.emissiveIntensity = nightFactor > 0.4 ? 2.4 : nightFactor * 1.1;
+    if (this.uplightMat) this.uplightMat.emissiveIntensity = 0.2 + nightFactor * 3;
     const lightIntensity = nightFactor > 0.4 ? 14 * nightFactor : 0;
     for (const pt of this.lampLights) {
       pt.intensity = lightIntensity;

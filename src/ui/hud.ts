@@ -4,6 +4,7 @@ import type {
   CampusData,
   HopperData,
   LandmarkData,
+  TraditionData,
   SeasonPreset,
   TimePreset,
   VehicleMode,
@@ -22,6 +23,8 @@ export interface HudCallbacks {
   onInteractClick: () => void;
 }
 
+type DrawerTab = 'landmarks' | 'traditions' | 'hoppers';
+
 export class CampusHUD {
   private readonly root: HTMLElement;
   private readonly data: CampusData;
@@ -32,6 +35,7 @@ export class CampusHUD {
   private zoneMetaEl!: HTMLElement;
   private lmCountEl!: HTMLElement;
   private hopperCountEl!: HTMLElement;
+  private tradCountEl!: HTMLElement;
   private speedValEl!: HTMLElement;
   private speedModeEl!: HTMLElement;
   private promptEl!: HTMLElement;
@@ -50,9 +54,10 @@ export class CampusHUD {
   private signsBtn!: HTMLButtonElement;
   private camBtn!: HTMLButtonElement;
 
-  private drawerTab: 'landmarks' | 'hoppers' = 'landmarks';
+  private drawerTab: DrawerTab = 'landmarks';
   private discoveredLandmarks = new Set<string>();
   private collectedHoppers = new Set<string>();
+  private discoveredTraditions = new Set<string>();
   private toastTimer = 0;
   private photoMode = false;
 
@@ -70,7 +75,7 @@ export class CampusHUD {
     this.renderMarkup();
     this.prerenderStaticMinimap();
     this.bindUIEvents();
-    this.refreshDrawerList(new THREE.Vector3(14, 0, 48));
+    this.refreshDrawerList(new THREE.Vector3(data.ovalCenter[0], 0, data.ovalCenter[1]));
   }
 
   private renderMarkup() {
@@ -88,8 +93,9 @@ export class CampusHUD {
           </p>
           <div class="splash-pills">
             <span class="splash-pill">Walk • Longboard • Baja SAE</span>
-            <span class="splash-pill">13 Real Campus Landmarks</span>
-            <span class="splash-pill">8 Design Nature Hoppers</span>
+            <span class="splash-pill">${this.data.landmarks.length} Real Campus Landmarks</span>
+            <span class="splash-pill">${this.data.traditions.length} Olin Traditions</span>
+            <span class="splash-pill">${this.data.hoppers.length} Design Nature Hoppers</span>
             <span class="splash-pill">4 Times • 3 Seasons</span>
           </div>
           <button class="splash-btn" id="start-btn">Explore Olin Campus →</button>
@@ -124,11 +130,15 @@ export class CampusHUD {
           <div class="progress-row">
             <button class="stat-chip" id="open-landmarks-chip" title="Open Campus Guide [M]">
               <span class="dot-blue"></span>
-              <span id="lm-count">1 / 13 Landmarks</span>
+              <span id="lm-count">1 / ${this.data.landmarks.length} Landmarks</span>
+            </button>
+            <button class="stat-chip" id="open-traditions-chip" title="View Olin Traditions">
+              <span class="dot-orange"></span>
+              <span id="trad-count">0 / ${this.data.traditions.length} Traditions</span>
             </button>
             <button class="stat-chip" id="open-hoppers-chip" title="View Collectible Hoppers">
               <span class="dot-gold"></span>
-              <span id="hopper-count">0 / 8 Hoppers</span>
+              <span id="hopper-count">0 / ${this.data.hoppers.length} Hoppers</span>
             </button>
           </div>
         </div>
@@ -213,8 +223,9 @@ export class CampusHUD {
             <button class="icon-btn" id="drawer-close-btn">✕ Close</button>
           </div>
           <div class="drawer-tabs">
-            <button class="drawer-tab active" data-tab="landmarks">Landmarks (13)</button>
-            <button class="drawer-tab" data-tab="hoppers">Design Nature Hoppers (8)</button>
+            <button class="drawer-tab active" data-tab="landmarks">Landmarks (${this.data.landmarks.length})</button>
+            <button class="drawer-tab" data-tab="traditions">Traditions (${this.data.traditions.length})</button>
+            <button class="drawer-tab" data-tab="hoppers">Design Nature Hoppers (${this.data.hoppers.length})</button>
           </div>
           <div class="drawer-list" id="drawer-list"></div>
         </div>
@@ -226,6 +237,7 @@ export class CampusHUD {
     this.zoneMetaEl = this.root.querySelector('#zone-meta')!;
     this.lmCountEl = this.root.querySelector('#lm-count')!;
     this.hopperCountEl = this.root.querySelector('#hopper-count')!;
+    this.tradCountEl = this.root.querySelector('#trad-count')!;
     this.speedValEl = this.root.querySelector('#speed-val')!;
     this.speedModeEl = this.root.querySelector('#speed-mode')!;
     this.promptEl = this.root.querySelector('#interact-prompt')!;
@@ -321,6 +333,7 @@ export class CampusHUD {
     this.root.querySelector('#minimap-expand-btn')!.addEventListener('click', () => this.toggleDrawer('landmarks'));
     this.root.querySelector('#open-landmarks-chip')!.addEventListener('click', () => this.toggleDrawer('landmarks'));
     this.root.querySelector('#open-hoppers-chip')!.addEventListener('click', () => this.toggleDrawer('hoppers'));
+    this.root.querySelector('#open-traditions-chip')!.addEventListener('click', () => this.toggleDrawer('traditions'));
     this.root.querySelector('#drawer-close-btn')!.addEventListener('click', () => this.drawerEl.classList.add('hidden'));
     this.drawerEl.addEventListener('click', (e) => {
       if (e.target === this.drawerEl) this.drawerEl.classList.add('hidden');
@@ -328,7 +341,7 @@ export class CampusHUD {
 
     this.root.querySelectorAll('.drawer-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.drawerTab = ((btn as HTMLElement).dataset.tab as 'landmarks' | 'hoppers') || 'landmarks';
+        this.drawerTab = ((btn as HTMLElement).dataset.tab as DrawerTab) || 'landmarks';
         this.root.querySelectorAll('.drawer-tab').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         this.refreshDrawerList();
@@ -370,7 +383,7 @@ export class CampusHUD {
     this.root.classList.toggle('hud-hidden', this.photoMode);
   }
 
-  toggleDrawer(tab?: 'landmarks' | 'hoppers') {
+  toggleDrawer(tab?: DrawerTab) {
     if (tab) {
       this.drawerTab = tab;
       this.root.querySelectorAll('.drawer-tab').forEach((b) => {
@@ -397,6 +410,26 @@ export class CampusHUD {
       this.showToast(`Discovered: ${lm.name}`);
     }
     this.refreshDrawerList();
+  }
+
+  hasDiscoveredTradition(id: string): boolean {
+    return this.discoveredTraditions.has(id);
+  }
+
+  markTraditionDiscovered(t: TraditionData) {
+    if (this.discoveredTraditions.has(t.id)) return;
+    this.discoveredTraditions.add(t.id);
+    this.tradCountEl.textContent = `${this.discoveredTraditions.size} / ${this.data.traditions.length} Traditions`;
+    this.showToast(`Olin Tradition: ${t.name} — press [E] to learn more`);
+    this.refreshDrawerList();
+  }
+
+  showTraditionCard(t: TraditionData) {
+    this.infoKickerEl.textContent = `${t.when} • ${t.where} • OLIN TRADITION`;
+    this.infoTitleEl.textContent = t.name;
+    this.infoBodyEl.textContent = t.description;
+    this.infoFactEl.textContent = `Did you know? ${t.funFact}`;
+    this.infoCardEl.classList.remove('hidden');
   }
 
   markHopperCollected(h: HopperData) {
@@ -426,7 +459,7 @@ export class CampusHUD {
     this.infoTitleEl.textContent = npc.name;
     this.infoBodyEl.textContent = `"${npc.quote}"`;
     this.infoFactEl.textContent = npc.isPhoenix
-      ? 'Frank the Phoenix is Olin College’s mascot — symbolizing a bold, clean-slate engineering education.'
+      ? 'The Phoenix was chosen by the Partners and Virtual Partners in 2002. It is unofficially called "Frank" and stands for Olin\'s willingness to reinvent itself.'
       : 'Tip: Press [M] to fast-travel anywhere on campus or click directly on the minimap!';
     this.infoCardEl.classList.remove('hidden');
   }
@@ -465,6 +498,25 @@ export class CampusHUD {
           this.cb.onTeleport(lm.spawn[0], lm.spawn[1], lm.position[0], lm.position[1]);
           this.drawerEl.classList.add('hidden');
           this.showLandmarkCard(lm);
+        });
+        this.drawerListEl.appendChild(item);
+      }
+    } else if (this.drawerTab === 'traditions') {
+      for (const t of this.data.traditions) {
+        const found = this.discoveredTraditions.has(t.id);
+        const item = document.createElement('div');
+        item.className = `lm-item ${found ? 'found' : ''}`;
+        item.innerHTML = `
+          <div>
+            <div class="lm-name">${found ? '✓ ' : ''}${t.name}</div>
+            <div class="lm-sub">${t.when} — ${t.where}</div>
+          </div>
+          <button class="tp-btn">Go →</button>
+        `;
+        item.querySelector('.tp-btn')!.addEventListener('click', () => {
+          this.cb.onTeleport(t.spawn[0], t.spawn[1], t.position[0], t.position[1]);
+          this.drawerEl.classList.add('hidden');
+          this.showTraditionCard(t);
         });
         this.drawerListEl.appendChild(item);
       }
@@ -631,6 +683,13 @@ export class CampusHUD {
       ctx.arc(lx, ly, found ? 2.5 : 3.2, 0, Math.PI * 2);
       ctx.fillStyle = found ? '#46d687' : '#3ca8ff';
       ctx.fill();
+    }
+
+    // Tradition pins (orange squares)
+    for (const t of this.data.traditions) {
+      const [tx, ty] = this.worldToMap(t.position[0], t.position[1], w, h);
+      ctx.fillStyle = this.discoveredTraditions.has(t.id) ? '#46d687' : '#ff8a3d';
+      ctx.fillRect(tx - 1.8, ty - 1.8, 3.6, 3.6);
     }
 
     // Uncollected Hopper dots (gold)

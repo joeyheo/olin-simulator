@@ -75,7 +75,8 @@ export class CampusTerrain {
   setSeason(season: SeasonPreset) {
     const pos = this.mainMesh.geometry.attributes.position as THREE.BufferAttribute;
     const col = this.mainMesh.geometry.attributes.color as THREE.BufferAttribute;
-    const [ovalX, ovalZ] = this.geo.data.ovalCenter;
+    const ovalRing = this.geo.data.ovalRing;
+    const greatLawn = this.geo.data.greatLawn;
 
     // Palette per season
     const palettes = {
@@ -116,14 +117,15 @@ export class CampusTerrain {
       const stripe = Math.sin((wx + wz * 0.4) * 0.42) * 0.025;
       const noise = (Math.sin(wx * 0.055) * Math.cos(wz * 0.062) + Math.sin((wx - wz) * 0.028)) * 0.03;
 
-      const distOval = Math.hypot((wx - ovalX) / 56, (wz - ovalZ) / 48);
-      const distGreatLawn = Math.hypot((wx - 68) / 72, (wz - 175) / 68);
+      // The Oval lawn is exactly the area inside the real paving-stone ring (plus the path's own width)
+      const inOval = ovalRing.length > 2 && pointInPolygon(wx, wz, ovalRing);
+      const inGreatLawn = greatLawn.length > 2 && pointInPolygon(wx, wz, greatLawn);
       const inParcelB = wx > 142 && wz > -35 && wz < 320;
 
-      if (distOval < 1.15) {
+      if (inOval) {
         c.copy(palettes.ovalLawn);
         c.offsetHSL(0, 0, stripe * 1.1);
-      } else if (distGreatLawn < 1.05) {
+      } else if (inGreatLawn) {
         c.copy(palettes.ovalLawn).lerp(palettes.campusGrass, 0.35);
         c.offsetHSL(0, 0, stripe);
       } else if (inParcelB) {

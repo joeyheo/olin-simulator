@@ -35,20 +35,22 @@ interface LandmarkBeacon {
 }
 
 const OLINER_QUOTES: [string, string, string][] = [
-  ['Frank the Phoenix', 'Campus Mascot', 'Welcome to Olin! Press [V] to take the Baja Buggy out from LPB, or explore all 13 campus landmarks!'],
-  ['Maya (MechE \'27)', 'PoE Team 4', 'Our PoE PCB only let out a *little* magic smoke at 2 AM in AC. Totally counts as a prototype!'],
-  ['Devon (ECE \'26)', 'SLAC Organizer', 'SLAC in the Library tonight at 10! Bring whatever chaotic side-project you are building.'],
-  ['Priya (E:Robo \'28)', 'Design Nature', 'Have you spotted the 8 brass Design Nature Hoppers bouncing around campus yet?'],
-  ['Liam (E:C \'26)', 'Olin Baja SAE', 'We just welded the new suspension at LPB — press [V] to test-drive the Baja buggy up Olin Way!'],
-  ['Sofia (MechE \'27)', 'Dining Hall Regular', 'Best part of Olin? Eating dinner at the Campus Center glass overlook with your professors.'],
-  ['Noah (E:Design \'25)', 'SCOPE Senior', 'Expo is in 48 hours! Every hallway in Miller Academic Center is turning into a robotics carnival.'],
-  ['Hannah (E:Bio \'28)', 'West Hall Resident', 'Nothing builds character quite like sprinting from West Hall to an 8:55 AM QEA lecture in AC.'],
-  ['Eli (E:Robo \'26)', 'Parcel B Explorer', 'Follow the trail past East Hall into Parcel B — there is a bonfire clearing AND an actual OSM "Secret Spot"!'],
-  ['Zoe (E:MatSci \'27)', 'Disc Golf Captain', 'Did you know Olin has a real 9-hole disc golf course? Tee #1 is right up near Lot B!'],
-  ['Marcus (MechE \'26)', 'Machine Shop NINJA', 'Safety glasses on, hair tied back, and please return the 3mm hex key when you finish!'],
-  ['Chloe (E:Design \'28)', 'BOW Cross-Reg', 'Heading north across Map Hill to Babson Trim Dining — Olin-Babson-Wellesley perks!'],
-  ['Aiden (E:C \'27)', 'Great Lawn Ultimate', 'Pick-up Ultimate Frisbee on the Great Lawn at 5 PM! Watch out for the glowing disc!'],
-  ['Tessa (E:Sust \'26)', 'Wildflower Steward', 'Check out the Wildflower Patches by Milas and Olin Way — we mapped them right from OpenStreetMap!'],
+  ['Frank the Phoenix', 'Unofficial Mascot', 'Welcome to the O! Look for the orange pennants: each one marks a real Olin tradition. Press [M] for the full list.'],
+  ['Maya (MechE \'27)', 'PoE Team', 'Our PoE board only let out a *little* magic smoke at 2 AM in the MAC. Totally counts as a prototype!'],
+  ['Devon (ECE \'26)', 'SLAC Regular', 'SLAC is Wednesday at 8 in the Library over in Milas. Bring whatever side project you are building!'],
+  ['Priya (E:Robo \'28)', 'Design Nature', 'In Design Nature we build bio-inspired jumping toys. Mine is based on a click beetle! Eight of them got loose on campus.'],
+  ['Liam (E:C \'26)', 'Olin Baja', 'We just welded new suspension in the LPB high bay. Press [V] to test-drive the Baja car up Olin Way!'],
+  ['Sofia (MechE \'27)', 'Dining Hall Regular', 'There is exactly one dining hall, in the Campus Center, so you end up eating with everyone, professors included.'],
+  ['Noah (E:Design \'25)', 'SCOPE Senior', 'SCOPE Summit is in 48 hours! The whole MAC turns into one giant Expo.'],
+  ['Hannah (E:Bio \'28)', 'West Hall Resident', 'Nothing builds character like sprinting from West Hall across the O to a morning class in the MAC.'],
+  ['Eli (E:Robo \'26)', 'Parcel B Explorer', 'Past East Hall the woods of Parcel B start. And there is an actual one-car parking space mapped as "Secret Spot"!'],
+  ['Zoe (E:MatSci \'27)', 'Disc Golf Fan', 'Olin has a real 9-hole, 2,200-foot disc golf course, and it is listed with the PDGA!'],
+  ['Marcus (MechE \'26)', 'Shop NINJA', 'Safety glasses on, hair tied back, and please return the 3 mm hex key when you finish!'],
+  ['Chloe (E:Design \'28)', 'BOW Cross-Reg', 'Heading over to Babson for class. Babson–Olin–Wellesley cross-registration is the best.'],
+  ['Aiden (E:C \'27)', 'Olin Ultimate', 'Pick-up Ultimate on the Great Lawn at 5! Watch out for the glowing disc!'],
+  ['Tessa (E:Sust \'26)', 'Wildflower Steward', 'The Wildflower Patches south of Milas and by the LPB are mapped right from OpenStreetMap!'],
+  ['Jordan (E:C \'27)', 'OCO Violist', 'In the Olin Conductorless Orchestra nobody waves a baton. We argue about tempo as a team.'],
+  ['Riley (MechE \'28)', 'First-Year', 'I signed the Honor Code last week. "Do Something" is my favorite clause.'],
 ];
 
 export class CampusLife {
@@ -73,8 +75,9 @@ export class CampusLife {
     const rng = mulberry32(1997); // Olin founded 1997!
     const hoodieColors = ['#0072ce', '#d9483b', '#2e8b57', '#e09f3e', '#6f52b8', '#2a7b88', '#cc5f2a', '#3c4a5c'];
 
-    // 1. Frank the Phoenix standing proudly near The Oval!
-    const frank = this.createPhoenixMascot(18.0, 50.0);
+    // 1. Frank the Phoenix standing proudly on The Oval!
+    const [ovalX, ovalZ] = this.geo.data.ovalCenter;
+    const frank = this.createPhoenixMascot(ovalX + 10.0, ovalZ + 16.0);
     this.npcs.push(frank);
     this.group.add(frank.mesh);
 
@@ -300,7 +303,7 @@ export class CampusLife {
     });
   }
 
-  /** Subtle floating architectural beacons marking the 13 campus landmarks. */
+  /** Subtle floating architectural beacons marking the campus landmarks. */
   private spawnLandmarkBeacons() {
     for (const lm of this.geo.data.landmarks) {
       const baseY = this.geo.getElevation(lm.position[0], lm.position[1]);
@@ -493,19 +496,21 @@ export class CampusLife {
     // 4. Great Lawn flying Ultimate Frisbee arc!
     const fCycle = (elapsed * 0.42) % 2;
     const fT = fCycle <= 1 ? fCycle : 2 - fCycle;
-    const fx = 42 + fT * 46;
-    const fz = 178 + Math.sin(fT * Math.PI) * 8;
+    const lawn = this.geo.data.landmarks.find((l) => l.id === 'great_lawn')?.position ?? [88, 195];
+    const fx = lawn[0] - 23 + fT * 46;
+    const fz = lawn[1] - 8 + Math.sin(fT * Math.PI) * 8;
     const fy = this.geo.getElevation(fx, fz) + 1.4 + Math.sin(fT * Math.PI) * 5.2;
     this.frisbee.position.set(fx, fy, fz);
     this.frisbee.rotation.y = elapsed * 12;
 
-    // 5. Autonomous PoE Rover cruising outside Academic Center!
+    // 5. Autonomous PoE Rover doing figure-eights on The Oval in front of the Academic Center
     const rt = elapsed * 0.55;
-    const rx = -14 + Math.sin(rt) * 9.5;
-    const rz = -12 + Math.sin(rt * 2) * 5.2;
+    const [ovalX, ovalZ] = this.geo.data.ovalCenter;
+    const rx = ovalX - 14 + Math.sin(rt) * 6;
+    const rz = ovalZ - 13 + Math.sin(rt * 2) * 3.5;
     const ry = this.geo.getElevation(rx, rz);
-    const drx = Math.cos(rt) * 9.5;
-    const drz = Math.cos(rt * 2) * 10.4;
+    const drx = Math.cos(rt) * 6;
+    const drz = Math.cos(rt * 2) * 7;
     this.rover.position.set(rx, ry, rz);
     this.rover.rotation.y = Math.atan2(-drx, -drz);
   }

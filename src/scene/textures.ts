@@ -390,89 +390,30 @@ export function createAsphaltTexture(withCenterLine = false): THREE.CanvasTextur
   return makeTexture(c, 1, 1, true);
 }
 
-/** Olin Campus Concrete / Brick-trimmed Paver Walkway Texture */
+/** Tan concrete paver walkway (the paving around the O). Pavers run in a running bond. */
 export function createWalkwayTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 256;
   const ctx = c.getContext('2d')!;
   const rng = mulberry32(77);
-
-  ctx.fillStyle = '#cdc6b8';
+  const base = '#c9b58f';
+  ctx.fillStyle = '#a89676';
   ctx.fillRect(0, 0, 256, 256);
-
-  for (let i = 0; i < 1200; i++) {
-    const v = 185 + Math.floor(rng() * 30);
-    ctx.fillStyle = `rgb(${v},${v - 5},${v - 14})`;
-    ctx.fillRect(rng() * 256, rng() * 256, 2, 2);
+  const pw = 32;
+  const ph = 16;
+  for (let row = 0; row * ph < 256; row++) {
+    const off = (row % 2) * (pw / 2);
+    for (let col = -1; col * pw < 256 + pw; col++) {
+      ctx.fillStyle = shadeColor(base, (rng() - 0.5) * 22);
+      ctx.fillRect(col * pw + off + 1, row * ph + 1, pw - 2, ph - 2);
+    }
   }
-
-  // Concrete control joints
-  ctx.fillStyle = 'rgba(110, 102, 92, 0.32)';
-  for (let y = 0; y < 256; y += 64) {
-    ctx.fillRect(0, y, 256, 3);
-  }
-
-  // Warm brick accent border along edges
-  ctx.fillStyle = '#9e5c48';
-  ctx.fillRect(0, 0, 14, 256);
-  ctx.fillRect(242, 0, 14, 256);
-
+  // Soldier-course edge in a slightly darker paver
+  ctx.fillStyle = '#ae9a76';
+  ctx.fillRect(0, 0, 12, 256);
+  ctx.fillRect(244, 0, 12, 256);
   return makeTexture(c, 1, 1, true);
-}
-
-/** Olin Oval Emblem Plaza Texture ("THE O") */
-export function createOvalMedallionTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
-  const ctx = c.getContext('2d')!;
-
-  ctx.clearRect(0, 0, 512, 512);
-
-  // Outer granite ring
-  ctx.beginPath();
-  ctx.arc(256, 256, 244, 0, Math.PI * 2);
-  ctx.fillStyle = '#d8d2c5';
-  ctx.fill();
-  ctx.lineWidth = 10;
-  ctx.strokeStyle = '#9c9588';
-  ctx.stroke();
-
-  // Inner slate ring
-  ctx.beginPath();
-  ctx.arc(256, 256, 206, 0, Math.PI * 2);
-  ctx.fillStyle = '#eae4d8';
-  ctx.fill();
-
-  // Iconic Olin Blue stylized "O"
-  ctx.beginPath();
-  ctx.arc(256, 256, 138, 0, Math.PI * 2);
-  ctx.lineWidth = 44;
-  ctx.strokeStyle = '#0072ce';
-  ctx.stroke();
-
-  // Inner warm phoenix accent ring
-  ctx.beginPath();
-  ctx.arc(256, 256, 98, 0, Math.PI * 2);
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = '#e09f3e';
-  ctx.stroke();
-
-  // Subtle compass lettering
-  ctx.fillStyle = '#2d3b4e';
-  ctx.font = '700 28px "Space Grotesk", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('OLIN COLLEGE', 256, 240);
-  ctx.font = '600 18px "Inter", sans-serif';
-  ctx.fillStyle = '#5a6a7e';
-  ctx.fillText('EST. 1997 • THE OVAL', 256, 274);
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
 }
 
 /** Floating crisp building signboard texture */
@@ -530,4 +471,216 @@ function shadeColor(hex: string, amt: number): string {
   const g = Math.max(0, Math.min(255, ((num >> 8) & 255) + amt));
   const b = Math.max(0, Math.min(255, (num & 255) + amt));
   return `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
+}
+
+// ---------------------------------------------------------------------------
+// Olin campus palette, read from Perry Dean Rogers project photos and Wikimedia
+// Commons images of the campus: buff/cream masonry as the main field colour, dark
+// red-brown brick bases and towers, silver aluminium frames and curtain walls,
+// light-grey standing-seam metal roofs, and tan concrete pavers.
+// ---------------------------------------------------------------------------
+export const OLIN_PALETTE = {
+  buff: '#d6c3a0',
+  buffDark: '#c2ad88',
+  brick: '#6e3a30',
+  silver: '#c3c8cc',
+  silverDark: '#8e959b',
+  glassTop: '#7f9fb5',
+  glassBottom: '#38536a',
+  roofMetal: '#a9b0b5',
+  fascia: '#6d757c',
+  paver: '#c8b48e',
+  granite: '#bdb8ae',
+  olinBlue: '#009bdf',
+  olinNavy: '#00458c',
+};
+
+function newCanvasPair(w: number, h: number) {
+  const albedo = document.createElement('canvas');
+  albedo.width = w;
+  albedo.height = h;
+  const emissive = document.createElement('canvas');
+  emissive.width = w;
+  emissive.height = h;
+  const ectx = emissive.getContext('2d')!;
+  ectx.fillStyle = '#000000';
+  ectx.fillRect(0, 0, w, h);
+  return { albedo, ctx: albedo.getContext('2d')!, emissive, ectx };
+}
+
+function paintMasonry(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  base: string,
+  unitW: number,
+  unitH: number,
+  rng: () => number,
+  jitter: number,
+  mortar = 'rgba(0,0,0,0.10)'
+) {
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, w, h);
+  for (let row = 0; row * unitH < h; row++) {
+    const y = row * unitH;
+    const offset = (row % 2) * (unitW / 2);
+    for (let col = -1; col * unitW < w + unitW; col++) {
+      const x = col * unitW + offset;
+      ctx.fillStyle = shadeColor(base, (rng() - 0.5) * jitter);
+      ctx.fillRect(x + 1, y + 1, unitW - 1.5, unitH - 1.5);
+    }
+    ctx.fillStyle = mortar;
+    ctx.fillRect(0, y, w, 1);
+  }
+}
+
+function paintGlassPane(
+  ctx: CanvasRenderingContext2D,
+  ectx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  rng: () => number,
+  litChance: number
+) {
+  const grad = ctx.createLinearGradient(x, y, x, y + h);
+  grad.addColorStop(0, OLIN_PALETTE.glassTop);
+  grad.addColorStop(1, OLIN_PALETTE.glassBottom);
+  ctx.fillStyle = grad;
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = 'rgba(255,255,255,0.13)';
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + w * 0.4, y);
+  ctx.lineTo(x, y + h * 0.5);
+  ctx.closePath();
+  ctx.fill();
+  const r = rng();
+  if (r < litChance) {
+    ectx.fillStyle = r < litChance * 0.4 ? '#ffe9bd' : r < litChance * 0.8 ? '#ffd08a' : '#dcecff';
+    ectx.fillRect(x + 1, y + 1, w - 2, h - 2);
+  }
+}
+
+/**
+ * Buff/cream masonry walls with silver-framed windows. One tile = 2 floors.
+ *  - 'ribbon'  : long horizontal window bands (Academic Center, Campus Center)
+ *  - 'fins'    : ribbon windows behind vertical silver sun fins (Milas Hall's long facade)
+ *  - 'punched' : pairs of tall punched windows (West & East Hall)
+ */
+export function createOlinBuffFacade(seed: number, style: 'ribbon' | 'fins' | 'punched'): FacadeTextureSet {
+  const w = 512;
+  const h = 512;
+  const rng = mulberry32(seed);
+  const { albedo, ctx, emissive, ectx } = newCanvasPair(w, h);
+  paintMasonry(ctx, w, h, OLIN_PALETTE.buff, 28, 12, rng, 10, 'rgba(90,70,40,0.10)');
+
+  const floorH = h / 2;
+  for (let f = 0; f < 2; f++) {
+    const fy = f * floorH;
+    // Thin precast band at each floor line
+    ctx.fillStyle = OLIN_PALETTE.buffDark;
+    ctx.fillRect(0, fy, w, 8);
+
+    if (style === 'punched') {
+      const bays = 4;
+      const bayW = w / bays;
+      for (let b = 0; b < bays; b++) {
+        const winW = bayW * 0.26;
+        const winH = floorH * 0.58;
+        const gap = bayW * 0.08;
+        const x0 = b * bayW + (bayW - (winW * 2 + gap)) / 2;
+        const wy = fy + floorH * 0.2;
+        for (let k = 0; k < 2; k++) {
+          const wx = x0 + k * (winW + gap);
+          ctx.fillStyle = OLIN_PALETTE.silver;
+          ctx.fillRect(wx - 4, wy - 4, winW + 8, winH + 8);
+          paintGlassPane(ctx, ectx, wx, wy, winW, winH, rng, 0.62);
+          ctx.fillStyle = OLIN_PALETTE.silver;
+          ctx.fillRect(wx, wy + winH * 0.62, winW, 4);
+          ectx.fillStyle = '#000';
+          ectx.fillRect(wx, wy + winH * 0.62, winW, 4);
+        }
+      }
+    } else {
+      // Continuous ribbon window with silver mullions
+      const wy = fy + floorH * 0.24;
+      const winH = floorH * 0.5;
+      ctx.fillStyle = OLIN_PALETTE.silver;
+      ctx.fillRect(0, wy - 5, w, winH + 10);
+      const panes = 8;
+      const paneW = w / panes;
+      for (let p = 0; p < panes; p++) {
+        paintGlassPane(ctx, ectx, p * paneW + 3, wy, paneW - 6, winH, rng, 0.72);
+      }
+      if (style === 'fins') {
+        // Vertical sunshade fins in front of the glass
+        for (let x = 10; x < w; x += 32) {
+          ctx.fillStyle = OLIN_PALETTE.silverDark;
+          ctx.fillRect(x + 4, fy + 10, 5, floorH - 14);
+          ctx.fillStyle = OLIN_PALETTE.silver;
+          ctx.fillRect(x, fy + 10, 5, floorH - 14);
+          ectx.fillStyle = '#000';
+          ectx.fillRect(x, fy + 10, 9, floorH - 14);
+        }
+      }
+    }
+  }
+
+  return { map: makeTexture(albedo), emissiveMap: makeTexture(emissive) };
+}
+
+/** Dark red-brown brick used for bases, stair towers and end walls. One tile = 4 m x 4 m. */
+export function createOlinDarkBrick(seed = 7): FacadeTextureSet {
+  const w = 256;
+  const h = 256;
+  const rng = mulberry32(seed);
+  const { albedo, ctx, emissive } = newCanvasPair(w, h);
+  paintMasonry(ctx, w, h, OLIN_PALETTE.brick, 14, 5, rng, 18, 'rgba(200,190,175,0.18)');
+  return { map: makeTexture(albedo), emissiveMap: makeTexture(emissive) };
+}
+
+/** Floor-to-ceiling glass curtain wall with a silver mullion grid. One tile = 2 floors. */
+export function createOlinCurtainWall(seed = 3): FacadeTextureSet {
+  const w = 512;
+  const h = 512;
+  const rng = mulberry32(seed);
+  const { albedo, ctx, emissive, ectx } = newCanvasPair(w, h);
+  ctx.fillStyle = OLIN_PALETTE.silver;
+  ctx.fillRect(0, 0, w, h);
+  const cols = 6;
+  const rows = 4;
+  const cw = w / cols;
+  const rh = h / rows;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      paintGlassPane(ctx, ectx, c * cw + 3, r * rh + 3, cw - 6, rh - 6, rng, r % 2 === 0 ? 0.9 : 0.85);
+    }
+  }
+  // Heavier transom at each floor slab
+  for (let f = 0; f < 2; f++) {
+    ctx.fillStyle = OLIN_PALETTE.silverDark;
+    ctx.fillRect(0, f * (h / 2), w, 10);
+    ectx.fillStyle = '#000';
+    ectx.fillRect(0, f * (h / 2), w, 10);
+  }
+  return { map: makeTexture(albedo), emissiveMap: makeTexture(emissive) };
+}
+
+/** Light-grey standing-seam metal roofing (seams run along U). */
+export function createStandingSeamTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = OLIN_PALETTE.roofMetal;
+  ctx.fillRect(0, 0, 256, 64);
+  for (let x = 0; x < 256; x += 16) {
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(x, 0, 2, 64);
+    ctx.fillStyle = 'rgba(0,0,0,0.14)';
+    ctx.fillRect(x + 2, 0, 2, 64);
+  }
+  return makeTexture(c);
 }

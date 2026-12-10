@@ -280,6 +280,12 @@ body {
   border-radius: 50%;
   background: var(--olin-sky);
 }
+.stat-chip .dot-orange {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: #ff8a3d;
+}
 .stat-chip .dot-gold {
   width: 8px;
   height: 8px;

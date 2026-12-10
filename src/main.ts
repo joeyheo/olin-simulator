@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import './style.css';
 import rawCampusData from './data/campusData.json';
-import type { CampusData, LandmarkData } from './types';
+import type { CampusData, LandmarkData, TraditionData } from './types';
 import { CampusGeo } from './scene/geo';
 import { SkyAndLighting } from './scene/skyAndLighting';
 import { CampusTerrain } from './scene/terrain';
 import { CampusBuildings } from './scene/buildings';
 import { CampusLandscape } from './scene/pathsAndLandscape';
+import { CampusTraditions } from './scene/traditions';
 import { PlayerController } from './gameplay/player';
 import { CampusLife, type CampusNPC } from './gameplay/npcsAndProps';
 import { SoundEngine } from './gameplay/audio';
@@ -38,9 +39,10 @@ function init() {
   const buildings = new CampusBuildings(geo);
   const landscape = new CampusLandscape(geo);
   const life = new CampusLife(geo);
+  const traditions = new CampusTraditions(geo);
   const sound = new SoundEngine();
 
-  scene.add(terrain.group, buildings.group, landscape.group, life.group);
+  scene.add(terrain.group, buildings.group, landscape.group, life.group, traditions.group);
 
   // 3. Player & Vehicles
   const player = new PlayerController(geo, renderer.domElement);
@@ -50,10 +52,17 @@ function init() {
   let signsVisible = true;
   let activeLandmarkTarget: LandmarkData | null = null;
   let activeNPCTarget: CampusNPC | null = null;
+  let activeTraditionTarget: TraditionData | null = null;
 
   const triggerInteract = () => {
     if (activeNPCTarget) {
       hud.showNPCDialogue(activeNPCTarget);
+      return;
+    }
+    if (activeTraditionTarget) {
+      hud.showTraditionCard(activeTraditionTarget);
+      hud.markTraditionDiscovered(activeTraditionTarget);
+      traditions.markDiscovered(activeTraditionTarget.id);
       return;
     }
     if (activeLandmarkTarget) {
@@ -80,12 +89,14 @@ function init() {
       sky.setPreset(preset);
       buildings.setNightFactor(sky.nightFactor);
       landscape.setNightFactor(sky.nightFactor);
+      traditions.setNightFactor(sky.nightFactor);
       player.setNightFactor(sky.nightFactor);
     },
     onSeasonChange: (season) => {
       terrain.setSeason(season);
       buildings.setSeason(season);
       landscape.setSeason(season);
+      traditions.setSeason(season);
     },
     onVehicleChange: (mode) => {
       player.setVehicleMode(mode);
@@ -121,6 +132,7 @@ function init() {
   // Apply initial Golden Hour lighting to buildings & lamps
   buildings.setNightFactor(sky.nightFactor);
   landscape.setNightFactor(sky.nightFactor);
+  traditions.setNightFactor(sky.nightFactor);
 
   // Resize handler
   window.addEventListener('resize', () => {
@@ -162,6 +174,7 @@ function init() {
     const focusPos = player.cameraMode === 'drone' ? player.dronePos : player.position;
     sky.update(dt, focusPos);
     landscape.update(elapsed, sky.nightFactor);
+    traditions.update(elapsed);
 
     life.update(dt, elapsed, player.position, (hopper) => {
       hud.markHopperCollected(hopper);
@@ -180,13 +193,24 @@ function init() {
         sound.playDiscoveryChime();
       }
 
-      // Context interaction prompt (NPC takes priority if close, else Landmark inspect)
+      // Walking up to a tradition's set piece discovers it
+      const nearTradition = traditions.getTraditionAt(player.position.x, player.position.z);
+      if (nearTradition && !hud.hasDiscoveredTradition(nearTradition.id)) {
+        hud.markTraditionDiscovered(nearTradition);
+        traditions.markDiscovered(nearTradition.id);
+        sound.playDiscoveryChime();
+      }
+
+      // Context interaction prompt (NPC first, then the tradition you're standing at, then the landmark)
       const nearNPC = life.getNearestNPC(player.position, 5.2);
       activeNPCTarget = nearNPC;
+      activeTraditionTarget = nearTradition;
       activeLandmarkTarget = nearestLandmark;
 
       if (nearNPC) {
         hud.setInteractPrompt(`Talk to ${nearNPC.name}`);
+      } else if (nearTradition) {
+        hud.setInteractPrompt(`Learn about ${nearTradition.name}`);
       } else if (nearestLandmark) {
         hud.setInteractPrompt(`Inspect ${nearestLandmark.shortName}`);
       } else {
@@ -198,6 +222,34 @@ function init() {
     }
 
     renderer.render(scene, camera);
+  }
+
+  // Dev-only screenshot hook: ?shot=x,z,lookX,lookZ[,pitch]&time=day&season=winter&hud=0
+  if (import.meta.env.DEV) {
+    const q = new URLSearchParams(location.search);
+    const shot = q.get('shot');
+    if (shot) {
+      const [x, z, lx, lz, pitch] = shot.split(',').map(Number);
+      (document.getElementById('start-btn') as HTMLButtonElement | null)?.click();
+      const t = q.get('time');
+      if (t) {
+        sky.setPreset(t as Parameters<typeof sky.setPreset>[0]);
+        buildings.setNightFactor(sky.nightFactor);
+        landscape.setNightFactor(sky.nightFactor);
+        traditions.setNightFactor(sky.nightFactor);
+      }
+      const season = q.get('season');
+      if (season) {
+        const s = season as Parameters<typeof terrain.setSeason>[0];
+        terrain.setSeason(s);
+        buildings.setSeason(s);
+        landscape.setSeason(s);
+        traditions.setSeason(s);
+      }
+      player.teleport(x, z, lx, lz);
+      if (!Number.isNaN(pitch) && pitch !== undefined) player.camPitch = pitch;
+      if (q.get('hud') === '0') uiRoot.style.display = 'none';
+    }
   }
 
   animate();

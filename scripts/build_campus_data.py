@@ -25,6 +25,9 @@ METERS_PER_DEG_LON = 111320.0 * math.cos(math.radians(ORIGIN_LAT))
 MIN_X, MAX_X = -380.0, 480.0
 MIN_Z, MAX_Z = -320.0, 500.0
 
+# OSM footways (paving stones) that together trace the elliptical Oval ring
+OVAL_RING_WAY_IDS = ("42527191", "1042557972")
+
 
 def latlon_to_xz(lat: float, lon: float):
     x = (lon - ORIGIN_LON) * METERS_PER_DEG_LON
@@ -51,6 +54,27 @@ def polygon_area(pts):
         x2, z2 = pts[(i + 1) % len(pts)]
         s += x1 * z2 - x2 * z1
     return abs(s) * 0.5
+
+
+def convex_hull(points):
+    """Andrew's monotone chain; returns hull vertices in order."""
+    pts = sorted(set((p[0], p[1]) for p in points))
+    if len(pts) < 3:
+        return [list(p) for p in pts]
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower, upper = [], []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return [list(p) for p in lower[:-1] + upper[:-1]]
 
 
 def fetch_elevation_grid():
@@ -301,191 +325,391 @@ def main():
         elif tags.get("name") == '"Secret Spot"':
             secret_spot_xz = list(latlon_to_xz(lat, lon))
 
-    def bcenter(name, fallback):
+    # The Oval is the elliptical paving-stone footway ring (two OSM ways) wrapped by
+    # Milas Hall, the Academic Center and the Campus Center. Derive its real center and
+    # outline from that ring instead of guessing.
+    ring_ways = {p["id"]: p["points"] for p in paths if p["id"] in OVAL_RING_WAY_IDS}
+    if len(ring_ways) == len(OVAL_RING_WAY_IDS):
+        oval_ring = list(ring_ways[OVAL_RING_WAY_IDS[0]])
+        oval_ring += ring_ways[OVAL_RING_WAY_IDS[1]][1:]
+        rxs = [p[0] for p in oval_ring]
+        rzs = [p[1] for p in oval_ring]
+        oval_x = round((min(rxs) + max(rxs)) / 2, 1)
+        oval_z = round((min(rzs) + max(rzs)) / 2, 1)
+    else:
+        oval_ring = []
+        oval_x, oval_z = -27.4, -26.2
+
+    def approach(name, dist, fallback, target=None):
+        """Point `dist` meters outside a building, on the wall closest to `target` (default: The Oval)."""
+        tx, tz = target if target else (oval_x, oval_z)
         b = bldg_by_name.get(name)
-        return b["center"] if b else fallback
+        if not b:
+            return fallback
+        poly = b["polygon"]
+        best = None
+        for i in range(len(poly)):
+            ax, az = poly[i]
+            bx, bz = poly[(i + 1) % len(poly)]
+            for k in range(9):
+                t = k / 8
+                mx, mz = ax + (bx - ax) * t, az + (bz - az) * t
+                dd = math.hypot(mx - tx, mz - tz)
+                if best is None or dd < best[0]:
+                    best = (dd, mx, mz)
+        _, mx, mz = best
+        dx, dz = tx - mx, tz - mz
+        ln = math.hypot(dx, dz) or 1.0
+        return [round(mx + dx / ln * dist, 1), round(mz + dz / ln * dist, 1)]
 
-    # Find nice approach points right in front of each Olin building (facing The Oval or path!)
-    mh_c = bcenter("Milas Hall", [-43.0, 42.0])
-    ac_c = bcenter("Miller Academic Center", [-54.0, -45.0])
-    cc_c = bcenter("Campus Center", [19.0, -49.0])
-    wh_c = bcenter("West Hall", [63.0, 12.0])
-    eh_c = bcenter("East Hall", [119.0, 53.0])
-    lpb_c = bcenter("Large Project Building", [-101.0, -58.0])
+    # The Great Lawn: the open fields below the residence halls that frame the "long vistas"
+    # seen through the gaps between the Oval buildings. Use the hull of the two OSM grass pitches.
+    lawn_pts = []
+    for a in areas:
+        if a["kind"] == "grass_pitch" and not a["name"] and 0 < a["center"][0] < 200 and 150 < a["center"][1] < 280:
+            lawn_pts.extend(a["polygon"])
+    great_lawn = convex_hull(lawn_pts) if len(lawn_pts) >= 3 else []
+    if great_lawn:
+        lawn_x = round(sum(p[0] for p in great_lawn) / len(great_lawn), 1)
+        lawn_z = round(sum(p[1] for p in great_lawn) / len(great_lawn), 1)
+    else:
+        lawn_x, lawn_z = 90.0, 205.0
 
-    # Verified open-air Oval center & building plazas (zero overlap with OSM building polygons!)
-    oval_x, oval_z = 22.0, 56.0
+    # Real elevation gain from Great Plain Ave up Olin Way to the Oval (from the DEM)
+    def elev_at(x, z):
+        g = elevation
+        fx = (x - g["minX"]) / (g["maxX"] - g["minX"]) * (g["cols"] - 1)
+        fz = (z - g["minZ"]) / (g["maxZ"] - g["minZ"]) * (g["rows"] - 1)
+        c0, r0 = max(0, min(g["cols"] - 2, int(fx))), max(0, min(g["rows"] - 2, int(fz)))
+        tx, tz = fx - c0, fz - r0
+        v = lambda r, c: g["values"][r * g["cols"] + c]
+        top = v(r0, c0) * (1 - tx) + v(r0, c0 + 1) * tx
+        bot = v(r0 + 1, c0) * (1 - tx) + v(r0 + 1, c0 + 1) * tx
+        return top * (1 - tz) + bot * tz
+
+    olin_way_gain = round(elev_at(oval_x, oval_z) - elev_at(-66.0, 465.0))
+
+    mh_front = approach("Milas Hall", 6, [-41.1, 6.8])
+    ac_front = approach("Miller Academic Center", 5, [-45.0, -41.0])
+    cc_front = approach("Campus Center", 6, [-5.3, -17.3])
+    wh_front = approach("West Hall", 6, [26.3, 9.1])
+    eh_front = approach("East Hall", 6, [84.5, 49.2])
+
+    def spawn_from(pos, dist=7.0, toward=None):
+        tx, tz = toward if toward else (oval_x, oval_z)
+        dx, dz = tx - pos[0], tz - pos[1]
+        ln = math.hypot(dx, dz) or 1.0
+        return [round(pos[0] + dx / ln * dist, 1), round(pos[1] + dz / ln * dist, 1)]
 
     landmarks = [
         {
             "id": "oval",
             "name": "The Oval (\"The O\")",
-            "shortName": "The Oval",
+            "shortName": "The O",
             "category": "Campus Heart",
             "position": [oval_x, oval_z],
-            "spawn": [14.0, 48.0],
-            "radius": 28,
-            "tagline": "The terraced elliptical heart of Olin College.",
-            "description": "Designed by Perry Dean Rogers, all five core Olin buildings arc around this sloped New England green. On sunny afternoons it turns into an open-air living room for hammocks, frisbee, Hopper testing, and spontaneous concerts.",
-            "funFact": "Every Olin student walks across the Oval at least 1,000 times before graduation — usually carrying an Arduino or a plate from the Dining Hall."
+            "spawn": [round(oval_x + 18, 1), round(oval_z + 26, 1)],
+            "radius": 30,
+            "tagline": "The oval lawn on the campus high point, ringed by MAC, Milas & CC.",
+            "description": "Perry Dean Rogers set Olin's academic core on the highest ground of the site: Milas Hall, the Miller Academic Center and the Campus Center wrap this oval lawn and turn their glass walls toward it. Students just call it \"the O\". Club fairs, the SIBB barbecue, Spring Formal, Expo and the Commencement celebration all happen here, often under a big white tent.",
+            "funFact": "The paving-stone ring you are standing on is traced straight from OpenStreetMap, so this Oval is the real shape and size."
         },
         {
             "id": "milas",
             "name": "Milas Hall (MH)",
             "shortName": "Milas Hall",
-            "category": "Administration & Atrium",
-            "position": [-6.0, 42.0],
-            "spawn": [0.0, 42.0],
+            "category": "Library, Offices & Auditorium",
+            "position": mh_front,
+            "spawn": spawn_from(mh_front),
             "radius": 20,
-            "tagline": "Gateway to Olin, the Mezzanine, and Nordic-lit Atrium.",
-            "description": "Home to the Admissions Office (where Candidates' Weekend begins!), the Mezzanine study couches, Milas Auditorium, and the legendary sunlit atrium stairs where community town halls gather.",
-            "funFact": "Named for Lawrence W. Milas, longtime president of the F. W. Olin Foundation who helped launch the college from a blank sheet of paper."
+            "tagline": "The Library, Norden Auditorium, the campus store and the President's office.",
+            "description": "Milas Hall holds the administrative and President's offices, the campus store, the Olin Library (home of SLAC every Wednesday night) and Norden Auditorium, where FWOP and Powerchords perform. It was one of the first buildings finished in 2002.",
+            "funFact": "It opened as the \"Olin Center\" and was renamed for Lawrence W. Milas, the F. W. Olin Foundation president widely credited as Olin's founder."
         },
         {
             "id": "ac",
-            "name": "Miller Academic Center (AC)",
+            "name": "Miller Academic Center (MAC)",
             "shortName": "Academic Center",
-            "category": "Labs & Machine Shop",
-            "position": [-26.0, -6.0],
-            "spawn": [-20.0, 4.0],
-            "radius": 22,
-            "tagline": "Where prototypes come alive — and 2 AM PoE boards smoke.",
-            "description": "Four floors of studios, QEA classrooms, electronics benches, and the famous ground-floor Machine Shop (mills, lathes, laser cutters, 3D printers, woodshop). At Expo, every hallway turns into a robotics & engineering carnival.",
-            "funFact": "Legend says if you whisper 'Does anyone have an M3 locknut?' on 3rd floor AC at midnight, three people immediately appear."
+            "category": "Studios, Labs & Shops",
+            "position": ac_front,
+            "spawn": spawn_from(ac_front),
+            "radius": 20,
+            "tagline": "Studios, labs, the machine shop, and Expo every semester.",
+            "description": "Four floors of classrooms and design studios (27 in all, including the Harris Prototyping Studio), a 3,450 sq ft machine shop, laser, welding, CNC and wood shops, a 3D Print Studio, an Electronics Studio, and bio and chem labs. At the end of every semester Expo fills these halls with student projects.",
+            "funFact": "Renamed in June 2020 for founding president Rick Miller (1999–2020). Some Oliners have long called it the \"Ant Farm\"."
         },
         {
             "id": "cc",
             "name": "Campus Center (CC)",
             "shortName": "Campus Center",
-            "category": "Dining & Library",
-            "position": [6.0, 10.0],
-            "spawn": [6.0, 18.0],
+            "category": "Dining & Student Life",
+            "position": cc_front,
+            "spawn": spawn_from(cc_front),
             "radius": 20,
-            "tagline": "Dining Hall, Olin Library, Mailroom & The Nook.",
-            "description": "The glass-walled Dining Hall overlooks the entire Oval under its cantilevered canopy — acting as a giant family kitchen where students, faculty, and staff eat together. Upstairs sits the Olin Library, home of 'SLAC in the Library' (Stay Late and Create).",
-            "funFact": "Because ~99% of Oliners live on campus, announcements at dinner are still one of the fastest communication networks in Needham."
+            "tagline": "The dining hall, mailroom, Jam Room and the bleacher stair.",
+            "description": "77,000 sq ft over three levels, completed in 2003. The ground floor facing the dorms has the mailroom and a convenience store. The main floor holds the servery and Olin's only dining hall. Upstairs are The Common, the Crescent Rooms and a balcony over the dining hall, and the lower level has the Jam Room and Pool Room.",
+            "funFact": "An indoor \"bleacher\" stair climbs from the residence-hall side up to the O, and a big window shows off the campus heating plant."
         },
         {
             "id": "west_hall",
             "name": "West Hall (WH)",
             "shortName": "West Hall",
             "category": "Residence Hall",
-            "position": [32.0, 28.0],
-            "spawn": [28.0, 34.0],
+            "position": wh_front,
+            "spawn": spawn_from(wh_front),
             "radius": 20,
-            "tagline": "First-year home base & iconic corner lounges.",
-            "description": "Curving along the eastern edge of the Oval, West Hall houses first-years and sophomores with double rooms, sunlit glass lounges, whiteboards covered in QEA math, and easy sprint access to an 8:55 AM lecture in AC.",
-            "funFact": "Completed in 2002 as Olin's very first student residence — built right before the inaugural Class of 2006 arrived."
+            "tagline": "Mostly first- and second-years, just off the O.",
+            "description": "Built in 2002 for the first full entering class. Four floors of mostly double rooms (each with a private bathroom), plus some triples and singles. It has floor lounges, a community kitchen, a Freecycle room and the \"Anti Lounge\".",
+            "funFact": "Olin's 30 Partners spent 2001–02 in temporary modular housing. West Hall was ready for the Class of 2006 when it arrived in August 2002."
         },
         {
             "id": "east_hall",
             "name": "East Hall (EH)",
             "shortName": "East Hall",
             "category": "Residence Hall",
-            "position": [82.0, 62.0],
-            "spawn": [76.0, 66.0],
+            "position": eh_front,
+            "spawn": spawn_from(eh_front),
             "radius": 20,
-            "tagline": "Upperclassman suites, balconies & Parcel B trailhead.",
-            "description": "Suite-style living with common rooms, kitchenettes, team rooms, and woodland views bordering Parcel B. East Hall courtyards host late-night pancake feeds, board game marathons, and guitar sessions.",
-            "funFact": "The shortest shortcut from East Hall to Parcel B trails passes right past the infamous 'Secret Spot'."
+            "tagline": "Upperclass suites, team rooms and grand pianos downstairs.",
+            "description": "Finished in fall 2005 and home mostly to juniors and seniors. Four floors of seven-bedroom suites plus standalone rooms and team rooms. The lower level has music practice rooms with grand pianos, a fitness room and a rec-equipment room.",
+            "funFact": "Together West and East Hall hold 262 rooms, and almost every Olin student lives on campus."
         },
         {
             "id": "lpb",
             "name": "Large Project Building (LPB)",
-            "shortName": "LPB Shop",
+            "shortName": "LPB",
             "category": "High-Bay Fabrication",
-            "position": [-102.0, -34.0],
-            "spawn": [-106.0, -24.0],
-            "radius": 22,
-            "tagline": "Home of Olin Baja SAE, Formula Electric & big hardware.",
-            "description": "High-bay garage tucked behind Miller Academic Center where Olin Baja SAE, Olin Electric Motorsports (OEM), autonomous boats, rockets, and ambitious SCOPE hardware get welded, wired, and test-driven.",
-            "funFact": "Press [V] anytime in Olin Simulator to hop into the Olin Baja SAE Buggy and take it for a spin!"
+            "position": [-100.0, -34.0],
+            "spawn": [-104.0, -24.0],
+            "radius": 20,
+            "tagline": "High bays for Baja, Electric Motorsports and Design/Build/Fly.",
+            "description": "A 6,800 sq ft shop behind the Academic Center with four high-bay spaces and 14-foot roll-up doors, a machine shop, a composites and spray-paint bay, a 2,000 lb crane, an 18-foot test pool, and a forge for the Blacksmithing Club.",
+            "funFact": "Press [V] to take out the Olin Baja buggy. The real team builds an off-road car for SAE Baja competitions."
         },
         {
             "id": "great_lawn",
             "name": "The Great Lawn",
             "shortName": "Great Lawn",
-            "category": "Recreation & Events",
-            "position": [68.0, 175.0],
-            "spawn": [54.0, 155.0],
-            "radius": 32,
-            "tagline": "Ultimate frisbee, volleyball, and Olin Commencement.",
-            "description": "Broad open grass fields below East & West Hall overlooking Olin Way. Hosts Ultimate Frisbee pick-up games, outdoor volleyball, rocket launches, and the massive white tents every May for Graduation.",
-            "funFact": "Look out for Oliners tossing a glowing frisbee across the grass!"
+            "category": "Fields & Vistas",
+            "position": [lawn_x, lawn_z],
+            "spawn": [round(lawn_x - 20, 1), round(lawn_z - 24, 1)],
+            "radius": 40,
+            "tagline": "Open fields below the residence halls.",
+            "description": "Olin's history book describes the gaps between the Oval buildings as framing \"long vistas over the Great Lawn and the wooded slopes.\" These open fields host pick-up games, Olin Ultimate practice and outdoor events.",
+            "funFact": "The field outlines here are the two grass pitches mapped in OpenStreetMap."
         },
         {
             "id": "parcel_b",
-            "name": "Parcel B & Bonfire Clearing",
+            "name": "Parcel B Woods",
             "shortName": "Parcel B",
             "category": "Campus Woods",
             "position": [225.0, 145.0],
             "spawn": [210.0, 138.0],
             "radius": 28,
-            "tagline": "Olin's untamed wooded backyard, trails & campfire lore.",
-            "description": "An undeveloped forest bordering campus filled with winding student trails, pine groves, hammocks, and the community bonfire clearing. So beloved by alumni that an Olin founder venture fund is literally named Parcel B.",
-            "funFact": "Switch to 2 AM Night mode to watch the Parcel B bonfire glow through the pines!"
+            "tagline": "Undeveloped woods and wetlands on the campus edge.",
+            "description": "Students call this undeveloped land \"Parcel B\". Much of Olin's 70-acre site is wooded slope and wetland, and the historic Sudbury Aqueduct and a gas pipeline cross the property. (The campfire ring here is a simulator addition.)",
+            "funFact": "Switch to Night mode to see the campfire glow through the pines."
         },
         {
             "id": "disc_golf",
-            "name": "Olin Disc Golf Tee #1",
+            "name": "Olin Disc Golf Course",
             "shortName": "Disc Golf",
-            "category": "Campus Tradition",
+            "category": "Recreation",
             "position": [round(disc_golf_xz[0], 1), round(disc_golf_xz[1], 1)],
             "spawn": [round(disc_golf_xz[0] - 8, 1), round(disc_golf_xz[1] + 8, 1)],
             "radius": 18,
-            "tagline": "Official 9-hole, 2,200-foot campus disc golf course.",
-            "description": "Mapped straight from real OpenStreetMap coordinates! Winds across the northern edge of Olin campus and wooded borders with Lightning DB5 baskets and grass tees.",
-            "funFact": "Maintained by campus disc golf enthusiasts — watch out for rogue drives near Lot B!"
+            "tagline": "A 2,200-ft, 9-hole course listed with the PDGA.",
+            "description": "The first tee is positioned from its real OpenStreetMap node. The PDGA listing describes Lightning DB5 baskets, grass tees, flat terrain and scattered foliage: five holes under 300 ft and four between 300 and 400 ft.",
+            "funFact": "Total course length is 2,200 feet. Watch out for drives toward Lot B!"
         },
         {
             "id": "secret_spot",
             "name": "\"Secret Spot\"",
             "shortName": "Secret Spot",
-            "category": "Hidden OSM Easter Egg",
+            "category": "OpenStreetMap Easter Egg",
             "position": [round(secret_spot_xz[0], 1), round(secret_spot_xz[1], 1)],
             "spawn": [round(secret_spot_xz[0] - 6, 1), round(secret_spot_xz[1] + 6, 1)],
-            "radius": 16,
-            "tagline": "A real OpenStreetMap node tucked behind East Hall.",
-            "description": "You found an actual community-mapped OpenStreetMap Easter egg! Nestled along the wooded edge beside East Drive and Lot B, marked simply as '\"Secret Spot\" (capacity: 1)'.",
-            "funFact": "Only true campus cartographers and late-night explorers ever stumble onto this spot."
+            "radius": 14,
+            "tagline": "A one-car parking space someone mapped as \"Secret Spot\".",
+            "description": "This is a real OpenStreetMap node: a single parking space (capacity: 1) off East Drive, named \"Secret Spot\" with the quotes included.",
+            "funFact": "Only campus cartographers and late-night explorers ever find this spot."
         },
         {
             "id": "olin_way",
             "name": "1000 Olin Way Entrance",
-            "shortName": "Olin Way Hill",
+            "shortName": "Olin Way",
             "category": "Campus Gateway",
             "position": [-66.0, 445.0],
             "spawn": [-64.0, 420.0],
             "radius": 28,
-            "tagline": "The legendary 16-meter uphill climb from Great Plain Ave.",
-            "description": "Starting at Route 135 (Great Plain Avenue) past Edison, Curie, and Lot D, Olin Way climbs steadily up the Needham hillside past the stone entrance sign all the way to Lot A and Milas Hall.",
-            "funFact": "Walking up Olin Way in January wind after a Trader Joe's run builds unmatched engineering character."
+            "tagline": f"About {olin_way_gain} m of climb from Great Plain Ave up to the O.",
+            "description": f"Olin Way leaves Great Plain Avenue (Route 135) in Needham and climbs past Lot D and the athletic fields toward Lot A and Milas Hall. The elevation data puts the O roughly {olin_way_gain} m above the entrance. The founders deliberately put the campus on the western high ground beside Babson.",
+            "funFact": "Needham Town Meeting granted a height exemption so Olin could build taller buildings with smaller footprints and leave more land open."
         },
         {
             "id": "babson_border",
-            "name": "Babson Border (Map Hill)",
+            "name": "Babson Border",
             "shortName": "Babson Border",
-            "category": "BOW Three-College",
+            "category": "Babson–Olin–Wellesley",
             "position": [16.0, -145.0],
             "spawn": [16.0, -125.0],
             "radius": 24,
-            "tagline": "Cross Map Hill Drive into Babson College & Trim Dining.",
-            "description": "Olin shares a seamless border with Babson College (part of the BOW Three-College Collaboration with Wellesley!). Oliners walk north past Campus Center for Babson classes, gym workouts, ice skating, and Trim Dining Hall.",
-            "funFact": "You can literally cross from Needham into Wellesley by walking past the Campus Center parking lot!"
-        }
+            "tagline": "Walkways into Babson College, Olin's next-door BOW partner.",
+            "description": "Olin bought its roughly 70 acres from Babson and sited the campus as close to Babson as it could, with walkways linking the two. Through the Babson–Olin–Wellesley (BOW) collaboration, Oliners cross-register for classes and join shared clubs.",
+            "funFact": "Olin sits on the Needham side of the Needham–Wellesley town line, while most of Babson is in Wellesley."
+        },
     ]
 
-    # 8 Collectible Bio-Inspired Design Nature Hoppers placed in clear open-air spots
+    # Design Nature collectibles: first-year students build bio-inspired jumping toys
     hoppers = [
-        {"id": "h1", "name": "Oval Spring Hopper", "hint": "Center of The Oval", "position": [22.0, 56.0]},
-        {"id": "h2", "name": "Milas Atrium Hopper", "hint": "Milas Hall Front Walkway", "position": [-5.0, 68.0]},
-        {"id": "h3", "name": "AC–CC Courtyard Hopper", "hint": "Between Academic Center and Campus Center", "position": [-12.0, -28.0]},
-        {"id": "h4", "name": "LPB Baja Garage Hopper", "hint": "In front of the Large Project Building", "position": [-100.0, -32.0]},
+        {"id": "h1", "name": "Click-Beetle Jumper", "hint": "On the O lawn, near the Milas side", "position": [round(oval_x - 6, 1), round(oval_z + 10, 1)]},
+        {"id": "h2", "name": "Milas Walkway Hopper", "hint": "South of Milas Hall", "position": [-5.0, 68.0]},
+        {"id": "h3", "name": "MAC–CC Gap Hopper", "hint": "In the gap between the MAC and Campus Center, toward Babson", "position": [-5.0, -84.0]},
+        {"id": "h4", "name": "LPB High-Bay Hopper", "hint": "In front of the Large Project Building", "position": [-96.0, -30.0]},
         {"id": "h5", "name": "West–East Breezeway Hopper", "hint": "Between West Hall & East Hall", "position": [68.0, 48.0]},
-        {"id": "h6", "name": "Great Lawn Glider Hopper", "hint": "Middle of the Great Lawn", "position": [72.0, 195.0]},
-        {"id": "h7", "name": "Parcel B Pine Hopper", "hint": "Near the Parcel B Bonfire", "position": [220.0, 152.0]},
-        {"id": "h8", "name": "Wildflower Patch Hopper", "hint": "South Wildflower Garden", "position": [13.0, 76.0]},
+        {"id": "h6", "name": "Great Lawn Glider Hopper", "hint": "Middle of the Great Lawn", "position": [lawn_x, lawn_z]},
+        {"id": "h7", "name": "Parcel B Pine Hopper", "hint": "By the campfire ring in Parcel B", "position": [220.0, 152.0]},
+        {"id": "h8", "name": "Wildflower Patch Hopper", "hint": "The wildflower patch south of Milas", "position": [13.0, 76.0]},
     ]
+
+    # Olin traditions — each verified against Olin sources (olin.edu, the Olin history book,
+    # the student handbook, Frankly Speaking). Placed where they actually happen.
+    def at_building(name, target, fallback):
+        pos = approach(name, 5, fallback, target=target)
+        return pos, approach(name, 11, fallback, target=target)
+
+    def on_the_o(dx, dz):
+        pos = [round(oval_x + dx, 1), round(oval_z + dz, 1)]
+        return pos, spawn_from(pos, -6.0)
+
+    tradition_spots = {
+        "tent_on_the_o": on_the_o(3, -4),
+        "expo": on_the_o(-22, 6),
+        "oco": on_the_o(21, -10),
+        "snowball_fight": on_the_o(-9, 24),
+        "sibb": on_the_o(-22, 18),
+        "club_fair": on_the_o(11, -24),
+        "slac": at_building("Milas Hall", (10.0, 40.0), [0.0, 40.0]),
+        "candidates_weekend": at_building("Milas Hall", (-120.0, 40.0), [-80.0, 40.0]),
+        "honor_code": at_building("Campus Center", (45.0, 5.0), [40.0, -10.0]),
+        "serv_auction": at_building("Campus Center", (25.0, -130.0), [20.0, -100.0]),
+        "build_week": at_building("Large Project Building", (-140.0, -60.0), [-120.0, -60.0]),
+        "partner_year": at_building("West Hall", (60.0, 80.0), [60.0, 52.0]),
+    }
+
+    traditions = [
+        {
+            "id": "tent_on_the_o",
+            "name": "Commencement & the 15 Words",
+            "when": "Every May",
+            "where": "The O",
+            "prop": "tent",
+            "description": "At every Commencement since the first one in May 2006, each graduate writes a 15-word statement, and a recent alum reads it aloud as they cross the stage. The celebration afterward is held under a big white tent on the O, and the same kind of tent goes up for Spring Formal.",
+            "funFact": "In March 2020, when COVID cancelled the real thing, seniors held \"Fauxmencement\" on the O in trash-bag gowns and origami caps."
+        },
+        {
+            "id": "expo",
+            "name": "Expo",
+            "when": "End of every semester",
+            "where": "Miller Academic Center & the O",
+            "prop": "expo",
+            "description": "Since 2004, every student shows their semester's project work at Expo, Olin's showcase. It fills the Academic Center and spills into a tent on the O. In spring, seniors present their SCOPE capstones at the SCOPE Summit.",
+            "funFact": "SCOPE (Senior Capstone Program in Engineering) started in 2005. Company-sponsored senior teams work on it all year in the MAC studios."
+        },
+        {
+            "id": "oco",
+            "name": "OCO in the O",
+            "when": "Concerts, Expo & admissions weekends",
+            "where": "The O & Norden Auditorium",
+            "prop": "orchestra",
+            "description": "The Olin Conductorless Orchestra was founded in 2002 by Professor Diana Dabby. With 12–22 players and no conductor, the musicians make every interpretive decision together, and it is also a one-credit course. It sometimes plays outdoors on the O.",
+            "funFact": "Look closely: the conductor's podium here is empty on purpose."
+        },
+        {
+            "id": "snowball_fight",
+            "name": "First-Snow Beach Snowball Fight",
+            "when": "The first real snowfall",
+            "where": "The O",
+            "prop": "snowball",
+            "description": "When the first proper snow of the year lands, Oliners run out onto the O in beach clothes for a giant snowball fight. Olin's own blog calls it a campus tradition.",
+            "funFact": "Switch the season to Winter to see the snowball stockpile."
+        },
+        {
+            "id": "sibb",
+            "name": "SIBB Barbecue",
+            "when": "Orientation, late August",
+            "where": "The O",
+            "prop": "grill",
+            "description": "During orientation, returning students welcome the new first-years with a family-style barbecue dinner out on the O.",
+            "funFact": "Olin is small enough that this one dinner is a real chance to meet a big slice of the school."
+        },
+        {
+            "id": "club_fair",
+            "name": "Club Fair",
+            "when": "Start of each semester",
+            "where": "Around the O",
+            "prop": "club_tables",
+            "description": "Club tables line the O: Olin Rocketry, Olin Electric Motorsports, Baja, Combat Robotics, FWOP (the Franklin W. Olin Players), the Unicycle Club, Fire Arts, the Blacksmithing Club, the café club ACRONYM, and many more.",
+            "funFact": "Olin Rocketry flew a high-power rocket to 10,000 ft in 2021."
+        },
+        {
+            "id": "slac",
+            "name": "SLAC: Stay Late and Create",
+            "when": "Wednesdays, 8 PM",
+            "where": "The Library, Milas Hall",
+            "prop": "banner",
+            "description": "Every Wednesday night the Library in Milas Hall turns into SLAC: maker workshops, music, food and whatever side project you bring.",
+            "funFact": "Bring a half-finished project, or just come for the food and the music."
+        },
+        {
+            "id": "candidates_weekend",
+            "name": "Candidates' Weekend",
+            "when": "Late winter",
+            "where": "Across campus",
+            "prop": "design_challenge",
+            "description": "In the second stage of Olin admissions, a couple of hundred finalists spend a weekend on campus. It opens with a team Design Challenge that current students design and run. The first Candidates' Weekend was in March 2001, before there were any regular students.",
+            "funFact": "The OCO often performs for candidates and their families."
+        },
+        {
+            "id": "honor_code",
+            "name": "The Honor Code",
+            "when": "Signed in your first year",
+            "where": "Everywhere",
+            "prop": "banner",
+            "description": "The Olin Partners wrote the Honor Code, and every student signs it in their first year. It has five clauses: Integrity, Respect for Others, Passion for the Welfare of Olin, Openness to Change, and Do Something.",
+            "funFact": "Frankly Speaking, the unofficial student paper (\"FREE, AS IN BEER\"), has run Honor Board MadLibs."
+        },
+        {
+            "id": "serv_auction",
+            "name": "SERV Auction",
+            "when": "Once a year",
+            "where": "Campus Center",
+            "prop": "banner",
+            "description": "SERV is Olin's community-service student board, and its auction is its biggest event of the year. The community bids on donated items to raise money for charity.",
+            "funFact": "One year the auction raised $10,300."
+        },
+        {
+            "id": "build_week",
+            "name": "Build Week",
+            "when": "January, the week before classes",
+            "where": "Shops & across campus",
+            "prop": "lumber",
+            "description": "Students come back a week early in January to work on projects that improve campus, and they screen-print the Build Week T-shirt. It began in January 2020, building on the earlier \"Build Days\".",
+            "funFact": "The LPB shops, crane and forge make it the natural staging area."
+        },
+        {
+            "id": "partner_year",
+            "name": "The Partner Year",
+            "when": "2001–2002",
+            "where": "Olin's founding year",
+            "prop": "banner",
+            "description": "On August 23, 2001, thirty \"Olin Partners\" arrived to co-design the curriculum before there was a curriculum. They built a 95-step Rube Goldberg alarm clock and a golf-ball cannon, and they chose the Phoenix as mascot. With the Virtual Partners and new admits, they became the Class of 2006, Olin's first graduates.",
+            "funFact": "The Phoenix is unofficially called \"Frank\", and it stands for Olin's willingness to reinvent itself."
+        },
+    ]
+    for t in traditions:
+        t["position"], t["spawn"] = tradition_spots[t["id"]]
+        t["radius"] = 8
 
     # Assert zero collisions between landmarks/hoppers and building polygons
     def pip(px, pz, poly):
@@ -507,11 +731,18 @@ def main():
         px, pz = h["position"]
         for b in buildings:
             assert not pip(px, pz, b["polygon"]), f"Hopper {h['id']} collides with {b['name']}"
+    for t in traditions:
+        for key in ("position", "spawn"):
+            px, pz = t[key]
+            for b in buildings:
+                assert not pip(px, pz, b["polygon"]), f"Tradition {t['id']} {key} collides with {b['name']}"
 
     output = {
         "origin": {"lat": ORIGIN_LAT, "lon": ORIGIN_LON},
         "bounds": {"minX": MIN_X, "maxX": MAX_X, "minZ": MIN_Z, "maxZ": MAX_Z},
         "ovalCenter": [oval_x, oval_z],
+        "ovalRing": oval_ring,
+        "greatLawn": great_lawn,
         "elevation": elevation,
         "olinBoundary": olin_boundary,
         "buildings": buildings,
@@ -520,6 +751,7 @@ def main():
         "areas": areas,
         "landmarks": landmarks,
         "hoppers": hoppers,
+        "traditions": traditions,
     }
 
     with open(OUT_PATH, "w") as f:
@@ -529,7 +761,8 @@ def main():
     print(f"Wrote {OUT_PATH} ({size_kb:.1f} KB)")
     print(f"  Buildings: {len(buildings)} (Olin hero: {sum(1 for b in buildings if b['category'].startswith('olin_'))})")
     print(f"  Roads: {len(roads)}, Paths: {len(paths)}, Areas: {len(areas)}")
-    print(f"  Oval center: ({oval_x}, {oval_z})")
+    print(f"  Oval center: ({oval_x}, {oval_z}), ring pts: {len(oval_ring)}, Great Lawn: ({lawn_x}, {lawn_z})")
+    print(f"  Olin Way climb: {olin_way_gain} m, Traditions: {len(traditions)}")
     for b in buildings:
         if b["category"].startswith("olin_"):
             print(f"    * {b['name']} [{b['category']}] center={b['center']} h={b['height']}m area={b['area']}m2")

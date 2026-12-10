@@ -48,14 +48,18 @@ export class PlayerController {
 
   constructor(geo: CampusGeo, domElement: HTMLElement) {
     this.geo = geo;
-    // Start right on the south edge of The Oval looking across the "O" emblem toward Campus Center, AC & West Hall!
-    const startX = 16.0;
-    const startZ = 72.0;
+    // Start on the south rim of The Oval (between Milas Hall and the Campus Center),
+    // looking across the lawn toward the Academic Center.
+    const [ovalX, ovalZ] = geo.data.ovalCenter;
+    const startX = ovalX + 18.0;
+    const startZ = ovalZ + 28.0;
     const startY = geo.getElevation(startX, startZ);
     this.position.set(startX, startY, startZ);
-    this.yaw = 0.08;
-    this.camYaw = 0.08;
+    const startYaw = Math.atan2(-(ovalX - 10 - startX), -(ovalZ - 8 - startZ));
+    this.yaw = startYaw;
+    this.camYaw = startYaw;
     this.camPitch = 0.23;
+    this.dronePos.set(ovalX, 52, ovalZ + 80);
 
     this.buildCharacterAndVehicles();
     this.root.position.copy(this.position);
@@ -427,7 +431,7 @@ export class PlayerController {
       const ang = elapsed * 0.12 - 0.6;
       const rad = 76;
       camera.position.set(ox + Math.sin(ang) * rad, oy + 26 + Math.sin(elapsed * 0.25) * 4, oz + Math.cos(ang) * rad);
-      camera.lookAt(ox - 10, oy + 6, oz - 14);
+      camera.lookAt(ox, oy + 4, oz);
       return;
     }
 
