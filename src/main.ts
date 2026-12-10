@@ -47,6 +47,7 @@ function init() {
   // 3. Player & Vehicles
   const player = new PlayerController(geo, renderer.domElement);
   scene.add(player.root);
+  player.dynamicObstacles = () => life.getObstacles();
 
   let playing = false;
   let signsVisible = true;
@@ -176,10 +177,16 @@ function init() {
     landscape.update(elapsed, sky.nightFactor);
     traditions.update(elapsed);
 
-    life.update(dt, elapsed, player.position, (hopper) => {
-      hud.markHopperCollected(hopper);
-      sound.playHopperPickup();
-    });
+    life.update(
+      dt,
+      elapsed,
+      player.position,
+      (hopper) => {
+        hud.markHopperCollected(hopper);
+        sound.playHopperPickup();
+      },
+      playing ? player.collisionRadius : 0
+    );
 
     if (playing) {
       sound.updateMovement(dt, Math.abs(player.speed), player.vehicleMode, player.grounded);

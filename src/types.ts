@@ -131,3 +131,12 @@ export interface CollisionPoly {
   maxZ: number;
   polygon: Vec2[];
 }
+
+/** A moving circular obstacle (NPCs, the PoE rover) the player can't pass through. */
+export interface DynamicObstacle {
+  x: number;
+  z: number;
+  radius: number;
+  /** Absolute world height of its top; a player whose feet are above it can jump over. */
+  topY: number;
+}

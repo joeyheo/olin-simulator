@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { CameraMode, VehicleMode } from '../types';
+import type { CameraMode, DynamicObstacle, VehicleMode } from '../types';
 import { CampusGeo } from '../scene/geo';
 
 export class PlayerController {
@@ -21,6 +21,8 @@ export class PlayerController {
 
   // Key state
   private keys = new Set<string>();
+  /** Moving things the player can bump into (NPCs, the rover); wired up by main. */
+  public dynamicObstacles: () => readonly DynamicObstacle[] = () => [];
   private dragging = false;
   private lastPointerX = 0;
   private lastPointerY = 0;
@@ -415,6 +417,44 @@ export class PlayerController {
     this.root.position.copy(this.position);
   }
 
+  /** Horizontal hitbox radius for the current vehicle. */
+  get collisionRadius(): number {
+    return this.vehicleMode === 'baja' ? 1.55 : 0.7;
+  }
+
+  /**
+   * Push a proposed position out of any NPC / rover hitbox, then out of buildings and campus
+   * bounds (static geometry wins, so bumping an NPC never shoves you into a wall).
+   */
+  private resolveMove(x: number, z: number, radius: number): { x: number; z: number; collided: boolean } {
+    let hitObstacle = false;
+    for (const o of this.dynamicObstacles()) {
+      if (this.position.y >= o.topY) continue; // jumping over it
+      const minD = o.radius + radius;
+      let dx = x - o.x;
+      let dz = z - o.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq >= minD * minD) continue;
+      let d = Math.sqrt(dSq);
+      if (d < 1e-4) {
+        // Dead centre: push back the way we came
+        dx = this.position.x - o.x;
+        dz = this.position.z - o.z;
+        d = Math.hypot(dx, dz);
+        if (d < 1e-4) {
+          dx = 1;
+          dz = 0;
+          d = 1;
+        }
+      }
+      x = o.x + (dx / d) * minD;
+      z = o.z + (dz / d) * minD;
+      hitObstacle = true;
+    }
+    const res = this.geo.resolveCollisions(x, z, radius);
+    return { x: res.x, z: res.z, collided: res.collided || hitObstacle };
+  }
+
   setNightFactor(nightFactor: number) {
     const inten = this.vehicleMode === 'baja' && nightFactor > 0.35 ? 38 * nightFactor : 0;
     for (const s of this.bajaHeadlights) s.intensity = inten;
@@ -467,7 +507,7 @@ export class PlayerController {
     }
 
     // MOVEMENT PHYSICS BY VEHICLE MODE
-    const radius = this.vehicleMode === 'baja' ? 1.55 : 0.7;
+    const radius = this.collisionRadius;
 
     if (this.vehicleMode === 'baja') {
       // Car-like Baja SAE driving with smooth steering, acceleration & drift!
@@ -488,7 +528,7 @@ export class PlayerController {
 
       const vx = -Math.sin(this.yaw) * this.speed;
       const vz = -Math.cos(this.yaw) * this.speed;
-      const res = this.geo.resolveCollisions(this.position.x + vx * dt, this.position.z + vz * dt, radius);
+      const res = this.resolveMove(this.position.x + vx * dt, this.position.z + vz * dt, radius);
       if (res.collided) this.speed *= 0.45;
       this.position.x = res.x;
       this.position.z = res.z;
@@ -538,7 +578,7 @@ export class PlayerController {
 
       const vx = -Math.sin(this.yaw) * this.speed;
       const vz = -Math.cos(this.yaw) * this.speed;
-      const res = this.geo.resolveCollisions(this.position.x + vx * dt, this.position.z + vz * dt, radius);
+      const res = this.resolveMove(this.position.x + vx * dt, this.position.z + vz * dt, radius);
       this.position.x = res.x;
       this.position.z = res.z;
 
