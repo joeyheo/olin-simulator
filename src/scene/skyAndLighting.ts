@@ -20,8 +20,8 @@ interface LightingConfig {
 
 const PRESETS: Record<TimePreset, LightingConfig> = {
   golden: {
-    zenith: new THREE.Color('#2c6bb0'),
-    horizon: new THREE.Color('#f7c68c'),
+    zenith: new THREE.Color('#5682b8'),
+    horizon: new THREE.Color('#f5d2a6'),
     groundTint: new THREE.Color('#9e795e'),
     sunColor: new THREE.Color('#ffd394'),
     sunIntensity: 2.65,
@@ -36,8 +36,8 @@ const PRESETS: Record<TimePreset, LightingConfig> = {
     exposure: 1.08,
   },
   day: {
-    zenith: new THREE.Color('#2772c9'),
-    horizon: new THREE.Color('#b8ddf7'),
+    zenith: new THREE.Color('#5b95d1'),
+    horizon: new THREE.Color('#dcecf7'),
     groundTint: new THREE.Color('#7a9476'),
     sunColor: new THREE.Color('#fff9eb'),
     sunIntensity: 2.55,

@@ -273,7 +273,7 @@ export class CampusBuildings {
     const seamTex = createStandingSeamTexture();
     const roofOlinMetal = makeRoofMat('#9aa1a6', 0.5, 0.45);
     const roofOlinFlat = makeRoofMat('#7f8384', 0.84, 0.08);
-    const roofWave = makeRoofMat('#ffffff', 0.4, 0.55, seamTex);
+    const roofWave = makeRoofMat('#9ea6ac', 0.38, 0.6, seamTex);
     const roofLPB = makeRoofMat('#8b969f', 0.48, 0.46);
     const roofBabson = makeRoofMat('#555a60', 0.78, 0.12);
     const roofNeighbor = makeRoofMat('#6b635c', 0.85, 0.06);
@@ -325,7 +325,8 @@ export class CampusBuildings {
         case 'olin_cc': {
           // Buff masonry with glass curtain walls on the sides that face the O
           const field = b.category === 'olin_milas' ? mats.milas : b.category === 'olin_ac' ? mats.academic : mats.cc;
-          const g = createGroupedWallsGeometry(poly, yGroundTop - 0.15, yRoof, 10.5, 7.6, (i) => (edgeInfo[i].facesOval ? 1 : 0), 2);
+          const glassOnOval = b.category !== 'olin_ac';
+          const g = createGroupedWallsGeometry(poly, yGroundTop - 0.15, yRoof, 10.5, 7.6, (i) => (glassOnOval && edgeInfo[i].facesOval ? 1 : 0), 2);
           wallMesh = new THREE.Mesh(g, [field, mats.glass]);
           break;
         }
@@ -428,7 +429,7 @@ export class CampusBuildings {
           if (e.len >= 14 && e.nz > 0.45) {
             const depth = Math.min(40, rayToPolygon(e.mx - e.nx * 0.2, e.mz - e.nz * 0.2, -e.nx, -e.nz, poly));
             if (!Number.isFinite(depth) || depth < 6) continue;
-            const [shellGeo, wallGeo] = createWaveRoof(e.p, e.q, [-e.nx, -e.nz], depth, yRoof + 0.4, 4.6);
+            const [shellGeo, wallGeo] = createWaveRoof(e.p, e.q, [-e.nx, -e.nz], depth, yRoof + 0.4, 6.5);
             const shell = new THREE.Mesh(shellGeo, roofWave);
             shell.castShadow = true;
             shell.receiveShadow = true;
@@ -468,7 +469,7 @@ export class CampusBuildings {
       }
 
       this.group.add(bGroup);
-      this.maybeAddBuildingSign(b, yRoof + (isOlinCore ? 6.5 : 4.2));
+      this.maybeAddBuildingSign(b, yRoof + (isOlinCore ? 4.5 : 3.2));
     }
 
     if (columnMatrices.length) {
@@ -490,14 +491,14 @@ export class CampusBuildings {
 
   private maybeAddBuildingSign(b: BuildingData, yPos: number) {
     const labels: Record<string, [string, string, string]> = {
-      'Milas Hall': ['MILAS HALL', 'Library • Norden Auditorium • Offices', '#0072ce'],
-      'Miller Academic Center': ['MILLER ACADEMIC CENTER', 'Studios • Labs • Machine Shop', '#0072ce'],
-      'Campus Center': ['CAMPUS CENTER', 'Dining Hall • Mailroom • Jam Room', '#0072ce'],
-      'West Hall': ['WEST HALL', 'Residence Hall • Mostly 1st & 2nd Years', '#e09f3e'],
-      'East Hall': ['EAST HALL', 'Residence Hall • Upperclass Suites', '#e09f3e'],
-      'Large Project Building': ['LPB', 'High Bays • Baja • Electric Motorsports', '#e05a2b'],
-      'Mandell Family Hall': ['BABSON COLLEGE', 'BOW Three-College Neighbor', '#1e7a46'],
-      'Babson Skating Center': ['BABSON RINK', 'Ice Skating & Athletics', '#1e7a46'],
+      'Milas Hall': ['MILAS HALL', 'Library • Norden Auditorium • Offices', '#009bdf'],
+      'Miller Academic Center': ['MILLER ACADEMIC CENTER', 'Studios • Labs • Machine Shop', '#009bdf'],
+      'Campus Center': ['CAMPUS CENTER', 'Dining Hall • Mailroom • Jam Room', '#009bdf'],
+      'West Hall': ['WEST HALL', 'Residence Hall • Mostly 1st & 2nd Years', '#26aaa5'],
+      'East Hall': ['EAST HALL', 'Residence Hall • Upperclass Suites', '#26aaa5'],
+      'Large Project Building': ['LARGE PROJECT BUILDING', 'High Bays • Baja • Electric Motorsports', '#f47920'],
+      'Mandell Family Hall': ['BABSON COLLEGE', 'BOW Three-College Neighbor', '#00653e'],
+      'Babson Skating Center': ['BABSON RINK', 'Ice Skating & Athletics', '#00653e'],
     };
 
     const spec = labels[b.name];
@@ -512,7 +513,7 @@ export class CampusBuildings {
     });
     const sprite = new THREE.Sprite(mat);
     sprite.position.set(b.center[0], yPos, b.center[1]);
-    const scale = b.category.startsWith('olin_') ? 18 : 14;
+    const scale = b.category.startsWith('olin_') ? 13 : 10;
     sprite.scale.set(scale, scale * (144 / 512), 1);
     this.signsGroup.add(sprite);
   }

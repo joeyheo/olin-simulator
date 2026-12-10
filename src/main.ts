@@ -249,10 +249,18 @@ function init() {
       player.teleport(x, z, lx, lz);
       if (!Number.isNaN(pitch) && pitch !== undefined) player.camPitch = pitch;
       if (q.get('hud') === '0') uiRoot.style.display = 'none';
+      const drawer = q.get('drawer');
+      if (drawer) hud.toggleDrawer(drawer as 'landmarks' | 'traditions' | 'hoppers');
+      const card = q.get('card');
+      const lm = card ? campusData.landmarks.find((l) => l.id === card) : undefined;
+      if (lm) hud.showLandmarkCard(lm);
+      const trad = card ? campusData.traditions.find((t) => t.id === card) : undefined;
+      if (trad) hud.showTraditionCard(trad);
     }
   }
 
   animate();
 }
 
-init();
+// Wait for the web fonts so canvas-drawn signs and banners use them
+document.fonts.ready.then(init, init);

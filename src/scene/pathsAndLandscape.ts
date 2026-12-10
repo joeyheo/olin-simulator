@@ -97,15 +97,51 @@ function buildTerrainPolygon(poly: Vec2[], geo: CampusGeo, yOffset: number): THR
   });
   shape.closePath();
 
-  const geom = new THREE.ShapeGeometry(shape, 1);
-  geom.rotateX(-Math.PI / 2);
-  const pos = geom.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const z = pos.getZ(i);
-    pos.setY(i, geo.getElevation(x, z) + yOffset);
+  const flat = new THREE.ShapeGeometry(shape, 1);
+  flat.rotateX(-Math.PI / 2);
+  const src = flat.attributes.position as THREE.BufferAttribute;
+  const idx = flat.index ? Array.from(flat.index.array) : [...Array(src.count).keys()];
+
+  // Subdivide large triangles so the surface drapes over the terrain instead of
+  // spanning hills as one flat plane (big fields and lots were floating or sinking).
+  const out: number[] = [];
+  const maxEdge = 5;
+  const subdivide = (a: number[], b: number[], c: number[], depth: number) => {
+    const longest = Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]), Math.hypot(b[0] - c[0], b[1] - c[1]), Math.hypot(c[0] - a[0], c[1] - a[1]));
+    if (longest <= maxEdge || depth >= 7) {
+      for (const [x, z] of [a, b, c]) out.push(x, geo.getElevation(x, z) + yOffset, z);
+      return;
+    }
+    const ab = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const bc = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2];
+    const ca = [(c[0] + a[0]) / 2, (c[1] + a[1]) / 2];
+    subdivide(a, ab, ca, depth + 1);
+    subdivide(ab, b, bc, depth + 1);
+    subdivide(ca, bc, c, depth + 1);
+    subdivide(ab, bc, ca, depth + 1);
+  };
+  for (let i = 0; i < idx.length; i += 3) {
+    const v = [idx[i], idx[i + 1], idx[i + 2]].map((k) => [src.getX(k), src.getZ(k)]);
+    subdivide(v[0], v[1], v[2], 0);
   }
+  flat.dispose();
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
   geom.computeVertexNormals();
+  // Keep normals pointing up regardless of source winding
+  const n = geom.attributes.normal as THREE.BufferAttribute;
+  if (n.count && n.getY(0) < 0) {
+    for (let i = 0; i < out.length; i += 9) {
+      for (let k = 0; k < 3; k++) {
+        const t = out[i + 3 + k];
+        out[i + 3 + k] = out[i + 6 + k];
+        out[i + 6 + k] = t;
+      }
+    }
+    geom.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+    geom.computeVertexNormals();
+  }
   return geom;
 }
 
@@ -246,8 +282,8 @@ export class CampusLandscape {
     });
 
     this.grassAreaMats.push(
-      { mat: baseballMat, autumn: '#5a9244', spring: '#4fa345', winter: '#ced9e4' },
-      { mat: pitchMat, autumn: '#63a049', spring: '#56ad49', winter: '#d5e0eb' },
+      { mat: baseballMat, autumn: '#7aa858', spring: '#72b15a', winter: '#ced9e4' },
+      { mat: pitchMat, autumn: '#80ad5b', spring: '#77b45b', winter: '#d5e0eb' },
       { mat: flowerBedMat, autumn: '#4e6f3b', spring: '#49823c', winter: '#c7d3df' }
     );
 
@@ -482,7 +518,7 @@ export class CampusLandscape {
     spots.forEach(([tx, tz], i) => {
       dummy.position.set(tx, this.geo.getElevation(tx, tz), tz);
       dummy.rotation.set(0, i * 1.7, 0);
-      dummy.scale.setScalar(0.85 + ((i * 37) % 10) / 30);
+      dummy.scale.setScalar(0.7 + ((i * 37) % 10) / 40);
       dummy.updateMatrix();
       this.jMapleInst.setMatrixAt(i, dummy.matrix);
       jmTrunks.setMatrixAt(i, dummy.matrix);
@@ -514,15 +550,15 @@ export class CampusLandscape {
     const ctx = plaqueCanvas.getContext('2d')!;
     ctx.fillStyle = '#0c2340';
     ctx.fillRect(0, 0, 512, 160);
-    ctx.strokeStyle = '#0072ce';
+    ctx.strokeStyle = '#009bdf';
     ctx.lineWidth = 8;
     ctx.strokeRect(8, 8, 496, 144);
     ctx.fillStyle = '#ffffff';
-    ctx.font = '700 40px "Space Grotesk", sans-serif';
+    ctx.font = '700 40px "Barlow", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('OLIN COLLEGE', 256, 72);
     ctx.fillStyle = '#9ac8f5';
-    ctx.font = '600 22px "Inter", sans-serif';
+    ctx.font = '600 22px "Barlow", sans-serif';
     ctx.fillText('OF ENGINEERING • 1000 OLIN WAY', 256, 118);
 
     const plaqueTex = new THREE.CanvasTexture(plaqueCanvas);
@@ -644,6 +680,40 @@ export class CampusLandscape {
     net.position.y = 1.95;
     vball.add(net);
     this.group.add(vball);
+
+    // Low dry-laid fieldstone walls running across the Great Lawn
+    {
+      const stoneGeo = new THREE.DodecahedronGeometry(0.32, 0);
+      const stones: THREE.Matrix4[] = [];
+      const rngS = mulberry32(4242);
+      const walls: [Vec2, Vec2][] = [
+        [[lawn[0] - 34, lawn[1] - 14], [lawn[0] + 2, lawn[1] - 30]],
+        [[lawn[0] - 6, lawn[1] + 16], [lawn[0] + 34, lawn[1] - 2]],
+      ];
+      for (const [[x0, z0], [x1, z1]] of walls) {
+        const len = Math.hypot(x1 - x0, z1 - z0);
+        const n = Math.floor(len / 0.5);
+        for (let i = 0; i <= n; i++) {
+          for (let layer = 0; layer < 2; layer++) {
+            const t = i / n;
+            const x = x0 + (x1 - x0) * t + (rngS() - 0.5) * 0.2;
+            const z = z0 + (z1 - z0) * t + (rngS() - 0.5) * 0.2;
+            const y = this.geo.getElevation(x, z) + 0.15 + layer * 0.3;
+            stones.push(
+              new THREE.Matrix4().compose(
+                new THREE.Vector3(x, y, z),
+                new THREE.Quaternion().setFromEuler(new THREE.Euler(rngS() * 3, rngS() * 3, rngS() * 3)),
+                new THREE.Vector3(1.1 + rngS() * 0.6, 0.6 + rngS() * 0.3, 0.9 + rngS() * 0.4)
+              )
+            );
+          }
+        }
+      }
+      const stoneInst = new THREE.InstancedMesh(stoneGeo, new THREE.MeshStandardMaterial({ color: '#9a958a', roughness: 0.95, flatShading: true }), stones.length);
+      stones.forEach((m, i) => stoneInst.setMatrixAt(i, m));
+      stoneInst.castShadow = true;
+      this.group.add(stoneInst);
+    }
 
     // LPB Baja Paddock orange safety cones!
     const coneMat = new THREE.MeshStandardMaterial({ color: '#ff5e1a', roughness: 0.6 });
@@ -951,7 +1021,7 @@ export class CampusLandscape {
     }
 
     // Red-leaf Japanese maples: burgundy in spring, scarlet in autumn, bare in winter
-    const jm = { autumn: ['#b3172b', '#c22a22', '#9e1430'], spring: ['#7d1a2a', '#8e2130', '#6f1626'], winter: [] as string[] }[season];
+    const jm = { autumn: ['#a83a32', '#b8452d', '#963038'], spring: ['#7a3036', '#86383a', '#6e2c33'], winter: [] as string[] }[season];
     this.jMapleInst.visible = jm.length > 0;
     for (let i = 0; i < this.jMapleInst.count; i++) {
       if (jm.length) this.jMapleInst.setColorAt(i, col.set(jm[i % jm.length]));

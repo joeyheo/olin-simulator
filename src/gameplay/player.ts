@@ -71,7 +71,7 @@ export class PlayerController {
     this.studentGroup = new THREE.Group();
 
     const skinMat = new THREE.MeshStandardMaterial({ color: '#f0c29e', roughness: 0.72 });
-    const hoodieMat = new THREE.MeshStandardMaterial({ color: '#0072ce', roughness: 0.75 });
+    const hoodieMat = new THREE.MeshStandardMaterial({ color: '#009bdf', roughness: 0.75 });
     const pantsMat = new THREE.MeshStandardMaterial({ color: '#2b3340', roughness: 0.85 });
     const shoeMat = new THREE.MeshStandardMaterial({ color: '#eceff3', roughness: 0.7 });
     const hairMat = new THREE.MeshStandardMaterial({ color: '#2e221b', roughness: 0.85 });
@@ -180,7 +180,7 @@ export class PlayerController {
 
     // 3. Olin Baja SAE Off-Road Buggy! (Tubular roll cage, knobby tires, headlights)
     this.bajaGroup = new THREE.Group();
-    const frameMat = new THREE.MeshStandardMaterial({ color: '#0072ce', roughness: 0.35, metalness: 0.65 });
+    const frameMat = new THREE.MeshStandardMaterial({ color: '#009bdf', roughness: 0.35, metalness: 0.65 });
     const panelMat = new THREE.MeshStandardMaterial({ color: '#f4b41a', roughness: 0.42, metalness: 0.2 });
     const darkMetal = new THREE.MeshStandardMaterial({ color: '#262b31', roughness: 0.55, metalness: 0.5 });
     const tireMat = new THREE.MeshStandardMaterial({ color: '#1b1e22', roughness: 0.92 });

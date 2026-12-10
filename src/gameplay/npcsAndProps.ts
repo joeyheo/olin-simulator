@@ -73,7 +73,7 @@ export class CampusLife {
 
   private spawnNPCs() {
     const rng = mulberry32(1997); // Olin founded 1997!
-    const hoodieColors = ['#0072ce', '#d9483b', '#2e8b57', '#e09f3e', '#6f52b8', '#2a7b88', '#cc5f2a', '#3c4a5c'];
+    const hoodieColors = ['#009bdf', '#d9483b', '#2e8b57', '#e09f3e', '#6f52b8', '#2a7b88', '#cc5f2a', '#3c4a5c'];
 
     // 1. Frank the Phoenix standing proudly on The Oval!
     const [ovalX, ovalZ] = this.geo.data.ovalCenter;
@@ -182,7 +182,7 @@ export class CampusLife {
 
     const crimson = new THREE.MeshStandardMaterial({ color: '#d9381e', roughness: 0.65 });
     const gold = new THREE.MeshStandardMaterial({ color: '#f7b731', roughness: 0.5 });
-    const jersey = new THREE.MeshStandardMaterial({ color: '#0072ce', roughness: 0.7 });
+    const jersey = new THREE.MeshStandardMaterial({ color: '#009bdf', roughness: 0.7 });
 
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.92, 12), jersey);
     body.position.y = 1.15;
@@ -256,7 +256,7 @@ export class CampusLife {
       color: '#29b6f6',
       roughness: 0.15,
       metalness: 0.2,
-      emissive: new THREE.Color('#0072ce'),
+      emissive: new THREE.Color('#009bdf'),
       emissiveIntensity: 0.4,
     });
 
@@ -325,7 +325,7 @@ export class CampusLife {
         new THREE.OctahedronGeometry(0.65, 0),
         new THREE.MeshStandardMaterial({
           color: '#2fa4ff',
-          emissive: new THREE.Color('#0072ce'),
+          emissive: new THREE.Color('#009bdf'),
           emissiveIntensity: 0.65,
           roughness: 0.2,
           metalness: 0.4,
@@ -357,7 +357,7 @@ export class CampusLife {
     const r = new THREE.Group();
     const chassis = new THREE.Mesh(
       new THREE.BoxGeometry(0.75, 0.28, 0.95),
-      new THREE.MeshStandardMaterial({ color: '#0072ce', roughness: 0.4 })
+      new THREE.MeshStandardMaterial({ color: '#009bdf', roughness: 0.4 })
     );
     chassis.position.y = 0.28;
     chassis.castShadow = true;

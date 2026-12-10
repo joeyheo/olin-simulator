@@ -15,7 +15,7 @@ function makeBannerTexture(title: string, sub: string): THREE.CanvasTexture {
   c.height = 512;
   const ctx = c.getContext('2d')!;
   const grad = ctx.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0, '#0072ce');
+  grad.addColorStop(0, '#009bdf');
   grad.addColorStop(1, '#073a6b');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 512);
@@ -25,7 +25,7 @@ function makeBannerTexture(title: string, sub: string): THREE.CanvasTexture {
 
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
-  ctx.font = '700 30px "Space Grotesk", "Inter", sans-serif';
+  ctx.font = '700 30px "Barlow", sans-serif';
   // Word-wrap the title into the narrow banner
   const words = title.split(' ');
   const lines: string[] = [];
@@ -43,10 +43,10 @@ function makeBannerTexture(title: string, sub: string): THREE.CanvasTexture {
   lines.slice(0, 6).forEach((l, i) => ctx.fillText(l, 128, 90 + i * 38));
 
   ctx.fillStyle = '#9ac8f5';
-  ctx.font = '600 19px "Inter", sans-serif';
+  ctx.font = '600 19px "Barlow", sans-serif';
   ctx.fillText(sub.length > 24 ? `${sub.slice(0, 23)}…` : sub, 128, 440);
   ctx.fillStyle = 'rgba(255,255,255,0.6)';
-  ctx.font = '600 15px "Inter", sans-serif';
+  ctx.font = '600 15px "Barlow", sans-serif';
   ctx.fillText('OLIN TRADITION', 128, 474);
 
   const tex = new THREE.CanvasTexture(c);
@@ -75,7 +75,7 @@ export class CampusTraditions {
     dark: new THREE.MeshStandardMaterial({ color: '#2b3036', roughness: 0.6, metalness: 0.3 }),
     wood: new THREE.MeshStandardMaterial({ color: '#b08355', roughness: 0.85 }),
     cardboard: new THREE.MeshStandardMaterial({ color: '#c49a63', roughness: 0.95 }),
-    olinBlue: new THREE.MeshStandardMaterial({ color: '#0072ce', roughness: 0.6 }),
+    olinBlue: new THREE.MeshStandardMaterial({ color: '#009bdf', roughness: 0.6 }),
     snow: new THREE.MeshStandardMaterial({ color: '#f3f7fb', roughness: 0.9 }),
   };
 

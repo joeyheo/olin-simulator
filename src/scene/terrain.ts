@@ -81,20 +81,20 @@ export class CampusTerrain {
     // Palette per season
     const palettes = {
       autumn: {
-        ovalLawn: new THREE.Color('#6a9b47'),
-        campusGrass: new THREE.Color('#5d8842'),
-        forestFloor: new THREE.Color('#6c5d3a'),
-        wetland: new THREE.Color('#476145'),
-        outer: new THREE.Color('#56713d'),
-        skirt: '#4e6638',
+        ovalLawn: new THREE.Color('#7fae5a'),
+        campusGrass: new THREE.Color('#86a85f'),
+        forestFloor: new THREE.Color('#8a7a55'),
+        wetland: new THREE.Color('#6b8063'),
+        outer: new THREE.Color('#8fa468'),
+        skirt: '#7d935c',
       },
       spring: {
-        ovalLawn: new THREE.Color('#5eb04b'),
-        campusGrass: new THREE.Color('#4f9940'),
-        forestFloor: new THREE.Color('#486e39'),
-        wetland: new THREE.Color('#3c694b'),
-        outer: new THREE.Color('#49843b'),
-        skirt: '#447838',
+        ovalLawn: new THREE.Color('#78b45a'),
+        campusGrass: new THREE.Color('#79ab5c'),
+        forestFloor: new THREE.Color('#62824a'),
+        wetland: new THREE.Color('#5a7f5f'),
+        outer: new THREE.Color('#749f57'),
+        skirt: '#6a9150',
       },
       winter: {
         ovalLawn: new THREE.Color('#dde6ef'),

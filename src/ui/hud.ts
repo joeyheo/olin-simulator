@@ -225,7 +225,7 @@ export class CampusHUD {
           <div class="drawer-tabs">
             <button class="drawer-tab active" data-tab="landmarks">Landmarks (${this.data.landmarks.length})</button>
             <button class="drawer-tab" data-tab="traditions">Traditions (${this.data.traditions.length})</button>
-            <button class="drawer-tab" data-tab="hoppers">Design Nature Hoppers (${this.data.hoppers.length})</button>
+            <button class="drawer-tab" data-tab="hoppers">Hoppers (${this.data.hoppers.length})</button>
           </div>
           <div class="drawer-list" id="drawer-list"></div>
         </div>
@@ -556,12 +556,13 @@ export class CampusHUD {
     const ctx = off.getContext('2d')!;
 
     // Deep stylized cartographic green-slate base
-    ctx.fillStyle = '#152536';
+    // Light cartographic base, like Olin's campus map
+    ctx.fillStyle = '#eef2ea';
     ctx.fillRect(0, 0, w, h);
 
     // Subtle Parcel B forest tint on East side
     const [pbX] = this.worldToMap(145, 0, w, h);
-    ctx.fillStyle = 'rgba(38, 86, 56, 0.42)';
+    ctx.fillStyle = 'rgba(126, 168, 120, 0.28)';
     ctx.fillRect(pbX, 0, w - pbX, h);
 
     // Grass pitches & parking areas
@@ -573,15 +574,15 @@ export class CampusHUD {
         else ctx.lineTo(mx, my);
       });
       ctx.closePath();
-      if (a.kind === 'parking') ctx.fillStyle = 'rgba(120, 134, 152, 0.34)';
-      else if (a.kind === 'grass_pitch' || a.kind === 'baseball') ctx.fillStyle = 'rgba(72, 148, 84, 0.32)';
-      else if (a.kind === 'tennis') ctx.fillStyle = 'rgba(46, 130, 110, 0.45)';
+      if (a.kind === 'parking') ctx.fillStyle = 'rgba(167, 169, 172, 0.45)';
+      else if (a.kind === 'grass_pitch' || a.kind === 'baseball') ctx.fillStyle = 'rgba(52, 158, 73, 0.28)';
+      else if (a.kind === 'tennis') ctx.fillStyle = 'rgba(38, 170, 165, 0.4)';
       else continue;
       ctx.fill();
     }
 
     // Roads
-    ctx.strokeStyle = 'rgba(170, 186, 204, 0.48)';
+    ctx.strokeStyle = '#ffffff';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (const r of this.data.roads) {
@@ -596,7 +597,7 @@ export class CampusHUD {
     }
 
     // Walkways
-    ctx.strokeStyle = 'rgba(218, 224, 232, 0.28)';
+    ctx.strokeStyle = 'rgba(200, 180, 142, 0.9)';
     ctx.lineWidth = 0.85;
     for (const p of this.data.paths) {
       ctx.beginPath();
@@ -618,10 +619,10 @@ export class CampusHUD {
       });
       ctx.closePath();
       const isOlin = b.category.startsWith('olin_');
-      ctx.fillStyle = isOlin ? '#2394f0' : 'rgba(145, 162, 182, 0.42)';
+      ctx.fillStyle = isOlin ? '#009bdf' : 'rgba(150, 156, 164, 0.55)';
       ctx.fill();
       if (isOlin) {
-        ctx.strokeStyle = '#9ad2ff';
+        ctx.strokeStyle = '#00458c';
         ctx.lineWidth = 0.8;
         ctx.stroke();
       }
@@ -629,17 +630,17 @@ export class CampusHUD {
 
     // Crisp label for The Oval & Babson
     const [ox, oy] = this.worldToMap(this.data.ovalCenter[0], this.data.ovalCenter[1], w, h);
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    ctx.font = '700 8px "Inter", sans-serif';
+    ctx.fillStyle = '#00458c';
+    ctx.font = '700 8px "Barlow Semi Condensed", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('THE OVAL', ox, oy + 3);
 
     const [bx, by] = this.worldToMap(15, -165, w, h);
-    ctx.fillStyle = 'rgba(154, 212, 174, 0.7)';
+    ctx.fillStyle = '#00653e';
     ctx.fillText('BABSON', bx, by);
 
     const [px, py] = this.worldToMap(222, 145, w, h);
-    ctx.fillStyle = 'rgba(244, 180, 26, 0.8)';
+    ctx.fillStyle = '#3c6e3a';
     ctx.fillText('PARCEL B', px, py);
 
     this.mapStaticCanvas = off;
@@ -681,14 +682,14 @@ export class CampusHUD {
       const found = this.discoveredLandmarks.has(lm.id);
       ctx.beginPath();
       ctx.arc(lx, ly, found ? 2.5 : 3.2, 0, Math.PI * 2);
-      ctx.fillStyle = found ? '#46d687' : '#3ca8ff';
+      ctx.fillStyle = found ? '#349e49' : '#00458c';
       ctx.fill();
     }
 
     // Tradition pins (orange squares)
     for (const t of this.data.traditions) {
       const [tx, ty] = this.worldToMap(t.position[0], t.position[1], w, h);
-      ctx.fillStyle = this.discoveredTraditions.has(t.id) ? '#46d687' : '#ff8a3d';
+      ctx.fillStyle = this.discoveredTraditions.has(t.id) ? '#349e49' : '#f47920';
       ctx.fillRect(tx - 1.8, ty - 1.8, 3.6, 3.6);
     }
 
@@ -697,7 +698,7 @@ export class CampusHUD {
       const [hx, hy] = this.worldToMap(hp.position[0], hp.position[1], w, h);
       ctx.beginPath();
       ctx.arc(hx, hy, 2.6, 0, Math.PI * 2);
-      ctx.fillStyle = '#f4b41a';
+      ctx.fillStyle = '#ffc20e';
       ctx.fill();
     }
 
@@ -712,9 +713,9 @@ export class CampusHUD {
     ctx.lineTo(0, 2.5);
     ctx.lineTo(-4.6, 5.2);
     ctx.closePath();
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#f47920';
     ctx.fill();
-    ctx.strokeStyle = '#0072ce';
+    ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 1.6;
     ctx.stroke();
     ctx.restore();
