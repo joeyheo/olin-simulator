@@ -328,7 +328,40 @@ function init() {
       }
       player.teleport(x, z, lx, lz);
       if (!Number.isNaN(pitch) && pitch !== undefined) player.camPitch = pitch;
+      // &drone=x,y,z,yaw,pitch puts the free-flying camera at an exact spot (for architecture shots)
+      const drone = q.get('drone');
+      if (drone) {
+        const [dx, dy, dz, yaw, dp] = drone.split(',').map(Number);
+        player.setCameraMode('drone');
+        player.dronePos.set(dx, dy, dz);
+        player.camYaw = yaw;
+        player.camPitch = dp;
+      }
       if (q.get('hud') === '0') uiRoot.style.display = 'none';
+      // &stats=1 overlays draw calls and triangles, plus each landmark's own triangle and mesh count
+      if (q.get('stats') === '1') {
+        setTimeout(() => {
+          const tri = (o: THREE.Object3D) => {
+            let t = 0;
+            let meshes = 0;
+            o.traverse((c) => {
+              const m = c as THREE.Mesh;
+              if (!m.isMesh || !m.geometry) return;
+              meshes++;
+              const g = m.geometry;
+              const n = (g.index ? g.index.count : g.attributes.position.count) / 3;
+              t += n * ((m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1);
+            });
+            return `${Math.round(t)} tris / ${meshes} meshes`;
+          };
+          const lines = [`frame: ${renderer.info.render.calls} calls, ${renderer.info.render.triangles} tris, glErr ${renderer.getContext().getError()}`];
+          buildings.group.children.forEach((c) => c.userData.landmark && lines.push(`${c.userData.landmark}: ${tri(c)}`));
+          const el = document.createElement('pre');
+          el.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99;background:#000c;color:#fff;font:12px monospace;padding:6px;margin:0';
+          el.textContent = lines.join('\n');
+          document.body.appendChild(el);
+        }, 4000);
+      }
       const drawer = q.get('drawer');
       if (drawer) hud.toggleDrawer(drawer as 'landmarks' | 'traditions' | 'hoppers');
       const card = q.get('card');
