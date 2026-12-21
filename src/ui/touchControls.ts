@@ -18,6 +18,8 @@ export class TouchControls {
   private readonly stickBase: HTMLElement;
   private readonly stickKnob: HTMLElement;
   private readonly downBtn: HTMLElement;
+  private readonly actBtn: HTMLElement;
+  private actRun: (() => void) | null = null;
   private stickPointer: number | null = null;
   private stickCenter = { x: 0, y: 0 };
   private readonly radius = 52;
@@ -30,6 +32,7 @@ export class TouchControls {
         <div class="touch-stick-base"><div class="touch-stick-knob"></div></div>
       </div>
       <div class="touch-buttons">
+        <button class="touch-btn touch-btn-act" hidden></button>
         <button class="touch-btn" data-hold="sprint" aria-label="Boost">Boost</button>
         <button class="touch-btn touch-btn-big" data-hold="jump" aria-label="Jump">Jump</button>
         <button class="touch-btn touch-btn-down" data-hold="down" aria-label="Fly down">Down</button>
@@ -42,6 +45,15 @@ export class TouchControls {
     this.stickBase = this.root.querySelector('.touch-stick-base')!;
     this.stickKnob = this.root.querySelector('.touch-stick-knob')!;
     this.downBtn = this.root.querySelector('.touch-btn-down')!;
+    this.actBtn = this.root.querySelector('.touch-btn-act')!;
+    // The quest action (Throw): fires on press, like a game button, not on release
+    this.actBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.actBtn.classList.add('pressed');
+      this.actRun?.();
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) this.actBtn.addEventListener(ev, () => this.actBtn.classList.remove('pressed'));
+    this.actBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 
     zone.addEventListener('pointerdown', (e) => this.stickStart(e));
     window.addEventListener('pointermove', (e) => this.stickMove(e));
@@ -73,6 +85,14 @@ export class TouchControls {
   setVisible(visible: boolean) {
     this.root.classList.toggle('visible', visible);
     if (!visible) this.release();
+  }
+
+  /** Show a quest action button above Boost and Jump (e.g. "Throw"), or hide it with null. */
+  setAction(label: string | null, run?: () => void) {
+    this.actRun = label ? run ?? null : null;
+    this.actBtn.hidden = !label;
+    this.actBtn.textContent = label ?? '';
+    if (label) this.actBtn.setAttribute('aria-label', label);
   }
 
   syncCamera(mode: string) {

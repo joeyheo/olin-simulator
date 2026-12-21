@@ -387,6 +387,14 @@ body.touch .info-card {
 .splash-count .shape-hopper {
   filter: drop-shadow(0 0 0.8px #ffffff) drop-shadow(0 0 0.8px #ffffff);
 }
+.splash-count .shape-quest {
+  background: #ff5db1;
+  box-shadow: 0 0 0 1.5px #ffffff;
+}
+.splash-count > span[hidden],
+.stat-chip[hidden] {
+  display: none;
+}
 
 .splash-foot {
   grid-area: foot;
@@ -583,7 +591,19 @@ body.reduce-motion .splash-scene {
 .chip-label {
   color: var(--hud-muted);
 }
-/* Category = color + shape, never color alone (landmark ●, tradition ■, hopper ★) */
+/* Narrow laptop windows: the four chips keep their shape and count, and drop the word, so the
+   card clears the toolbar (the label stays for screen readers) */
+@media (max-width: 1200px) {
+  body:not(.touch) .chip-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* Category = color + shape, never color alone (landmark ●, tradition ■, hopper ★, quest ◆) */
 .shape {
   width: 12px;
   height: 12px;
@@ -609,6 +629,31 @@ body.reduce-motion .splash-scene {
 .shape-hopper svg {
   width: 100%;
   height: 100%;
+}
+/* Quest ◆ (pink), the quest's current target ◎ (yellow), a dropped pin on the map */
+.shape-quest {
+  width: 11px;
+  height: 11px;
+  background: #b0156f;
+  transform: rotate(45deg);
+  border-radius: 1.5px;
+}
+.shape-target {
+  border-radius: 50%;
+  background: #ffd400;
+  box-shadow: inset 0 0 0 3.5px #ffd400, inset 0 0 0 6px #1b1b1b, 0 0 0 1px rgba(0, 31, 64, 0.35);
+}
+.shape-spot {
+  border-radius: 50% 50% 50% 0;
+  background: var(--olin-navy);
+  transform: rotate(-45deg);
+}
+.shape.done {
+  background: var(--olin-green);
+}
+.shape-hopper.done {
+  background: none;
+  color: var(--olin-green);
 }
 
 /* ===== TOP RIGHT: CONTROLS ===== */
@@ -792,12 +837,43 @@ body.reduce-motion .splash-scene {
     color: #ffffff;
   }
 }
+.minimap-stage {
+  position: relative;
+}
 #minimap-canvas {
   display: block;
   width: 214px;
   height: 196px;
   border-radius: 10px;
   cursor: crosshair;
+}
+/* Phones: the corner map is a button that opens the big map (this badge says so) */
+.minimap-open {
+  display: none;
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--olin-navy);
+  color: #ffffff;
+  box-shadow: 0 0 0 2px #ffffff;
+  pointer-events: none;
+}
+.minimap-open svg {
+  width: 15px;
+  height: 15px;
+}
+/* Indoors the corner map is a floor plan: nothing to click through to */
+.indoors #minimap-canvas {
+  cursor: default;
+}
+.indoors .minimap-hint,
+.indoors #minimap-expand-btn,
+.indoors .minimap-open {
+  display: none !important;
 }
 
 /* ===== BOTTOM LEFT: SPEED & KEYS ===== */
@@ -978,6 +1054,13 @@ body.reduce-motion .splash-scene {
   border-left: 3px solid var(--olin-navy);
   color: var(--ink);
 }
+.info-fact[hidden] {
+  display: none;
+}
+/* Phones only: the card opens folded to two lines, and this unfolds it */
+.info-more {
+  display: none;
+}
 .info-close {
   position: absolute;
   top: 12px;
@@ -1023,12 +1106,27 @@ body.reduce-motion .splash-scene {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+.toast-banner.show.has-action {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.toast-act {
+  margin-left: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--olin-navy);
+  font-weight: 700;
+}
 /* World drop-down open on desktop: the toast drops below it */
 body:not(.touch) .show-more .toast-banner {
   top: calc(var(--hud-edge) + 116px);
 }
 
-/* ===== CAMPUS GUIDE DRAWER ===== */
+/* ===== CAMPUS GUIDE =====
+ * Laptop: a panel on the right, full height. Phone held upright: a bottom sheet you can pull down,
+ * so the campus stays in view above it (see TOUCH / MOBILE below).
+ */
 .drawer-backdrop {
   position: fixed;
   inset: 0;
@@ -1056,6 +1154,9 @@ body:not(.touch) .show-more .toast-banner {
   gap: 12px;
   overflow: hidden;
 }
+.drawer-grip {
+  display: none;
+}
 
 .drawer-head {
   display: flex;
@@ -1070,14 +1171,26 @@ body:not(.touch) .show-more .toast-banner {
   font-weight: 800;
   color: #ffffff;
 }
-.drawer-head .icon-btn {
+.drawer-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
   background: rgba(255, 255, 255, 0.16);
-  border-color: transparent;
-  box-shadow: none;
   color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: pre;
+  cursor: pointer;
 }
-.drawer-head .icon-btn:hover {
-  background: rgba(255, 255, 255, 0.3);
+@media (hover: hover) {
+  .drawer-close:hover {
+    background: rgba(255, 255, 255, 0.3);
+  }
 }
 
 .drawer-tabs {
@@ -1087,8 +1200,8 @@ body:not(.touch) .show-more .toast-banner {
   border-bottom: 2px solid var(--olin-mist);
 }
 .drawer-tab {
-  flex: 1;
-  padding: 9px 6px;
+  flex: 1 1 auto;
+  padding: 9px 4px;
   border: none;
   border-bottom: 3px solid transparent;
   margin-bottom: -2px;
@@ -1099,10 +1212,16 @@ body:not(.touch) .show-more .toast-banner {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  white-space: nowrap;
   cursor: pointer;
 }
-.drawer-tab:hover {
-  color: var(--olin-navy);
+.drawer-tab[hidden] {
+  display: none;
+}
+@media (hover: hover) {
+  .drawer-tab:hover {
+    color: var(--olin-navy);
+  }
 }
 .drawer-tab.active {
   color: var(--olin-navy);
@@ -1111,35 +1230,72 @@ body:not(.touch) .show-more .toast-banner {
 
 .drawer-list {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 0;
   padding: 0 20px;
+}
+.drawer-list[hidden],
+.drawer-map[hidden] {
+  display: none;
+}
+.drawer-note {
+  padding: 14px 4px 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-muted);
 }
 
 .lm-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 4px;
+  gap: 10px;
+  padding: 4px 4px 4px 0;
   border-bottom: 1px solid #e4ebf2;
   transition: background 0.15s ease;
 }
-.lm-item:hover {
-  background: #f6f9fc;
+@media (hover: hover) {
+  .lm-item:hover {
+    background: #f6f9fc;
+  }
+}
+/* The text half of a row shows the place on the map; the Go button travels */
+.lm-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lm-main .shape {
+  margin-top: 4px;
+}
+.lm-text {
+  min-width: 0;
 }
 .lm-item.found .lm-name {
   color: var(--olin-green);
 }
 
 .lm-name {
+  display: block;
   font-size: 14.5px;
   font-weight: 700;
   color: var(--olin-navy);
 }
 .lm-sub {
+  display: block;
   font-size: 12.5px;
   color: var(--ink-muted);
   margin-top: 2px;
@@ -1147,6 +1303,7 @@ body:not(.touch) .show-more .toast-banner {
 }
 
 .tp-btn {
+  flex: none;
   padding: 6px 12px;
   border-radius: 5px;
   border: 1.5px solid var(--olin-blue);
@@ -1160,9 +1317,136 @@ body:not(.touch) .show-more .toast-banner {
   cursor: pointer;
   white-space: nowrap;
 }
-.tp-btn:hover {
-  background: var(--olin-blue);
-  color: #fff;
+@media (hover: hover) {
+  .tp-btn:hover {
+    background: var(--olin-blue);
+    color: #fff;
+  }
+}
+
+/* The big map: drag, pinch or scroll, pick a place, then Go here */
+.drawer-map {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  margin: 0 12px;
+}
+.map-wrap {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #d5dfe9;
+  background: #eef2ea;
+}
+.map-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.map-canvas:active {
+  cursor: grabbing;
+}
+.map-zoom {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.map-zoom button {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 31, 64, 0.18);
+  color: var(--olin-navy);
+  font-family: var(--font-sans);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.map-zoom svg {
+  width: 20px;
+  height: 20px;
+}
+.map-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(13, 42, 74, 0.86);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.map-hint.hidden,
+.map-pick.hidden {
+  display: none;
+}
+.map-pick {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid var(--panel-border);
+  box-shadow: 0 6px 20px rgba(0, 31, 64, 0.22);
+}
+.map-pick-text {
+  flex: 1;
+  min-width: 0;
+}
+.map-pick-name {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--olin-navy);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.map-pick-sub {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.map-go {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--olin-navy);
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .map-go:hover {
+    background: #003a78;
+  }
 }
 
 .photo-exit-pill {
@@ -1319,6 +1603,7 @@ body.touch .prompt-key svg {
   display: grid;
   grid-template-columns: auto auto;
   grid-template-areas:
+    'act   act'
     'boost jump'
     'down  jump';
   align-items: center;
@@ -1386,9 +1671,78 @@ body.touch .bottom-center-hud {
   width: min(480px, calc(100vw - 24px));
   min-width: 0;
 }
+/* Phones: a selected place opens as a short banner (title + two lines), so the campus and the
+   controls stay usable. A tap unfolds it into a sheet at the bottom of the screen. */
 body.touch .info-card {
-  max-height: 52vh;
+  padding: 12px 14px 10px;
+  max-height: 60vh;
+  max-height: 60dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+body.touch .info-close {
+  top: 6px;
+  right: 6px;
+  width: 44px;
+  height: 44px;
+  font-size: 16px;
+}
+body.touch .info-kicker {
+  padding-right: 44px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.touch .info-title {
+  padding-right: 44px;
+  font-size: 19px;
+}
+body.touch .info-body {
+  font-size: 16px;
+}
+body.touch .info-more {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  margin-top: 2px;
+  border: 0;
+  border-top: 1px solid #e4ebf2;
+  background: none;
+  color: var(--olin-navy);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 700;
+  pointer-events: none; /* the whole card is the tap target */
+}
+body.touch .info-card.collapsed .info-body {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+body.touch .info-card.collapsed .info-fact {
+  display: none;
+}
+body.touch .info-card:not(.collapsed) .info-fact {
+  margin-bottom: 8px;
+}
+/* The prompt would only repeat what the open card already says */
+body.touch .card-open .interact-prompt {
+  display: none;
+}
+body.touch .card-expanded .bottom-center-hud {
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  z-index: 30;
+}
+body.touch .minimap-stage {
+  cursor: pointer;
+}
+body.touch .minimap-open {
+  display: grid;
 }
 
 /* Phone held sideways: short screen, so the map moves up under the toolbar */
@@ -1440,8 +1794,23 @@ body.touch .info-card {
     width: min(440px, calc(100vw - 300px));
   }
   body.touch .info-card {
-    max-height: 62vh;
-    padding: 10px 14px;
+    max-height: 78vh;
+    max-height: 78dvh;
+    padding: 10px 14px 8px;
+  }
+  body.touch .card-expanded .bottom-center-hud {
+    width: min(520px, calc(100vw - 24px));
+  }
+  /* Sideways the guide stays a side panel, with tighter rows; the map tab gets more width */
+  body.touch .drawer-panel.on-map {
+    width: min(620px, 74vw);
+  }
+  body.touch .drawer-head {
+    padding: 8px 12px 8px 16px;
+  }
+  body.touch .drawer-panel {
+    gap: 8px;
+    padding-bottom: 8px;
   }
 }
 
@@ -1485,10 +1854,20 @@ body.touch .info-card {
   body.touch .progress-row {
     gap: 4px;
   }
+  /* Four chips (landmarks, traditions, hoppers, quests) share the space beside the corner map */
   body.touch .stat-chip {
     min-height: 36px;
-    padding: 0 7px 0 5px;
-    gap: 3px;
+    padding: 0 5px 0 4px;
+    gap: 2px;
+  }
+  body.touch .chip-count {
+    font-size: 13.5px;
+  }
+  body.touch .stat-chip .shape {
+    transform: scale(0.85);
+  }
+  body.touch .stat-chip .shape-quest {
+    transform: rotate(45deg) scale(0.8);
   }
   body.touch .zone-card {
     max-width: 100%;
@@ -1520,8 +1899,97 @@ body.touch .info-card {
   body.touch .bottom-center-hud {
     bottom: 180px;
   }
-  body.touch .info-card {
-    max-height: 46vh;
+
+  /* Campus Guide: a bottom sheet. Lists take about two thirds of the screen; the map tab grows
+     taller, because there bigger is the point. Pull the header down, tap outside, or ✕ to close. */
+  body.touch .drawer-backdrop {
+    align-items: flex-end;
+    background: rgba(0, 31, 64, 0.2);
+  }
+  body.touch .drawer-panel {
+    width: 100%;
+    height: min(66vh, 620px);
+    height: min(66dvh, 620px);
+    border-radius: 18px 18px 0 0;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+    box-shadow: 0 -10px 34px rgba(0, 31, 64, 0.28);
+    transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1), height 0.2s ease;
+  }
+  body.touch .drawer-panel.on-map {
+    height: min(86vh, 760px);
+    height: min(86dvh, 760px);
+  }
+  body.touch .drawer-backdrop.hidden .drawer-panel {
+    transform: translateY(100%);
+  }
+  body.touch .drawer-grip {
+    display: block;
+    flex: none;
+    width: 44px;
+    height: 5px;
+    margin: 8px auto -2px;
+    border-radius: 3px;
+    background: #c3d0dc;
+  }
+  body.touch .drawer-head {
+    padding: 0 8px 0 16px;
+    background: none;
+    touch-action: none;
+  }
+  body.touch .drawer-head h2 {
+    font-size: 19px;
+    color: var(--olin-navy);
+  }
+  body.touch .drawer-close {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--olin-mist);
+    color: var(--olin-navy);
+    font-size: 17px;
+  }
+  body.touch .drawer-close-label {
+    display: none;
+  }
+  body.touch .drawer-tabs {
+    margin: 0 12px;
+  }
+  body.touch .drawer-tab {
+    min-height: 44px;
+    padding: 0 2px;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+  }
+  body.touch .tab-n {
+    display: none;
+  }
+  body.touch .drawer-list {
+    padding: 0 12px;
+  }
+  body.touch .lm-main {
+    padding: 10px 2px;
+  }
+  body.touch .lm-sub {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+  body.touch .tp-btn {
+    min-width: 62px;
+    min-height: 44px;
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  body.touch .drawer-map {
+    margin: 0 8px;
+  }
+  body.touch .map-zoom button {
+    width: 44px;
+    height: 44px;
   }
 }
 
@@ -2174,3 +2642,363 @@ body.reduce-motion .pm-stat .val,
 body.reduce-motion .pm-tab::after,
 body.reduce-motion .pm-switch,
 body.reduce-motion .pm-switch::after { transition: none; }
+
+/* ===== QUESTS =====
+ * Borrowed from early-2000s open-world games: a tracker pill, an objective line in outlined
+ * white with the key words in yellow, the quest name sliding in bottom right, a big PASSED /
+ * FAILED banner, and dialogue in yellow subtitles. Everything else in the HUD stays Olin's own.
+ */
+.quest-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+.hud-hidden .quest-layer,
+.splash-open .quest-layer {
+  display: none;
+}
+.quest-tracker {
+  position: fixed;
+  /* Below the location card and the toolbar, whatever the window width */
+  top: calc(var(--hud-edge) + 116px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 5px 5px 5px 14px;
+  border-radius: 999px;
+  background: rgba(13, 42, 74, 0.94);
+  box-shadow: 0 6px 20px rgba(0, 31, 64, 0.35);
+  color: #ffffff;
+  font-family: var(--font-cond);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.quest-tracker.hidden,
+.quest-title-card.hidden,
+.quest-banner.hidden,
+.quest-objective.hidden,
+.subtitle.hidden {
+  display: none;
+}
+.quest-tracker .shape-quest {
+  background: #ff5db1;
+}
+.qt-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+}
+.qt-timer {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 17px;
+  font-weight: 600;
+  color: #ffd400;
+  font-variant-numeric: tabular-nums;
+}
+.qt-timer:empty,
+.qt-count:empty {
+  display: none;
+}
+.qt-timer.urgent {
+  color: #ff6b5e;
+  animation: qt-pulse 0.5s ease-in-out infinite alternate;
+}
+@keyframes qt-pulse {
+  to { opacity: 0.45; }
+}
+.qt-count {
+  color: #cfe6ff;
+}
+.qt-quit {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 13px;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .qt-quit:hover {
+    background: rgba(255, 255, 255, 0.32);
+  }
+}
+/* The toast drops under the tracker while a quest runs */
+body:not(.touch) .quest-on .toast-banner {
+  top: calc(var(--hud-edge) + 168px);
+}
+
+.quest-objective,
+.subtitle {
+  flex: none;
+  width: max-content;
+  max-width: min(600px, calc(100vw - 28px));
+  text-align: center;
+  font-family: var(--font-sans);
+  text-shadow: -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000, 0 0 3px #000, 0 3px 8px rgba(0, 0, 0, 0.55);
+}
+/* On a laptop the objective and the subtitles stay inside the centre column, clear of the key hints and the map */
+body:not(.touch) .quest-objective,
+body:not(.touch) .subtitle {
+  max-width: 100%;
+}
+.quest-objective {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #ffffff;
+}
+.quest-objective b {
+  color: #ffd400;
+  font-weight: 800;
+}
+/* Dialogue: yellow, like a PS2 cutscene */
+.subtitle {
+  display: block;
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #ffdd28;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.sub-who {
+  display: block;
+  margin-bottom: 2px;
+  font-family: var(--font-cond);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+.sub-next {
+  display: block;
+  margin-top: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+.talking .interact-prompt,
+.talking .quest-objective,
+.talking .info-card {
+  display: none;
+}
+
+.quest-title-card {
+  position: fixed;
+  right: 28px;
+  bottom: 286px;
+  max-width: min(70vw, 560px);
+  text-align: right;
+  color: #ffffff;
+  text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 4px 0 #000;
+  animation: qtc-in 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes qtc-in {
+  from { opacity: 0; transform: translateX(40px); }
+}
+.qtc-kicker {
+  display: block;
+  font-family: var(--font-cond);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ff8fc8;
+}
+.qtc-title {
+  display: block;
+  font-family: var(--font-cond);
+  font-size: 46px;
+  font-weight: 700;
+  font-style: italic;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+.quest-banner {
+  position: fixed;
+  left: 50%;
+  top: 34%;
+  width: min(640px, calc(100vw - 24px));
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: #ffffff;
+  text-shadow: -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000, 0 3px 8px rgba(0, 0, 0, 0.6);
+  animation: qb-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes qb-in {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
+}
+.qb-head {
+  display: block;
+  font-family: var(--font-cond);
+  font-size: 68px;
+  font-weight: 700;
+  font-style: italic;
+  line-height: 1;
+  text-transform: uppercase;
+  color: #ffd400;
+  text-shadow: -3px -3px 0 #000, 3px -3px 0 #000, -3px 3px 0 #000, 3px 3px 0 #000, 0 6px 0 #000;
+}
+.quest-banner.failed .qb-head {
+  color: #ff5346;
+}
+.qb-title {
+  display: block;
+  margin-top: 10px;
+  font-family: var(--font-cond);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.qb-sub {
+  display: block;
+  margin-top: 6px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* Quest action button on phones (Throw): a wide pink button above Boost and Jump */
+.touch-btn-act {
+  grid-area: act;
+  justify-self: end;
+  width: auto;
+  min-width: 96px;
+  height: 56px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: rgba(176, 21, 111, 0.92);
+  border-color: #ffffff;
+  font-size: 15px;
+}
+.touch-btn-act[hidden] {
+  display: none;
+}
+
+/* Phones */
+body.touch .quest-objective {
+  font-size: 17px;
+}
+body.touch .subtitle {
+  font-size: 18px;
+}
+body.touch .qt-quit {
+  width: 40px;
+  height: 40px;
+}
+body.touch .qb-head {
+  font-size: 44px;
+}
+body.touch .qb-title {
+  font-size: 19px;
+}
+body.touch .qb-sub {
+  font-size: 15px;
+}
+body.touch .qtc-title {
+  font-size: 32px;
+}
+@media (orientation: portrait) and (max-width: 640px) {
+  /* Under the location card and the corner map */
+  body.touch .quest-tracker {
+    top: 222px;
+    font-size: 14px;
+  }
+  body.touch .quest-title-card {
+    top: 276px;
+    right: 12px;
+    bottom: auto;
+    max-width: 86vw;
+  }
+  body.touch .qtc-kicker {
+    font-size: 12px;
+    letter-spacing: 0.1em;
+  }
+  body.touch .quest-banner {
+    top: 44%;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  /* Under the toolbar, between the location card and the corner map */
+  body.touch .quest-tracker {
+    top: 58px;
+    left: calc(50% + 44px);
+    font-size: 13px;
+    padding-left: 10px;
+    gap: 7px;
+  }
+  body.touch .quest-title-card {
+    top: 106px;
+    left: 12px;
+    right: auto;
+    bottom: auto;
+    text-align: left;
+  }
+  body.touch .quest-banner {
+    top: 42%;
+  }
+  body.touch .qb-head {
+    font-size: 38px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quest-title-card,
+  .quest-banner,
+  .qt-timer.urgent {
+    animation: none;
+  }
+}
+
+/* ===== SCREEN EFFECTS ===== */
+/* A dip to black for stepping through a door */
+.fade-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #05070a;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+.fade-cover.on {
+  opacity: 1;
+}
+/* Snow on the lens: a snowball landed on you */
+.snow-splat {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 34% 26% at 30% 38%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(ellipse 28% 30% at 66% 56%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(ellipse 22% 16% at 52% 24%, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0) 70%);
+}
+.snow-splat.show {
+  animation: splat 0.9s ease-out;
+}
+@keyframes splat {
+  0% { opacity: 0.95; transform: scale(0.9); }
+  25% { opacity: 0.85; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.08) translateY(4%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fade-cover { transition: none; }
+}

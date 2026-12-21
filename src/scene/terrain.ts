@@ -41,6 +41,8 @@ export class CampusTerrain {
   private readonly mainMesh: THREE.Mesh;
   private readonly skirtMesh: THREE.Mesh;
   private readonly geo: CampusGeo;
+  private season: SeasonPreset = 'autumn';
+  private retro = false;
 
   constructor(geo: CampusGeo) {
     this.geo = geo;
@@ -73,6 +75,8 @@ export class CampusTerrain {
       roughness: 0.94,
       metalness: 0.0,
     });
+    // PS2 look: grass shows big soft blotches of texels (a 5 m tile, stronger than on walls)
+    mat.userData.grain = { tile: 5, amp: 0.3 };
 
     this.mainMesh = new THREE.Mesh(plane, mat);
     this.mainMesh.receiveShadow = true;
@@ -99,6 +103,7 @@ export class CampusTerrain {
       roughness: 0.98,
       metalness: 0.0,
     });
+    skirtMat.userData.grain = { tile: 5, amp: 0.3 };
     this.skirtMesh = new THREE.Mesh(skirtGeo, skirtMat);
     this.skirtMesh.receiveShadow = false;
     this.group.add(this.skirtMesh);
@@ -106,7 +111,15 @@ export class CampusTerrain {
     this.setSeason('autumn');
   }
 
+  /** PS2 look: the lawns take the drier, olive greens of the film instead of fresh green. */
+  setRetro(on: boolean) {
+    if (on === this.retro) return;
+    this.retro = on;
+    this.setSeason(this.season);
+  }
+
   setSeason(season: SeasonPreset) {
+    this.season = season;
     const pos = this.mainMesh.geometry.attributes.position as THREE.BufferAttribute;
     const col = this.mainMesh.geometry.attributes.color as THREE.BufferAttribute;
     const ovalRing = this.geo.data.ovalRing;
@@ -139,6 +152,13 @@ export class CampusTerrain {
         skirt: '#c3d0dc',
       },
     }[season];
+    if (this.retro && season !== 'winter') {
+      // Pull every green toward olive and down a little; winter's snow stays as it is
+      const olive = new THREE.Color(season === 'autumn' ? '#77803f' : '#6e8a4a');
+      const k = 0.6;
+      for (const key of ['ovalLawn', 'campusGrass', 'forestFloor', 'wetland', 'outer'] as const) palettes[key].lerp(olive, k);
+      palettes.skirt = '#' + new THREE.Color(palettes.skirt).lerp(olive, k).getHexString();
+    }
 
     const wetlands = this.geo.data.areas.filter((a) => a.kind === 'wetland');
     const c = new THREE.Color();

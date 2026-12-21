@@ -15,6 +15,8 @@ export interface SettingsState {
   reduceMotion: boolean;
   /** 0–5, menu tick/chime volume (only heard when Sound is on) */
   uiVolume: number;
+  /** 'ps2': the low-res, dithered, foggy early-2000s console look. 'standard': the original clean render. */
+  graphics: 'ps2' | 'standard';
 }
 
 const KEY = 'olin-sim:settings:v1';
@@ -31,6 +33,7 @@ function defaults(): SettingsState {
     uiScale: 1,
     reduceMotion: !!reduce,
     uiVolume: 3,
+    graphics: 'ps2',
   };
 }
 

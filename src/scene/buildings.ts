@@ -24,6 +24,9 @@ export class CampusBuildings {
     const oval = geo.data.ovalCenter;
 
     const wallMat = (tex: FacadeTextureSet, roughness: number, nightGlow: number, side: THREE.Side = THREE.FrontSide) => {
+      // PS2 look: masonry leans toward the film's tan sandstone (which also greys the glass), and lit panes toward amber
+      tex.map.userData.retroTone ??= { tint: [0.95, 0.87, 0.78] };
+      tex.emissiveMap.userData.retroTone ??= { tint: [1, 0.94, 0.82] };
       const mat = new THREE.MeshStandardMaterial({
         map: tex.map,
         emissive: new THREE.Color('#ffda99'),
@@ -43,9 +46,9 @@ export class CampusBuildings {
     };
 
     const shared: SharedMaterials = {
-      plinth: new THREE.MeshStandardMaterial({ color: '#b9b2a4', roughness: 0.9, metalness: 0.04 }),
+      plinth: new THREE.MeshStandardMaterial({ color: '#b9b2a4', roughness: 0.9, metalness: 0.04, userData: { retroColor: '#b0a28c' } }),
       fascia: new THREE.MeshStandardMaterial({ color: OLIN_PALETTE.fascia, roughness: 0.45, metalness: 0.5 }),
-      buff: new THREE.MeshStandardMaterial({ color: OLIN_PALETTE.buff, roughness: 0.8 }),
+      buff: new THREE.MeshStandardMaterial({ color: OLIN_PALETTE.buff, roughness: 0.8, userData: { retroColor: '#ceb690' } }),
       silver: new THREE.MeshStandardMaterial({ color: OLIN_PALETTE.silver, roughness: 0.35, metalness: 0.6 }),
       glass: wallMat(createOlinCurtainWall(5), 0.12, 1.8),
       brick: wallMat(createOlinDarkBrick(9), 0.85, 0),
@@ -121,8 +124,16 @@ export class CampusBuildings {
     this.signsGroup.add(sprite);
   }
 
-  setNightFactor(nightFactor: number) {
+  /**
+   * `windowGlow` is given by the PS2 look, which sets how strongly lit windows show itself (warm
+   * amber, never blown out to white); without it the standard look's curve applies.
+   */
+  setNightFactor(nightFactor: number, windowGlow?: number) {
     for (const item of this.emissiveMaterials) {
+      if (windowGlow !== undefined) {
+        item.mat.emissiveIntensity = Math.min(1, item.maxIntensity * 0.6) * windowGlow;
+        continue;
+      }
       // Subtle glow even at golden hour, brilliant warm glow at 2 AM Night!
       const intensity = item.maxIntensity * (nightFactor > 0.5 ? nightFactor * 1.15 : nightFactor * 0.45);
       item.mat.emissiveIntensity = intensity;

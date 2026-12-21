@@ -139,7 +139,7 @@ export interface TraditionData {
 
 export type TimePreset = 'golden' | 'day' | 'morning' | 'night';
 export type SeasonPreset = 'autumn' | 'spring' | 'winter';
-export type VehicleMode = 'walk' | 'longboard' | 'baja';
+export type VehicleMode = 'walk' | 'scooter' | 'baja';
 export type CameraMode = 'third' | 'first' | 'drone';
 
 export interface CollisionPoly {

@@ -59,7 +59,7 @@ export class SoundEngine {
     noise.start();
     this.windGain = wGain;
 
-    // Subtle Baja / Longboard motor hum
+    // Subtle Baja / scooter motor hum
     const osc = ctx.createOscillator();
     osc.type = 'sawtooth';
     osc.frequency.value = 65;
@@ -87,7 +87,7 @@ export class SoundEngine {
       this.engineOsc.type = 'sawtooth';
       this.engineOsc.frequency.setTargetAtTime(targetFreq, now, 0.08);
       this.engineGain.gain.setTargetAtTime(0.028 + Math.min(speed / 24, 1) * 0.025, now, 0.1);
-    } else if (mode === 'longboard' && this.engineOsc && this.engineGain) {
+    } else if (mode === 'scooter' && this.engineOsc && this.engineGain) {
       const targetFreq = 110 + Math.min(speed, 16) * 14;
       this.engineOsc.type = 'triangle';
       this.engineOsc.frequency.setTargetAtTime(targetFreq, now, 0.08);
@@ -207,6 +207,79 @@ export class SoundEngine {
   }
 
   private uiLast: Partial<Record<UiSoundKind, number>> = {};
+
+  /** One short note, used by the quest sounds below. */
+  private note(type: OscillatorType, freq: number, at: number, peak: number, decay: number, slideTo = 0) {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, at);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, at + decay);
+    g.gain.setValueAtTime(0.001, at);
+    g.gain.linearRampToValueAtTime(peak, at + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.001, at + decay);
+    osc.connect(g);
+    g.connect(this.ctx.destination);
+    osc.start(at);
+    osc.stop(at + decay + 0.03);
+  }
+
+  /** A quest begins: a low two-note sting. */
+  playQuestStart() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    this.note('sawtooth', 196, now, 0.03, 0.22);
+    this.note('sawtooth', 293.66, now + 0.16, 0.035, 0.5);
+    this.note('triangle', 587.33, now + 0.16, 0.03, 0.5);
+  }
+
+  /** 0: next line of dialogue, 1: picked something up, 2: checkpoint or step done, 3: last-ten-seconds tick. */
+  playQuestBlip(kind: 0 | 1 | 2 | 3) {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    if (kind === 0) this.note('sine', 660, now, 0.02, 0.06);
+    else if (kind === 1) {
+      this.note('triangle', 880, now, 0.05, 0.12);
+      this.note('triangle', 1318.5, now + 0.06, 0.05, 0.18);
+    } else if (kind === 2) {
+      this.note('triangle', 659.25, now, 0.05, 0.14);
+      this.note('triangle', 987.77, now + 0.08, 0.05, 0.14);
+      this.note('triangle', 1318.5, now + 0.16, 0.05, 0.3);
+    } else this.note('square', 1046.5, now, 0.012, 0.05);
+  }
+
+  /** Quest passed: a rising fanfare. */
+  playQuestPassed() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    [392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      this.note('triangle', f, now + i * 0.11, 0.06, i === 4 ? 0.9 : 0.24);
+      this.note('sawtooth', f / 2, now + i * 0.11, 0.018, i === 4 ? 0.9 : 0.22);
+    });
+  }
+
+  /** Quest failed: two notes falling. */
+  playQuestFailed() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    this.note('sawtooth', 311.13, now, 0.035, 0.3, 277.18);
+    this.note('sawtooth', 207.65, now + 0.26, 0.04, 0.7, 155.56);
+  }
+
+  /** A snowball leaves the hand. */
+  playThrow() {
+    if (!this.ctx || !this.enabled) return;
+    this.note('sine', 520, this.ctx.currentTime, 0.03, 0.14, 180);
+  }
+
+  /** A snowball lands on someone. */
+  playSplat() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    this.note('triangle', 180, now, 0.06, 0.12, 70);
+    this.note('square', 90, now, 0.02, 0.08);
+  }
 
   playHopperPickup() {
     if (!this.ctx || !this.enabled) return;

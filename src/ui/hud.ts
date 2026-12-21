@@ -7,9 +7,11 @@ import type {
   TraditionData,
   SeasonPreset,
   TimePreset,
+  Vec2,
   VehicleMode,
 } from '../types';
 import type { CampusNPC } from '../gameplay/npcsAndProps';
+import { CampusMapView, drawCampusBase, drawPin, drawPlayerArrow, type MapPin, type MapSelection } from './mapView';
 
 export interface HudCallbacks {
   onStart: () => void;
@@ -23,9 +25,48 @@ export interface HudCallbacks {
   onInteractClick: () => void;
   onPause: () => void;
   onOpenSettings: () => void;
+  /** The ✕ on the quest tracker: give up the quest in progress. */
+  onQuestQuit: () => void;
+  /** A tap on the dialogue subtitles: next line. */
+  onSubtitleNext: () => void;
 }
 
-type DrawerTab = 'landmarks' | 'traditions' | 'hoppers';
+type DrawerTab = 'map' | 'landmarks' | 'traditions' | 'hoppers' | 'quests';
+
+/** One row of the Quests tab, and one ◆ pin on the maps. */
+export interface QuestListItem {
+  id: string;
+  title: string;
+  /** The tradition it plays out, e.g. "SIBB Barbecue" */
+  tradition: string;
+  blurb: string;
+  status: 'open' | 'active' | 'passed';
+  /** Shown after a pass, e.g. "Gold · 0:48" */
+  result?: string;
+  /** The start ring, and a spot a few steps away to arrive at. */
+  position: Vec2;
+  spawn: Vec2;
+}
+
+/** What the quest tracker pill shows while a quest runs. */
+export interface QuestTrackerState {
+  title: string;
+  /** Seconds left on the clock; omit for untimed quests. */
+  timer?: number;
+  /** e.g. "Words 7/15" */
+  count?: string;
+}
+
+/** A floor plan that replaces the campus on the corner map while the player is indoors. */
+export interface IndoorPlan {
+  title: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  /** Paints the plan; `toMap` turns indoor metres into canvas pixels. */
+  draw: (ctx: CanvasRenderingContext2D, toMap: (x: number, z: number) => [number, number], w: number, h: number) => void;
+}
 
 /** Inline icons (no icon files in the repo). Decorative: the buttons carry text or aria-labels. */
 const ICON = {
@@ -34,12 +75,28 @@ const ICON = {
   guide: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12h7M12 8.5l3.5 3.5-3.5 3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
   sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2.6"/></svg>',
   pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
+  expand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6M20 14v6h-6M4 4l6.5 6.5M20 20l-6.5-6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
+
+/** What to tap on a phone instead of each keyboard key that game text mentions. */
+const TAP_FOR_KEY: Record<string, string> = {
+  E: 'tap the prompt',
+  M: 'tap the Guide button',
+  N: 'tap the map',
+  V: 'tap Baja at the top',
+  B: 'tap Scooter at the top',
+  C: 'tap the Cam button',
+  P: 'tap Photo in the World menu',
+};
+
+const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 export class CampusHUD {
   private readonly root: HTMLElement;
   private readonly data: CampusData;
   private readonly cb: HudCallbacks;
+  /** Phones and tablets: no keyboard, so no key names in any text, and tighter layouts. */
+  private readonly touch: boolean;
 
   private splashEl!: HTMLElement;
   private zoneNameEl!: HTMLElement;
@@ -47,6 +104,7 @@ export class CampusHUD {
   private lmCountEl!: HTMLElement;
   private hopperCountEl!: HTMLElement;
   private tradCountEl!: HTMLElement;
+  private questCountEl!: HTMLElement;
   private speedValEl!: HTMLElement;
   private speedModeEl!: HTMLElement;
   private promptEl!: HTMLElement;
@@ -55,21 +113,41 @@ export class CampusHUD {
   private infoTitleEl!: HTMLElement;
   private infoBodyEl!: HTMLElement;
   private infoFactEl!: HTMLElement;
+  private infoMoreEl!: HTMLButtonElement;
   private toastEl!: HTMLElement;
   private drawerEl!: HTMLElement;
+  private drawerPanelEl!: HTMLElement;
   private drawerListEl!: HTMLElement;
+  private drawerMapEl!: HTMLElement;
   private minimapCanvas!: HTMLCanvasElement;
   private minimapCtx!: CanvasRenderingContext2D;
+  private minimapTitleEl!: HTMLElement;
   private mapStaticCanvas!: HTMLCanvasElement;
   private soundBtn!: HTMLButtonElement;
   private signsBtn!: HTMLButtonElement;
   private camBtn!: HTMLButtonElement;
+  private trackerEl!: HTMLElement;
+  private trackerTitleEl!: HTMLElement;
+  private trackerTimerEl!: HTMLElement;
+  private trackerCountEl!: HTMLElement;
+  private objectiveEl!: HTMLElement;
+  private questTitleEl!: HTMLElement;
+  private questBannerEl!: HTMLElement;
+  private subtitleEl!: HTMLElement;
 
-  private drawerTab: DrawerTab = 'landmarks';
+  private mapView!: CampusMapView;
+  private drawerTab: DrawerTab;
   private discoveredLandmarks = new Set<string>();
   private collectedHoppers = new Set<string>();
   private discoveredTraditions = new Set<string>();
+  private quests: QuestListItem[] = [];
+  private questTargets: { x: number; z: number }[] = [];
+  private questActive = false;
+  private indoorPlan: IndoorPlan | null = null;
   private toastTimer = 0;
+  private toastAction: (() => void) | null = null;
+  private questTitleTimer = 0;
+  private questBannerTimer = 0;
   private vehicleMode: VehicleMode = 'walk';
   /** Seconds of play so far; key hints fade after the first minute unless "always show" is on */
   private playTime = 0;
@@ -77,6 +155,7 @@ export class CampusHUD {
   private speedPillEl!: HTMLElement;
   private controlsBarEl!: HTMLElement;
   private photoMode = false;
+  private lastPlayer = { x: 0, z: 0, yaw: 0 };
 
   // Minimap world bounds (focused on core Olin + Parcel B + Olin Way + Babson border)
   private readonly mapMinX = -240;
@@ -88,11 +167,38 @@ export class CampusHUD {
     this.root = root;
     this.data = data;
     this.cb = cb;
+    this.touch = document.body.classList.contains('touch');
+    // On a phone the guide opens on the big map; on a laptop it opens on the list, as before
+    this.drawerTab = this.touch ? 'map' : 'landmarks';
+    this.lastPlayer.x = data.ovalCenter[0];
+    this.lastPlayer.z = data.ovalCenter[1];
 
     this.renderMarkup();
     this.prerenderStaticMinimap();
     this.bindUIEvents();
-    this.refreshDrawerList(new THREE.Vector3(data.ovalCenter[0], 0, data.ovalCenter[1]));
+    this.refreshDrawerList();
+  }
+
+  /** True on phones and tablets (no keyboard). */
+  get isTouch(): boolean {
+    return this.touch;
+  }
+
+  /**
+   * Game text is written for a keyboard ("Press [M] for the list"). On touch there are no keys,
+   * so swap each key mention for the thing to tap instead.
+   */
+  say(text: string): string {
+    if (!this.touch) return text;
+    return text
+      .replace(/([Pp])ress \[([A-Z])\]/g, (m, p: string, key: string) => {
+        const tap = TAP_FOR_KEY[key];
+        if (!tap) return m;
+        return p === 'P' ? tap[0].toUpperCase() + tap.slice(1) : tap;
+      })
+      .replace(/ or click directly on the minimap/g, '')
+      .replace(/\bclick\b/g, 'tap')
+      .replace(/\bClick\b/g, 'Tap');
   }
 
   private renderMarkup() {
@@ -106,7 +212,7 @@ export class CampusHUD {
         <header class="splash-head">
           <div class="splash-kicker">1000 Olin Way · Needham, MA</div>
           <h1 class="splash-title" id="splash-title">Olin Simulator</h1>
-          <p class="splash-sub">The whole campus at 1:1, built from OpenStreetMap. Find the landmarks, stumble into traditions, and catch every hopper.</p>
+          <p class="splash-sub">The whole campus at 1:1, built from OpenStreetMap. Find the landmarks, play the tradition quests, tour the Shop, and catch every hopper.</p>
         </header>
 
         <div class="splash-actions">
@@ -123,7 +229,7 @@ export class CampusHUD {
             <div class="scene-row"><span class="scene-label">Get around</span>
               <div class="scene-seg" role="radiogroup" aria-label="Get around">
                 <button role="radio" aria-checked="true" data-scene="vehicle" data-val="walk">Walk</button>
-                <button role="radio" aria-checked="false" data-scene="vehicle" data-val="longboard">Board</button>
+                <button role="radio" aria-checked="false" data-scene="vehicle" data-val="scooter">Scooter</button>
                 <button role="radio" aria-checked="false" data-scene="vehicle" data-val="baja">Baja</button></div></div>
             <div class="scene-row"><span class="scene-label">Time</span>
               <div class="scene-seg" role="radiogroup" aria-label="Time of day">
@@ -139,23 +245,41 @@ export class CampusHUD {
           </div>
 
           <div class="splash-keys splash-desktop-keys"><kbd>WASD</kbd> move · <kbd>Drag</kbd> look · <kbd>E</kbd> interact · <kbd>Esc</kbd> pause</div>
-          <div class="splash-keys splash-touch-keys">Left thumb to move · drag to look · tap the map to travel</div>
+          <div class="splash-keys splash-touch-keys">Left thumb to move · drag to look · tap the map to open it</div>
         </div>
 
-        <div class="splash-count" aria-label="${this.data.landmarks.length} landmarks, ${this.data.traditions.length} traditions and ${this.data.hoppers.length} hoppers to find">
+        <div class="splash-count" id="splash-count" aria-label="${this.data.landmarks.length} landmarks, ${this.data.traditions.length} traditions, quests and ${this.data.hoppers.length} hoppers to find">
           <span><span class="shape shape-landmark" aria-hidden="true"></span><b>${this.data.landmarks.length}</b> landmarks</span>
           <span><span class="shape shape-tradition" aria-hidden="true"></span><b>${this.data.traditions.length}</b> traditions</span>
+          <span id="splash-quests" hidden><span class="shape shape-quest" aria-hidden="true"></span><b id="splash-quest-n">0</b> quests</span>
           <span><span class="shape shape-hopper" aria-hidden="true">${ICON.star}</span><b>${this.data.hoppers.length}</b> hoppers</span>
         </div>
 
         <footer class="splash-foot">© OpenStreetMap contributors · Unofficial and fan-made · Not affiliated with Olin College of Engineering</footer>
       </div>
 
-      <!-- Toast Notification -->
-      <div class="toast-banner" id="toast-banner"></div>
+      <!-- Screen effects: a quick fade for going indoors, and snow on the lens when a snowball lands on you -->
+      <div class="fade-cover" id="fade-cover" aria-hidden="true"></div>
+      <div class="snow-splat" id="snow-splat" aria-hidden="true"></div>
+
+      <!-- Toast Notification (a button only when it carries an action, like Undo) -->
+      <div class="toast-banner" id="toast-banner" role="status"></div>
 
       <!-- Exit Photo Mode Button -->
-      <button class="photo-exit-pill" id="photo-exit-btn">Photo mode · press P or tap here to bring the HUD back</button>
+      <button class="photo-exit-pill" id="photo-exit-btn">${this.touch ? 'Photo mode · tap here to bring the HUD back' : 'Photo mode · press P or tap here to bring the HUD back'}</button>
+
+      <!-- Quest layer: tracker pill, objective line, title card, pass/fail banner, dialogue subtitles -->
+      <div class="quest-layer" aria-live="polite">
+        <div class="quest-tracker hidden" id="quest-tracker">
+          <span class="shape shape-quest" aria-hidden="true"></span>
+          <span class="qt-title" id="qt-title"></span>
+          <span class="qt-timer" id="qt-timer"></span>
+          <span class="qt-count" id="qt-count"></span>
+          <button class="qt-quit" id="qt-quit" aria-label="Quit this quest">✕</button>
+        </div>
+        <div class="quest-title-card hidden" id="quest-title-card"><span class="qtc-kicker"></span><b class="qtc-title"></b></div>
+        <div class="quest-banner hidden" id="quest-banner"><b class="qb-head"></b><span class="qb-title"></span><span class="qb-sub"></span></div>
+      </div>
 
       <!-- Main HUD Layer -->
       <div class="hud-layer">
@@ -182,6 +306,10 @@ export class CampusHUD {
                 <span class="shape shape-hopper" aria-hidden="true">${ICON.star}</span>
                 <span class="chip-count" id="hopper-count">0/${this.data.hoppers.length}</span><span class="chip-label">Hoppers</span>
               </button>
+              <button class="stat-chip" id="open-quests-chip" title="Quests passed" hidden>
+                <span class="shape shape-quest" aria-hidden="true"></span>
+                <span class="chip-count" id="quest-count">0/0</span><span class="chip-label">Quests</span>
+              </button>
             </div>
           </div>
         </div>
@@ -191,13 +319,13 @@ export class CampusHUD {
           <div class="toolbar-row">
             <div class="seg-group" id="vehicle-group" role="radiogroup" aria-label="Get around" title="Get around (1 / B / V)">
               <button class="seg-btn active" data-vehicle="walk">Walk</button>
-              <button class="seg-btn" data-vehicle="longboard">Board</button>
+              <button class="seg-btn" data-vehicle="scooter" aria-label="Electric scooter">Scoot<span class="long-label">er</span></button>
               <button class="seg-btn" data-vehicle="baja">Baja</button>
             </div>
             <button class="icon-btn" id="cam-btn" title="Switch camera [C]"><span class="long-label">Cam: </span>3rd</button>
-            <button class="icon-btn" id="map-drawer-btn" title="Campus Guide and fast travel [M]">${ICON.guide}<span class="btn-label"><span class="long-label">Campus </span>Guide</span></button>
-            <button class="icon-btn more-btn" id="more-btn" title="Time, season, labels, sound and photo" aria-expanded="false" aria-controls="env-row">${ICON.sun}<span class="btn-label long-label">World</span><span class="caret" aria-hidden="true"></span></button>
-            <button class="icon-btn pause-btn" id="pause-btn" title="Pause [Esc]" aria-label="Pause (Esc)">${ICON.pause}</button>
+            <button class="icon-btn" id="map-drawer-btn" title="Campus Guide and fast travel [M]" aria-label="Campus Guide">${ICON.guide}<span class="btn-label"><span class="long-label">Campus </span>Guide</span></button>
+            <button class="icon-btn more-btn" id="more-btn" title="Time, season, labels, sound and photo" aria-label="World: time, season, labels, sound and photo" aria-expanded="false" aria-controls="env-row">${ICON.sun}<span class="btn-label long-label">World</span><span class="caret" aria-hidden="true"></span></button>
+            <button class="icon-btn pause-btn" id="pause-btn" title="Pause [Esc]" aria-label="${this.touch ? 'Pause' : 'Pause (Esc)'}">${ICON.pause}</button>
           </div>
 
           <div class="toolbar-row env-row" id="env-row">
@@ -236,8 +364,10 @@ export class CampusHUD {
           </div>
         </div>
 
-        <!-- Bottom Center: Contextual Interaction Prompt + Lore Card -->
+        <!-- Bottom Center: quest objective and dialogue, then the interaction prompt and lore card -->
         <div class="bottom-center-hud">
+          <div class="quest-objective hidden" id="quest-objective"></div>
+          <button class="subtitle hidden" id="subtitle" aria-label="Next line"><span class="sub-who"></span><span class="sub-text"></span><span class="sub-next" aria-hidden="true"></span></button>
           <button class="interact-prompt hidden" id="interact-prompt"></button>
           <div class="info-card hidden" id="info-card">
             <button class="info-close" id="info-close" aria-label="Close">✕</button>
@@ -245,61 +375,94 @@ export class CampusHUD {
             <div class="info-title" id="info-title"></div>
             <div class="info-body" id="info-body"></div>
             <div class="info-fact" id="info-fact"></div>
+            <button class="info-more" id="info-more" aria-expanded="false">Read more</button>
           </div>
         </div>
 
-        <!-- Bottom Right: Interactive Click-to-Teleport Minimap -->
+        <!-- Corner map: on a laptop a click travels; on a phone a tap opens the big map -->
         <div class="minimap-wrap">
           <div class="minimap-header">
-            <span class="minimap-title">Campus map</span>
+            <span class="minimap-title" id="minimap-title">Campus map</span>
             <span class="minimap-hint"><span class="word-click">Click</span><span class="word-tap">Tap</span> to travel</span>
             <button id="minimap-expand-btn" title="Open the Campus Guide list">List</button>
           </div>
-          <canvas id="minimap-canvas" width="214" height="196"></canvas>
+          <div class="minimap-stage">
+            <canvas id="minimap-canvas" width="214" height="196"></canvas>
+            <span class="minimap-open" aria-hidden="true">${ICON.expand}</span>
+          </div>
         </div>
       </div>
 
-      <!-- Campus Guide & Fast Travel Drawer -->
+      <!-- Campus Guide: big map, lists and fast travel. A side panel on a laptop, a bottom sheet on a phone -->
       <div class="drawer-backdrop hidden" id="campus-drawer">
-        <div class="drawer-panel">
+        <div class="drawer-panel" role="dialog" aria-label="Campus guide">
+          <div class="drawer-grip" aria-hidden="true"></div>
           <div class="drawer-head">
-            <h2>Olin campus explorer</h2>
-            <button class="icon-btn" id="drawer-close-btn">✕ Close</button>
+            <h2>${this.touch ? 'Campus guide' : 'Olin campus explorer'}</h2>
+            <button class="drawer-close" id="drawer-close-btn" aria-label="Close the campus guide"><span aria-hidden="true">✕</span><span class="drawer-close-label"> Close</span></button>
           </div>
-          <div class="drawer-tabs">
-            <button class="drawer-tab active" data-tab="landmarks">Landmarks (${this.data.landmarks.length})</button>
-            <button class="drawer-tab" data-tab="traditions">Traditions (${this.data.traditions.length})</button>
-            <button class="drawer-tab" data-tab="hoppers">Hoppers (${this.data.hoppers.length})</button>
+          <div class="drawer-tabs" role="tablist">
+            <button class="drawer-tab" role="tab" data-tab="map">Map</button>
+            <button class="drawer-tab" role="tab" data-tab="landmarks">Landmarks<span class="tab-n"> (${this.data.landmarks.length})</span></button>
+            <button class="drawer-tab" role="tab" data-tab="traditions">Traditions<span class="tab-n"> (${this.data.traditions.length})</span></button>
+            <button class="drawer-tab" role="tab" data-tab="hoppers">Hoppers<span class="tab-n"> (${this.data.hoppers.length})</span></button>
+            <button class="drawer-tab" role="tab" data-tab="quests" hidden>Quests<span class="tab-n" id="quest-tab-n"></span></button>
           </div>
+          <div class="drawer-map" id="drawer-map" hidden></div>
           <div class="drawer-list" id="drawer-list"></div>
         </div>
       </div>
     `;
 
-    this.splashEl = this.root.querySelector('#splash-screen')!;
-    this.zoneNameEl = this.root.querySelector('#zone-name')!;
-    this.zoneMetaEl = this.root.querySelector('#zone-meta')!;
-    this.lmCountEl = this.root.querySelector('#lm-count')!;
-    this.hopperCountEl = this.root.querySelector('#hopper-count')!;
-    this.tradCountEl = this.root.querySelector('#trad-count')!;
-    this.speedValEl = this.root.querySelector('#speed-val')!;
-    this.speedModeEl = this.root.querySelector('#speed-mode')!;
-    this.speedPillEl = this.root.querySelector('#speed-pill')!;
-    this.controlsBarEl = this.root.querySelector('#controls-bar')!;
-    this.promptEl = this.root.querySelector('#interact-prompt')!;
-    this.infoCardEl = this.root.querySelector('#info-card')!;
-    this.infoKickerEl = this.root.querySelector('#info-kicker')!;
-    this.infoTitleEl = this.root.querySelector('#info-title')!;
-    this.infoBodyEl = this.root.querySelector('#info-body')!;
-    this.infoFactEl = this.root.querySelector('#info-fact')!;
-    this.toastEl = this.root.querySelector('#toast-banner')!;
-    this.drawerEl = this.root.querySelector('#campus-drawer')!;
-    this.drawerListEl = this.root.querySelector('#drawer-list')!;
-    this.minimapCanvas = this.root.querySelector('#minimap-canvas')!;
+    const q = <T extends HTMLElement>(sel: string) => this.root.querySelector<T>(sel)!;
+    this.splashEl = q('#splash-screen');
+    this.zoneNameEl = q('#zone-name');
+    this.zoneMetaEl = q('#zone-meta');
+    this.lmCountEl = q('#lm-count');
+    this.hopperCountEl = q('#hopper-count');
+    this.tradCountEl = q('#trad-count');
+    this.questCountEl = q('#quest-count');
+    this.speedValEl = q('#speed-val');
+    this.speedModeEl = q('#speed-mode');
+    this.speedPillEl = q('#speed-pill');
+    this.controlsBarEl = q('#controls-bar');
+    this.promptEl = q('#interact-prompt');
+    this.infoCardEl = q('#info-card');
+    this.infoKickerEl = q('#info-kicker');
+    this.infoTitleEl = q('#info-title');
+    this.infoBodyEl = q('#info-body');
+    this.infoFactEl = q('#info-fact');
+    this.infoMoreEl = q<HTMLButtonElement>('#info-more');
+    this.toastEl = q('#toast-banner');
+    this.drawerEl = q('#campus-drawer');
+    this.drawerPanelEl = q('.drawer-panel');
+    this.drawerListEl = q('#drawer-list');
+    this.drawerMapEl = q('#drawer-map');
+    this.minimapCanvas = q<HTMLCanvasElement>('#minimap-canvas');
     this.minimapCtx = this.minimapCanvas.getContext('2d')!;
-    this.soundBtn = this.root.querySelector('#sound-btn')!;
-    this.signsBtn = this.root.querySelector('#signs-btn')!;
-    this.camBtn = this.root.querySelector('#cam-btn')!;
+    this.minimapTitleEl = q('#minimap-title');
+    this.soundBtn = q<HTMLButtonElement>('#sound-btn');
+    this.signsBtn = q<HTMLButtonElement>('#signs-btn');
+    this.camBtn = q<HTMLButtonElement>('#cam-btn');
+    this.trackerEl = q('#quest-tracker');
+    this.trackerTitleEl = q('#qt-title');
+    this.trackerTimerEl = q('#qt-timer');
+    this.trackerCountEl = q('#qt-count');
+    this.objectiveEl = q('#quest-objective');
+    this.questTitleEl = q('#quest-title-card');
+    this.questBannerEl = q('#quest-banner');
+    this.subtitleEl = q('#subtitle');
+
+    this.mapView = new CampusMapView(
+      this.drawerMapEl,
+      this.data,
+      {
+        pins: () => this.mapPins(),
+        player: () => this.lastPlayer,
+        onGo: (sel) => this.travelTo(sel),
+      },
+      this.touch
+    );
   }
 
   private bindUIEvents() {
@@ -347,12 +510,16 @@ export class CampusHUD {
       }
       if (e.code === 'KeyM') {
         this.toggleDrawer();
+      } else if (e.code === 'KeyN') {
+        this.toggleDrawer('map');
       } else if (e.code === 'KeyP') {
         this.togglePhotoMode();
       } else if (e.code === 'Escape') {
         this.hideInfoCard();
-        this.drawerEl.classList.add('hidden');
+        this.closeDrawer();
         if (this.photoMode) this.togglePhotoMode();
+      } else if (e.code === 'Enter' && !this.subtitleEl.classList.contains('hidden')) {
+        this.cb.onSubtitleNext();
       }
     });
 
@@ -376,7 +543,6 @@ export class CampusHUD {
     this.root.querySelectorAll('#vehicle-group .seg-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const val = (btn as HTMLElement).dataset.vehicle as VehicleMode;
-        this.setActiveSegment('#vehicle-group', 'vehicle', val);
         this.cb.onVehicleChange(val);
       });
     });
@@ -406,31 +572,52 @@ export class CampusHUD {
       moreBtn.classList.toggle('active', open);
     });
     this.root.querySelector('#photo-exit-btn')!.addEventListener('click', () => this.togglePhotoMode());
-    this.root.querySelector('#info-close')!.addEventListener('click', () => this.hideInfoCard());
+    this.root.querySelector('#info-close')!.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.hideInfoCard();
+    });
+    // Phones: the card opens as a short banner; a tap anywhere on it unfolds the rest
+    this.infoCardEl.addEventListener('click', () => {
+      if (!this.touch) return;
+      this.setCardCollapsed(!this.infoCardEl.classList.contains('collapsed'));
+    });
     this.promptEl.addEventListener('click', () => this.cb.onInteractClick());
+    this.subtitleEl.addEventListener('click', () => this.cb.onSubtitleNext());
+    this.root.querySelector('#qt-quit')!.addEventListener('click', () => this.cb.onQuestQuit());
+    this.toastEl.addEventListener('click', () => {
+      const act = this.toastAction;
+      if (!act) return;
+      this.hideToast();
+      act();
+    });
 
     // Drawer triggers
-    this.root.querySelector('#map-drawer-btn')!.addEventListener('click', () => this.toggleDrawer('landmarks'));
+    this.root.querySelector('#map-drawer-btn')!.addEventListener('click', () => this.toggleDrawer());
     this.root.querySelector('#minimap-expand-btn')!.addEventListener('click', () => this.toggleDrawer('landmarks'));
     this.root.querySelector('#open-landmarks-chip')!.addEventListener('click', () => this.toggleDrawer('landmarks'));
     this.root.querySelector('#open-hoppers-chip')!.addEventListener('click', () => this.toggleDrawer('hoppers'));
     this.root.querySelector('#open-traditions-chip')!.addEventListener('click', () => this.toggleDrawer('traditions'));
-    this.root.querySelector('#drawer-close-btn')!.addEventListener('click', () => this.drawerEl.classList.add('hidden'));
+    this.root.querySelector('#open-quests-chip')!.addEventListener('click', () => this.toggleDrawer('quests'));
+    this.root.querySelector('#drawer-close-btn')!.addEventListener('click', () => this.closeDrawer());
     this.drawerEl.addEventListener('click', (e) => {
-      if (e.target === this.drawerEl) this.drawerEl.classList.add('hidden');
+      if (e.target === this.drawerEl) this.closeDrawer();
     });
 
     this.root.querySelectorAll('.drawer-tab').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.drawerTab = ((btn as HTMLElement).dataset.tab as DrawerTab) || 'landmarks';
-        this.root.querySelectorAll('.drawer-tab').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        this.refreshDrawerList();
-      });
+      btn.addEventListener('click', () => this.showTab(((btn as HTMLElement).dataset.tab as DrawerTab) || 'landmarks'));
     });
 
-    // Click-to-teleport on Minimap!
+    // Phones: drag the sheet's header down to put it away
+    if (this.touch) this.bindSheetDrag();
+
     this.minimapCanvas.addEventListener('click', (e) => {
+      if (this.indoorPlan) return; // indoors the corner map is a floor plan, not a way to travel
+      if (this.touch) {
+        // A thumb can't aim at a 130 px map: open the big one and choose there
+        this.toggleDrawer('map');
+        return;
+      }
+      if (this.blockTravel()) return;
       const rect = this.minimapCanvas.getBoundingClientRect();
       const fx = (e.clientX - rect.left) / rect.width;
       const fz = (e.clientY - rect.top) / rect.height;
@@ -439,6 +626,39 @@ export class CampusHUD {
       this.cb.onTeleport(wx, wz);
       this.showToast('Teleported across campus!');
     });
+  }
+
+  /** Pull the bottom sheet down by its header to close it (phones). */
+  private bindSheetDrag() {
+    const panel = this.drawerPanelEl;
+    let startY = 0;
+    let dragId: number | null = null;
+    let dy = 0;
+    const down = (e: PointerEvent) => {
+      if ((e.target as HTMLElement).closest('button')) return;
+      dragId = e.pointerId;
+      startY = e.clientY;
+      dy = 0;
+      panel.style.transition = 'none';
+    };
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== dragId) return;
+      dy = Math.max(0, e.clientY - startY);
+      panel.style.transform = `translateY(${dy}px)`;
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== dragId) return;
+      dragId = null;
+      panel.style.transition = '';
+      panel.style.transform = '';
+      if (dy > 70) this.closeDrawer();
+    };
+    for (const el of [this.root.querySelector<HTMLElement>('.drawer-grip')!, this.root.querySelector<HTMLElement>('.drawer-head')!]) {
+      el.addEventListener('pointerdown', down);
+    }
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   }
 
   private setActiveSegment(selector: string, dataKey: string, val: string) {
@@ -450,8 +670,16 @@ export class CampusHUD {
   syncVehicleUI(mode: VehicleMode) {
     this.vehicleMode = mode;
     this.setActiveSegment('#vehicle-group', 'vehicle', mode);
-    this.speedModeEl.textContent =
-      mode === 'baja' ? 'Baja SAE Buggy' : mode === 'longboard' ? 'E-Longboard' : 'Walking';
+    this.speedModeEl.textContent = mode === 'baja' ? 'Baja SAE Buggy' : mode === 'scooter' ? 'E-Scooter' : 'Walking';
+  }
+
+  /** Keep the World drop-down in step when a quest changes the time or season. */
+  syncTimeUI(t: TimePreset) {
+    this.setActiveSegment('#time-group', 'time', t);
+  }
+
+  syncSeasonUI(s: SeasonPreset) {
+    this.setActiveSegment('#season-group', 'season', s);
   }
 
   syncCameraUI(mode: CameraMode) {
@@ -467,19 +695,36 @@ export class CampusHUD {
     this.root.classList.toggle('hud-hidden', this.photoMode);
   }
 
+  /** Open the guide on a tab, or with no tab, open it where it was last (or close it). */
   toggleDrawer(tab?: DrawerTab) {
-    if (tab) {
-      this.drawerTab = tab;
-      this.root.querySelectorAll('.drawer-tab').forEach((b) => {
-        b.classList.toggle('active', (b as HTMLElement).dataset.tab === tab);
-      });
-      this.drawerEl.classList.remove('hidden');
-      this.refreshDrawerList();
-    } else {
-      const opening = this.drawerEl.classList.contains('hidden');
-      this.drawerEl.classList.toggle('hidden');
-      if (opening) this.refreshDrawerList();
+    const closed = this.drawerEl.classList.contains('hidden');
+    if (!tab && !closed) {
+      this.closeDrawer();
+      return;
     }
+    this.drawerEl.classList.remove('hidden');
+    this.root.classList.add('drawer-open');
+    this.showTab(tab ?? this.drawerTab);
+  }
+
+  private closeDrawer() {
+    this.drawerEl.classList.add('hidden');
+    this.root.classList.remove('drawer-open');
+  }
+
+  private showTab(tab: DrawerTab, focus?: MapPin) {
+    this.drawerTab = tab;
+    this.root.querySelectorAll('.drawer-tab').forEach((b) => {
+      const on = (b as HTMLElement).dataset.tab === tab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    const isMap = tab === 'map';
+    this.drawerMapEl.hidden = !isMap;
+    this.drawerListEl.hidden = isMap;
+    this.drawerPanelEl.classList.toggle('on-map', isMap);
+    if (isMap) this.mapView.show(focus);
+    else this.refreshDrawerList();
   }
 
   /** True while the info card, Campus Guide or photo mode is open (Esc closes those first). */
@@ -492,11 +737,17 @@ export class CampusHUD {
     );
   }
 
+  /** True while the Campus Guide covers the scene (the quest clock waits for it). */
+  isGuideOpen(): boolean {
+    return !this.drawerEl.classList.contains('hidden');
+  }
+
   getProgress() {
     return {
       landmarks: [this.discoveredLandmarks.size, this.data.landmarks.length] as [number, number],
       traditions: [this.discoveredTraditions.size, this.data.traditions.length] as [number, number],
       hoppers: [this.collectedHoppers.size, this.data.hoppers.length] as [number, number],
+      quests: [this.quests.filter((x) => x.status === 'passed').length, this.quests.length] as [number, number],
     };
   }
 
@@ -514,7 +765,7 @@ export class CampusHUD {
   /** Back to the title card; progress stays in memory until the page reloads. */
   showSplash() {
     this.hideInfoCard();
-    this.drawerEl.classList.add('hidden');
+    this.closeDrawer();
     if (this.photoMode) this.togglePhotoMode();
     this.setInteractPrompt(null);
     this.splashEl.classList.remove('hidden');
@@ -551,20 +802,17 @@ export class CampusHUD {
     return this.discoveredTraditions.has(id);
   }
 
-  markTraditionDiscovered(t: TraditionData) {
+  /** `quiet`: no toast (a quest that just taught the tradition has its own banner). */
+  markTraditionDiscovered(t: TraditionData, quiet = false) {
     if (this.discoveredTraditions.has(t.id)) return;
     this.discoveredTraditions.add(t.id);
     this.tradCountEl.textContent = `${this.discoveredTraditions.size}/${this.data.traditions.length}`;
-    this.showToast(`Olin Tradition: ${t.name} — press [E] to learn more`);
+    if (!quiet) this.showToast(`Olin Tradition: ${t.name} — press [E] to learn more`);
     this.refreshDrawerList();
   }
 
   showTraditionCard(t: TraditionData) {
-    this.infoKickerEl.textContent = `${t.when} • ${t.where} • OLIN TRADITION`;
-    this.infoTitleEl.textContent = t.name;
-    this.infoBodyEl.textContent = t.description;
-    this.infoFactEl.textContent = `Did you know? ${t.funFact}`;
-    this.infoCardEl.classList.remove('hidden');
+    this.showCard(`${t.when} • ${t.where} • OLIN TRADITION`, t.name, t.description, `Did you know? ${t.funFact}`);
   }
 
   markHopperCollected(h: HopperData) {
@@ -575,120 +823,355 @@ export class CampusHUD {
     this.refreshDrawerList();
   }
 
-  /** Runs the toast timer; also called while paused so menu toasts still fade. */
+  /** Runs the toast and quest-banner timers; also called while paused so menu toasts still fade. */
   tickToast(dt: number) {
     if (this.toastTimer > 0) {
       this.toastTimer -= dt;
-      if (this.toastTimer <= 0) this.toastEl.classList.remove('show');
+      if (this.toastTimer <= 0) this.hideToast();
+    }
+    if (this.questTitleTimer > 0) {
+      this.questTitleTimer -= dt;
+      if (this.questTitleTimer <= 0) this.questTitleEl.classList.add('hidden');
+    }
+    if (this.questBannerTimer > 0) {
+      this.questBannerTimer -= dt;
+      if (this.questBannerTimer <= 0) this.questBannerEl.classList.add('hidden');
     }
   }
 
   hideToast() {
     this.toastTimer = 0;
-    this.toastEl.classList.remove('show');
+    this.toastAction = null;
+    this.toastEl.classList.remove('show', 'has-action');
   }
 
-  showToast(msg: string) {
-    this.toastEl.textContent = msg;
+  /**
+   * A short message in open sky. With `action`, the toast itself becomes the button (tap or click it),
+   * so nothing has to say "press Z" on a device with no Z.
+   */
+  showToast(msg: string, action?: { label: string; run: () => void }) {
+    this.toastEl.textContent = this.say(msg);
+    this.toastAction = action ? action.run : null;
+    this.toastEl.classList.toggle('has-action', !!action);
+    if (action) {
+      const b = document.createElement('b');
+      b.className = 'toast-act';
+      b.textContent = action.label;
+      this.toastEl.append(' ', b);
+    }
     this.toastEl.classList.add('show');
-    this.toastTimer = 3.6;
+    this.toastTimer = action ? 6 : 3.6;
   }
 
   showLandmarkCard(lm: LandmarkData) {
-    this.infoKickerEl.textContent = `${lm.category} • OLIN LANDMARK`;
-    this.infoTitleEl.textContent = lm.name;
-    this.infoBodyEl.textContent = lm.description;
-    this.infoFactEl.textContent = `Olin Lore: ${lm.funFact}`;
-    this.infoCardEl.classList.remove('hidden');
+    this.showCard(`${lm.category} • OLIN LANDMARK`, lm.name, lm.description, `Olin Lore: ${lm.funFact}`);
   }
 
   showNPCDialogue(npc: CampusNPC) {
-    this.infoKickerEl.textContent = `${npc.role} • CAMPUS CHAT`;
-    this.infoTitleEl.textContent = npc.name;
-    this.infoBodyEl.textContent = `"${npc.quote}"`;
-    this.infoFactEl.textContent = npc.isPhoenix
-      ? 'The Phoenix was chosen by the Partners and Virtual Partners in 2002. It is unofficially called "Frank" and stands for Olin\'s willingness to reinvent itself.'
-      : 'Tip: Press [M] to fast-travel anywhere on campus or click directly on the minimap!';
+    this.showCard(
+      `${npc.role} • CAMPUS CHAT`,
+      npc.name,
+      `"${npc.quote}"`,
+      npc.isPhoenix
+        ? 'The Phoenix was chosen by the Partners and Virtual Partners in 2002. It is unofficially called "Frank" and stands for Olin\'s willingness to reinvent itself.'
+        : this.touch
+          ? 'Tip: Tap the map to open it, pick a place, then tap Go here to fast-travel.'
+          : 'Tip: Press [M] to fast-travel anywhere on campus or click directly on the minimap!'
+    );
+  }
+
+  /** The lore card. On phones it opens as a two-line banner so the campus stays in view; a tap unfolds it. */
+  showCard(kicker: string, title: string, body: string, fact: string) {
+    this.infoKickerEl.textContent = this.say(kicker);
+    this.infoTitleEl.textContent = title;
+    this.infoBodyEl.textContent = this.say(body);
+    this.infoFactEl.textContent = this.say(fact);
+    this.infoFactEl.hidden = !fact;
     this.infoCardEl.classList.remove('hidden');
+    this.infoCardEl.scrollTop = 0;
+    this.root.classList.add('card-open');
+    this.setCardCollapsed(this.touch);
+  }
+
+  private setCardCollapsed(collapsed: boolean) {
+    this.infoCardEl.classList.toggle('collapsed', collapsed);
+    this.root.classList.toggle('card-expanded', !collapsed && this.touch);
+    this.infoMoreEl.textContent = collapsed ? 'Read more' : 'Show less';
+    this.infoMoreEl.setAttribute('aria-expanded', String(!collapsed));
   }
 
   hideInfoCard() {
     this.infoCardEl.classList.add('hidden');
+    this.root.classList.remove('card-open', 'card-expanded');
   }
 
   setInteractPrompt(label: string | null) {
     if (!label) {
       this.promptEl.classList.add('hidden');
     } else {
+      if (this.promptEl.dataset.label === label && !this.promptEl.classList.contains('hidden')) return;
+      this.promptEl.dataset.label = label;
       this.promptEl.innerHTML =
         '<span class="prompt-key" aria-hidden="true"><kbd>E</kbd><svg viewBox="0 0 24 24"><path d="M6 12h10M12 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></span><span class="prompt-label"></span>';
       this.promptEl.querySelector('.prompt-label')!.textContent = label;
-      this.promptEl.setAttribute('aria-label', `${label} (E)`);
+      this.promptEl.setAttribute('aria-label', this.touch ? label : `${label} (E)`);
       this.promptEl.classList.remove('hidden');
     }
   }
 
-  private refreshDrawerList(playerPos?: THREE.Vector3) {
+  // ---------------------------------------------------------------- quests
+
+  /** The quest list (start rings on the maps, rows in the guide, the count chip). */
+  setQuests(items: QuestListItem[]) {
+    this.quests = items;
+    const passed = items.filter((x) => x.status === 'passed').length;
+    this.questCountEl.textContent = `${passed}/${items.length}`;
+    const has = items.length > 0;
+    this.root.querySelector<HTMLElement>('#open-quests-chip')!.hidden = !has;
+    this.root.querySelector<HTMLElement>('.drawer-tab[data-tab="quests"]')!.hidden = !has;
+    this.root.querySelector<HTMLElement>('#quest-tab-n')!.textContent = ` (${items.length})`;
+    this.root.querySelector<HTMLElement>('#splash-quests')!.hidden = !has;
+    this.root.querySelector<HTMLElement>('#splash-quest-n')!.textContent = String(items.length);
+    if (this.drawerTab === 'quests') this.refreshDrawerList();
+    this.mapView.refresh();
+  }
+
+  /** Where the quest in progress wants the player right now (yellow bullseyes on both maps). */
+  setQuestTargets(points: { x: number; z: number }[]) {
+    this.questTargets = points;
+    this.mapView.refresh();
+  }
+
+  /** The pill under the top bar: quest name, clock, count. `null` when no quest is running. */
+  setQuestTracker(t: QuestTrackerState | null) {
+    this.questActive = !!t;
+    this.trackerEl.classList.toggle('hidden', !t);
+    this.root.classList.toggle('quest-on', !!t);
+    if (!t) return;
+    this.trackerTitleEl.textContent = t.title;
+    if (t.timer === undefined) {
+      this.trackerTimerEl.textContent = '';
+    } else {
+      const s = Math.max(0, Math.ceil(t.timer));
+      this.trackerTimerEl.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
+    this.trackerTimerEl.classList.toggle('urgent', t.timer !== undefined && t.timer <= 10);
+    this.trackerCountEl.textContent = t.count ?? '';
+  }
+
+  /** The objective line. `[[double brackets]]` mark the words to highlight, GTA style. */
+  setObjective(text: string | null) {
+    this.objectiveEl.classList.toggle('hidden', !text);
+    if (!text) return;
+    if (this.objectiveEl.dataset.raw === text) return;
+    this.objectiveEl.dataset.raw = text;
+    this.objectiveEl.innerHTML = escapeHtml(this.say(text)).replace(/\[\[(.+?)\]\]/g, '<b>$1</b>');
+  }
+
+  /** The quest's name, bottom right, as it starts. */
+  showQuestTitle(title: string, kicker: string) {
+    this.questTitleEl.querySelector('.qtc-kicker')!.textContent = kicker;
+    this.questTitleEl.querySelector('.qtc-title')!.textContent = title;
+    this.questTitleEl.classList.remove('hidden');
+    // Restart the slide-in
+    void this.questTitleEl.offsetWidth;
+    this.questTitleTimer = 4.5;
+  }
+
+  /** QUEST PASSED / QUEST FAILED across the middle of the screen. */
+  showQuestBanner(passed: boolean, title: string, sub: string) {
+    this.questBannerEl.classList.toggle('failed', !passed);
+    this.questBannerEl.querySelector('.qb-head')!.textContent = passed ? 'Quest passed!' : 'Quest failed';
+    this.questBannerEl.querySelector('.qb-title')!.textContent = title;
+    this.questBannerEl.querySelector('.qb-sub')!.textContent = this.say(sub);
+    this.questBannerEl.classList.remove('hidden');
+    // One big piece of text at a time
+    this.questTitleEl.classList.add('hidden');
+    this.questTitleTimer = 0;
+    void this.questBannerEl.offsetWidth;
+    this.questBannerTimer = passed ? 6 : 4.5;
+  }
+
+  /** One line of dialogue in yellow subtitles. A tap (or E / Enter) asks for the next line. */
+  showSubtitle(who: string, text: string) {
+    this.subtitleEl.querySelector('.sub-who')!.textContent = who;
+    this.subtitleEl.querySelector('.sub-text')!.textContent = this.say(text);
+    this.subtitleEl.querySelector('.sub-next')!.textContent = this.touch ? 'Tap to continue' : 'E to continue';
+    this.subtitleEl.classList.remove('hidden');
+    this.root.classList.add('talking');
+  }
+
+  hideSubtitle() {
+    this.subtitleEl.classList.add('hidden');
+    this.root.classList.remove('talking');
+  }
+
+  isTalking(): boolean {
+    return !this.subtitleEl.classList.contains('hidden');
+  }
+
+  /** Snow on the lens: a snowball just landed on the player. */
+  splat() {
+    const el = this.root.querySelector<HTMLElement>('#snow-splat')!;
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+  }
+
+  /** Dip to black, run `midway` while the screen is covered (a change of place), then come back. */
+  fade(midway: () => void) {
+    const el = this.root.querySelector<HTMLElement>('#fade-cover')!;
+    el.classList.add('on');
+    window.setTimeout(() => {
+      midway();
+      // Two frames so the new place is drawn before the cover lifts
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('on')));
+    }, 230);
+  }
+
+  /** Indoors, the corner map becomes a floor plan; pass `null` back outside. */
+  setIndoorMap(plan: IndoorPlan | null) {
+    this.indoorPlan = plan;
+    this.minimapTitleEl.textContent = plan ? plan.title : 'Campus map';
+    this.root.classList.toggle('indoors', !!plan);
+  }
+
+  /** Fast travel would skip the whole point of a quest, so it waits until the quest ends. */
+  private blockTravel(): boolean {
+    if (!this.questActive && !this.isTalking()) return false;
+    this.showToast('Fast travel is off during a quest. Finish it, or quit with the ✕ on the quest bar.');
+    return true;
+  }
+
+  // ---------------------------------------------------------------- maps and lists
+
+  /** Everything you can pick on the big map. */
+  private mapPins(): MapPin[] {
+    const pins: MapPin[] = [];
+    for (const lm of this.data.landmarks) {
+      pins.push({
+        id: `lm:${lm.id}`,
+        kind: 'landmark',
+        x: lm.position[0],
+        z: lm.position[1],
+        spawn: lm.spawn,
+        label: lm.shortName,
+        sub: lm.category,
+        done: this.discoveredLandmarks.has(lm.id),
+      });
+    }
+    for (const t of this.data.traditions) {
+      pins.push({
+        id: `tr:${t.id}`,
+        kind: 'tradition',
+        x: t.position[0],
+        z: t.position[1],
+        spawn: t.spawn,
+        label: t.name,
+        sub: `Tradition · ${t.when}`,
+        done: this.discoveredTraditions.has(t.id),
+      });
+    }
+    for (const h of this.data.hoppers) {
+      if (this.collectedHoppers.has(h.id)) continue;
+      pins.push({ id: `hp:${h.id}`, kind: 'hopper', x: h.position[0], z: h.position[1], spawn: [h.position[0] - 5, h.position[1] + 5], label: h.name, sub: 'Design Nature hopper' });
+    }
+    for (const q of this.quests) {
+      pins.push({ id: `qs:${q.id}`, kind: 'quest', x: q.position[0], z: q.position[1], spawn: q.spawn, label: q.title, sub: `Quest · ${q.tradition}`, done: q.status === 'passed' });
+    }
+    this.questTargets.forEach((p, i) => pins.push({ id: `tg:${i}`, kind: 'target', x: p.x, z: p.z, label: 'Quest objective', sub: 'Where the quest wants you' }));
+    return pins;
+  }
+
+  /** "Go here" on the big map, or a Go button in a list. */
+  private travelTo(sel: MapSelection) {
+    if (this.blockTravel()) return;
+    const pin = sel.pin;
+    const [sx, sz] = pin?.spawn ?? [sel.x, sel.z];
+    if (pin) this.cb.onTeleport(sx, sz, pin.x, pin.z);
+    else this.cb.onTeleport(sx, sz);
+    this.closeDrawer();
+    this.mapView.clearSelection();
+    if (!pin) {
+      this.showToast('Travelled to your pin');
+      return;
+    }
+    const [kind, id] = [pin.id.slice(0, 2), pin.id.slice(3)];
+    if (kind === 'lm') {
+      const lm = this.data.landmarks.find((l) => l.id === id);
+      if (lm) this.showLandmarkCard(lm);
+    } else if (kind === 'tr') {
+      const t = this.data.traditions.find((x) => x.id === id);
+      if (t) this.showTraditionCard(t);
+    } else if (kind === 'qs') {
+      this.showToast(`${pin.label}: walk into the pink ring to start`);
+    }
+  }
+
+  private refreshDrawerList() {
+    if (this.drawerTab === 'map') return;
     this.drawerListEl.innerHTML = '';
+    const p = this.lastPlayer;
+    const dist = (x: number, z: number) => `${Math.round(Math.hypot(p.x - x, p.z - z))} m`;
+
+    // Each row: tap the text to see the place on the map first, or Go to travel straight there
+    const row = (pin: MapPin, name: string, sub: string, found: boolean, goLabel: string) => {
+      const item = document.createElement('div');
+      item.className = `lm-item ${found ? 'found' : ''}`;
+      item.innerHTML = `
+        <button class="lm-main" title="Show on the map">
+          <span class="shape shape-${pin.kind}${found ? ' done' : ''}" aria-hidden="true">${pin.kind === 'hopper' ? ICON.star : ''}</span>
+          <span class="lm-text"><span class="lm-name"></span><span class="lm-sub"></span></span>
+        </button>
+        <button class="tp-btn"></button>`;
+      item.querySelector('.lm-name')!.textContent = name;
+      item.querySelector('.lm-sub')!.textContent = sub;
+      const go = item.querySelector<HTMLElement>('.tp-btn')!;
+      go.textContent = goLabel;
+      go.setAttribute('aria-label', `${goLabel.replace(' →', '')} to ${pin.label}`);
+      item.querySelector('.lm-main')!.addEventListener('click', () => this.showTab('map', pin));
+      go.addEventListener('click', () => this.travelTo({ x: pin.x, z: pin.z, label: pin.label, sub: pin.sub, pin }));
+      this.drawerListEl.appendChild(item);
+    };
+
+    const pins = this.mapPins();
+    const pinFor = (id: string): MapPin | undefined => pins.find((x) => x.id === id);
+
     if (this.drawerTab === 'landmarks') {
       for (const lm of this.data.landmarks) {
         const found = this.discoveredLandmarks.has(lm.id);
-        const distStr = playerPos
-          ? ` • ${Math.round(Math.hypot(playerPos.x - lm.position[0], playerPos.z - lm.position[1]))}m`
-          : '';
-        const item = document.createElement('div');
-        item.className = `lm-item ${found ? 'found' : ''}`;
-        item.innerHTML = `
-          <div>
-            <div class="lm-name">${found ? '✓ ' : ''}${lm.name}</div>
-            <div class="lm-sub">${lm.category} — ${lm.tagline}${distStr}</div>
-          </div>
-          <button class="tp-btn">Go →</button>
-        `;
-        item.querySelector('.tp-btn')!.addEventListener('click', () => {
-          this.cb.onTeleport(lm.spawn[0], lm.spawn[1], lm.position[0], lm.position[1]);
-          this.drawerEl.classList.add('hidden');
-          this.showLandmarkCard(lm);
-        });
-        this.drawerListEl.appendChild(item);
+        row(pinFor(`lm:${lm.id}`)!, `${found ? '✓ ' : ''}${lm.name}`, `${lm.category} — ${lm.tagline} • ${dist(lm.position[0], lm.position[1])}`, found, 'Go →');
       }
     } else if (this.drawerTab === 'traditions') {
       for (const t of this.data.traditions) {
         const found = this.discoveredTraditions.has(t.id);
-        const item = document.createElement('div');
-        item.className = `lm-item ${found ? 'found' : ''}`;
-        item.innerHTML = `
-          <div>
-            <div class="lm-name">${found ? '✓ ' : ''}${t.name}</div>
-            <div class="lm-sub">${t.when} — ${t.where}</div>
-          </div>
-          <button class="tp-btn">Go →</button>
-        `;
-        item.querySelector('.tp-btn')!.addEventListener('click', () => {
-          this.cb.onTeleport(t.spawn[0], t.spawn[1], t.position[0], t.position[1]);
-          this.drawerEl.classList.add('hidden');
-          this.showTraditionCard(t);
-        });
-        this.drawerListEl.appendChild(item);
+        row(pinFor(`tr:${t.id}`)!, `${found ? '✓ ' : ''}${t.name}`, `${t.when} — ${t.where} • ${dist(t.position[0], t.position[1])}`, found, 'Go →');
       }
-    } else {
+    } else if (this.drawerTab === 'hoppers') {
       for (const h of this.data.hoppers) {
         const got = this.collectedHoppers.has(h.id);
-        const item = document.createElement('div');
-        item.className = `lm-item ${got ? 'found' : ''}`;
-        item.innerHTML = `
-          <div>
-            <div class="lm-name">${got ? '★ ' : '○ '}${h.name}</div>
-            <div class="lm-sub">${got ? 'Collected!' : `Hint: ${h.hint}`}</div>
-          </div>
-          <button class="tp-btn">${got ? 'Visit' : 'Nearby'}</button>
-        `;
-        item.querySelector('.tp-btn')!.addEventListener('click', () => {
-          this.cb.onTeleport(h.position[0] - 5, h.position[1] + 5, h.position[0], h.position[1]);
-          this.drawerEl.classList.add('hidden');
-        });
-        this.drawerListEl.appendChild(item);
+        const pin: MapPin = pinFor(`hp:${h.id}`) ?? {
+          id: `hp:${h.id}`,
+          kind: 'hopper',
+          x: h.position[0],
+          z: h.position[1],
+          spawn: [h.position[0] - 5, h.position[1] + 5],
+          label: h.name,
+          sub: 'Design Nature hopper',
+          done: true,
+        };
+        row(pin, `${got ? '★ ' : '○ '}${h.name}`, got ? 'Collected!' : `Hint: ${h.hint}`, got, got ? 'Visit' : 'Nearby');
       }
+    } else {
+      for (const q of this.quests) {
+        const passed = q.status === 'passed';
+        const state = q.status === 'active' ? 'In progress' : passed ? `Passed${q.result ? ` · ${q.result}` : ''}` : q.blurb;
+        row(pinFor(`qs:${q.id}`)!, `${passed ? '✓ ' : ''}${q.title}`, `${q.tradition} — ${state}`, passed, 'Go →');
+      }
+      const note = document.createElement('p');
+      note.className = 'drawer-note';
+      note.textContent = 'Walk into a pink ring on campus to start its quest. Each one plays out a real Olin tradition.';
+      this.drawerListEl.appendChild(note);
     }
   }
 
@@ -705,95 +1188,7 @@ export class CampusHUD {
     off.width = w;
     off.height = h;
     const ctx = off.getContext('2d')!;
-
-    // Deep stylized cartographic green-slate base
-    // Light cartographic base, like Olin's campus map
-    ctx.fillStyle = '#eef2ea';
-    ctx.fillRect(0, 0, w, h);
-
-    // Subtle Parcel B forest tint on East side
-    const [pbX] = this.worldToMap(145, 0, w, h);
-    ctx.fillStyle = 'rgba(126, 168, 120, 0.28)';
-    ctx.fillRect(pbX, 0, w - pbX, h);
-
-    // Grass pitches & parking areas
-    for (const a of this.data.areas) {
-      ctx.beginPath();
-      a.polygon.forEach(([x, z], idx) => {
-        const [mx, my] = this.worldToMap(x, z, w, h);
-        if (idx === 0) ctx.moveTo(mx, my);
-        else ctx.lineTo(mx, my);
-      });
-      ctx.closePath();
-      if (a.kind === 'parking') ctx.fillStyle = 'rgba(167, 169, 172, 0.45)';
-      else if (a.kind === 'grass_pitch' || a.kind === 'baseball') ctx.fillStyle = 'rgba(52, 158, 73, 0.28)';
-      else if (a.kind === 'tennis') ctx.fillStyle = 'rgba(38, 170, 165, 0.4)';
-      else continue;
-      ctx.fill();
-    }
-
-    // Roads
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    for (const r of this.data.roads) {
-      ctx.lineWidth = r.kind === 'primary' ? 2.4 : 1.5;
-      ctx.beginPath();
-      r.points.forEach(([x, z], i) => {
-        const [mx, my] = this.worldToMap(x, z, w, h);
-        if (i === 0) ctx.moveTo(mx, my);
-        else ctx.lineTo(mx, my);
-      });
-      ctx.stroke();
-    }
-
-    // Walkways
-    ctx.strokeStyle = 'rgba(200, 180, 142, 0.9)';
-    ctx.lineWidth = 0.85;
-    for (const p of this.data.paths) {
-      ctx.beginPath();
-      p.points.forEach(([x, z], i) => {
-        const [mx, my] = this.worldToMap(x, z, w, h);
-        if (i === 0) ctx.moveTo(mx, my);
-        else ctx.lineTo(mx, my);
-      });
-      ctx.stroke();
-    }
-
-    // Buildings (Olin Hero in vibrant Olin Blue!)
-    for (const b of this.data.buildings) {
-      ctx.beginPath();
-      b.polygon.forEach(([x, z], i) => {
-        const [mx, my] = this.worldToMap(x, z, w, h);
-        if (i === 0) ctx.moveTo(mx, my);
-        else ctx.lineTo(mx, my);
-      });
-      ctx.closePath();
-      const isOlin = b.category.startsWith('olin_');
-      ctx.fillStyle = isOlin ? '#009bdf' : 'rgba(150, 156, 164, 0.55)';
-      ctx.fill();
-      if (isOlin) {
-        ctx.strokeStyle = '#00458c';
-        ctx.lineWidth = 0.8;
-        ctx.stroke();
-      }
-    }
-
-    // Crisp label for The Oval & Babson
-    const [ox, oy] = this.worldToMap(this.data.ovalCenter[0], this.data.ovalCenter[1], w, h);
-    ctx.fillStyle = '#00458c';
-    ctx.font = '700 8px "Barlow Semi Condensed", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('THE OVAL', ox, oy + 3);
-
-    const [bx, by] = this.worldToMap(15, -165, w, h);
-    ctx.fillStyle = '#00653e';
-    ctx.fillText('BABSON', bx, by);
-
-    const [px, py] = this.worldToMap(222, 145, w, h);
-    ctx.fillStyle = '#00653e';
-    ctx.fillText('PARCEL B', px, py);
-
+    drawCampusBase(ctx, this.data, w, h, (x, z) => this.worldToMap(x, z, w, h), w / (this.mapMaxX - this.mapMinX), 'mini');
     this.mapStaticCanvas = off;
   }
 
@@ -807,6 +1202,9 @@ export class CampusHUD {
     uncollectedHoppers: HopperData[]
   ) {
     this.tickToast(dt);
+    this.lastPlayer.x = playerPos.x;
+    this.lastPlayer.z = playerPos.z;
+    this.lastPlayer.yaw = yaw;
 
     // Heading label (0 = North, -PI/2 = East, PI/2 = West)
     const dirs = ['N', 'NW', 'W', 'SW', 'S', 'SE', 'E', 'NE'];
@@ -814,7 +1212,7 @@ export class CampusHUD {
     const compass = dirs[Math.round((norm / (Math.PI * 2)) * 8) % 8];
 
     this.zoneNameEl.textContent = zoneLabel;
-    this.zoneMetaEl.textContent = `${Math.round(absElev)} m up · facing ${compass}`;
+    this.zoneMetaEl.textContent = this.indoorPlan ? 'Indoors · ground floor' : `${Math.round(absElev)} m up · facing ${compass}`;
     const mph = Math.abs(speedMs) * 2.237;
     this.speedValEl.textContent = mph.toFixed(1);
     // The speed pill earns its space only while you're riding or actually moving
@@ -822,10 +1220,29 @@ export class CampusHUD {
     this.playTime += dt;
     this.controlsBarEl.classList.toggle('faded', !this.keyHintsAlways && this.playTime > 60);
 
-    // Draw live Minimap overlay
     const w = this.minimapCanvas.width;
     const h = this.minimapCanvas.height;
     const ctx = this.minimapCtx;
+
+    // Indoors: a floor plan with the player's arrow on it
+    if (this.indoorPlan) {
+      const plan = this.indoorPlan;
+      const s = Math.min((w - 12) / (plan.maxX - plan.minX), (h - 12) / (plan.maxZ - plan.minZ));
+      const ox = (w - (plan.maxX - plan.minX) * s) / 2;
+      const oz = (h - (plan.maxZ - plan.minZ) * s) / 2;
+      const toMap = (x: number, z: number): [number, number] => [ox + (x - plan.minX) * s, oz + (z - plan.minZ) * s];
+      ctx.fillStyle = '#eef2ea';
+      ctx.fillRect(0, 0, w, h);
+      plan.draw(ctx, toMap, w, h);
+      for (const t of this.questTargets) {
+        const [tx, ty] = toMap(t.x, t.z);
+        drawPin(ctx, 'target', tx, ty, 4 + Math.sin(this.playTime * 5) * 0.8);
+      }
+      const [px, py] = toMap(playerPos.x, playerPos.z);
+      drawPlayerArrow(ctx, px, py, yaw);
+      return;
+    }
+
     ctx.drawImage(this.mapStaticCanvas, 0, 0);
 
     // Landmark pins
@@ -854,22 +1271,26 @@ export class CampusHUD {
       ctx.fill();
     }
 
+    // Quest start rings (pink diamonds), hidden while a quest runs so its targets stand out
+    if (!this.questActive) {
+      for (const q of this.quests) {
+        const [qx, qy] = this.worldToMap(q.position[0], q.position[1], w, h);
+        drawPin(ctx, 'quest', qx, qy, 3.4, q.status === 'passed');
+      }
+    }
+
+    // Where the quest in progress wants you: pulsing yellow bullseyes, pinned to the map edge when off it
+    for (const t of this.questTargets) {
+      let [tx, ty] = this.worldToMap(t.x, t.z, w, h);
+      tx = Math.max(6, Math.min(w - 6, tx));
+      ty = Math.max(6, Math.min(h - 6, ty));
+      drawPin(ctx, 'target', tx, ty, 4.6 + Math.sin(this.playTime * 5) * 0.9);
+    }
+
     // Player directional triangle
     const [px, py] = this.worldToMap(playerPos.x, playerPos.z, w, h);
-    ctx.save();
-    ctx.translate(px, py);
-    ctx.rotate(-yaw);
-    ctx.beginPath();
-    ctx.moveTo(0, -6.5);
-    ctx.lineTo(4.6, 5.2);
-    ctx.lineTo(0, 2.5);
-    ctx.lineTo(-4.6, 5.2);
-    ctx.closePath();
-    ctx.fillStyle = '#f47920';
-    ctx.fill();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-    ctx.restore();
+    drawPlayerArrow(ctx, px, py, yaw);
+
+    if (this.drawerTab === 'map' && this.isGuideOpen()) this.mapView.refresh();
   }
 }

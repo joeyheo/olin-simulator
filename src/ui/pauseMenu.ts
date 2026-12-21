@@ -25,7 +25,10 @@ export interface PauseCallbacks {
   getZone: () => string;
   isSoundOn: () => boolean;
   onToggleSound: () => boolean;
-  toast: (msg: string) => void;
+  /** Rewrites key mentions ("Press [V]") into what to tap on a phone; returns the text unchanged on a laptop. */
+  say: (text: string) => string;
+  /** `action` turns the toast into a button (so Undo works without a keyboard). */
+  toast: (msg: string, action?: { label: string; run: () => void }) => void;
   ui: (kind: UiSoundKind, opts?: { pointerType?: string; step?: number }) => void;
 }
 
@@ -167,6 +170,10 @@ export class PauseMenu {
               <button class="pm-switch" role="switch" data-set="showPrompts" aria-label="Show interact prompts"><span class="st"></span></button></div>
           </div>
           <div class="pm-pane" role="tabpanel" id="pm-p-display" aria-labelledby="pm-t-display" hidden>
+            <div class="pm-row"><div class="pm-lab"><b>Graphics style</b><span>PS2: low-res, dithered and hazy, like an early-2000s console cutscene (and lighter on phones). Standard: the clean original.</span></div>
+              <div class="pm-seg" role="radiogroup" aria-label="Graphics style">
+                <button role="radio" data-set="graphics" data-val="ps2">PS2</button>
+                <button role="radio" data-set="graphics" data-val="standard">Standard</button></div></div>
             <div class="pm-row"><div class="pm-lab"><b>Menu style</b><span>Light or navy menus. Changes apply right away.</span></div>
               <div class="pm-seg" role="radiogroup" aria-label="Menu style">
                 <button role="radio" data-set="menuStyle" data-val="light">Light</button>
@@ -319,7 +326,7 @@ export class PauseMenu {
       .join('');
     this.el.querySelector('#pm-where')!.textContent = `You're at ${this.cb.getZone()}`;
     const tip = this.tips.length ? this.tips[Math.floor(Math.random() * this.tips.length)] : '';
-    this.el.querySelector('#pm-tip')!.textContent = tip;
+    this.el.querySelector('#pm-tip')!.textContent = this.cb.say(tip);
     (this.el.querySelector('.pm-tip') as HTMLElement).hidden = !tip;
   }
 
@@ -383,8 +390,9 @@ export class PauseMenu {
       if (t.hasAttribute('data-back')) return this.back();
       if (t.getAttribute('role') === 'tab') return this.selectTab(t);
       if (t.getAttribute('role') === 'radio' && t.dataset.set) {
-        const key = t.dataset.set as 'menuStyle' | 'uiScale';
+        const key = t.dataset.set as 'menuStyle' | 'uiScale' | 'graphics';
         if (key === 'uiScale') this.settings.set('uiScale', Number(t.dataset.val) as SettingsState['uiScale']);
+        else if (key === 'graphics') this.settings.set('graphics', t.dataset.val as SettingsState['graphics']);
         else this.settings.set('menuStyle', t.dataset.val as SettingsState['menuStyle']);
         this.cb.ui('toggleOn');
         return;
@@ -461,9 +469,20 @@ export class PauseMenu {
         this.undoState = this.settings.reset();
         this.undoUntil = performance.now() + 6000;
         this.cb.ui('select');
-        this.cb.toast('Settings reset · press Z to undo');
+        // The toast is the Undo button on every device; Z still works on a keyboard
+        this.cb.toast('Settings reset', { label: 'Undo', run: () => this.undoReset() });
         break;
     }
+  }
+
+  /** Put back the settings from before "Reset settings" (within a few seconds). */
+  private undoReset(): boolean {
+    if (!this.undoState || performance.now() >= this.undoUntil) return false;
+    this.settings.replace(this.undoState);
+    this.undoState = null;
+    this.cb.toast('Settings restored');
+    this.cb.ui('select');
+    return true;
   }
 
   private onKey(e: KeyboardEvent) {
@@ -479,13 +498,7 @@ export class PauseMenu {
     }
     // An open menu owns input: no game keys reach the player or the HUD
     e.stopImmediatePropagation();
-    if (e.code === 'KeyZ' && this.undoState && performance.now() < this.undoUntil) {
-      this.settings.replace(this.undoState);
-      this.undoState = null;
-      this.cb.toast('Settings restored');
-      this.cb.ui('select');
-      return;
-    }
+    if (e.code === 'KeyZ' && this.undoReset()) return;
     if (e.code === 'Escape') {
       e.preventDefault();
       this.back();

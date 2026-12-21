@@ -203,6 +203,8 @@ export class CampusLandscape {
     const roadTexMain = createAsphaltTexture(true);
     const roadTexService = createAsphaltTexture(false);
     const walkTex = createWalkwayTexture();
+    // PS2 look: softer joints and the warmer, rosier paving of the film
+    walkTex.userData.retroTone = { contrast: 0.7, tint: [0.97, 0.87, 0.84] };
 
     const roadMatMain = new THREE.MeshStandardMaterial({
       map: roadTexMain,
