@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import './style.css';
 import rawCampusData from './data/campusData.json';
-import type { CampusData, LandmarkData, TraditionData } from './types';
+import type { CampusData, DynamicObstacle, LandmarkData, SeasonPreset, TimePreset, TraditionData } from './types';
 import { CampusGeo } from './scene/geo';
 import { SkyAndLighting } from './scene/skyAndLighting';
 import { CampusTerrain } from './scene/terrain';
@@ -15,6 +15,11 @@ import { CampusHUD } from './ui/hud';
 import { TouchControls, isTouchDevice } from './ui/touchControls';
 import { PauseMenu } from './ui/pauseMenu';
 import { Settings } from './ui/settings';
+import { RetroLook } from './scene/retro';
+import { FallenLeaves } from './scene/fallenLeaves';
+import { ShopInterior } from './scene/shopInterior';
+import { QuestSystem, SHOP_GUIDE_LOOK } from './gameplay/quests';
+import { ShopTour } from './gameplay/shopTour';
 // hi sa
 const campusData = rawCampusData as unknown as CampusData;
 
@@ -46,26 +51,79 @@ function init() {
   const terrain = new CampusTerrain(geo);
   const buildings = new CampusBuildings(geo);
   const landscape = new CampusLandscape(geo);
+  // Autumn leaves on the lawns (PS2 look only); part of the landscape, so they hide with it indoors
+  const leaves = new FallenLeaves(geo);
+  landscape.group.add(leaves.mesh);
   const life = new CampusLife(geo);
   const traditions = new CampusTraditions(geo);
   const sound = new SoundEngine();
 
-  scene.add(terrain.group, buildings.group, landscape.group, life.group, traditions.group);
+  // The one interior: the Shop on the MAC's ground floor (hidden until you walk in)
+  const shop = new ShopInterior();
+
+  scene.add(terrain.group, buildings.group, landscape.group, life.group, traditions.group, shop.group);
+
+  // The PS2 look (Settings → Display → Graphics style): low-res buffer, dither, glow, chunky textures
+  const retro = new RetroLook(renderer, renderer.getPixelRatio());
+  retro.setSize(window.innerWidth, window.innerHeight);
+  const draw = () => {
+    if (retro.enabled) retro.render(scene, camera);
+    else renderer.render(scene, camera);
+  };
 
   // 3. Player & Vehicles
   const player = new PlayerController(geo, renderer.domElement);
   scene.add(player.root);
-  player.dynamicObstacles = () => life.getObstacles();
 
   let playing = false;
   let paused = false;
+  /** Inside the Shop: the campus is hidden and the Shop's own walls and floor apply. */
+  let indoors = false;
+  let currentTime: TimePreset = 'golden';
+  let currentSeason: SeasonPreset = 'autumn';
   const settings = new Settings();
   let signsVisible = true;
   let activeLandmarkTarget: LandmarkData | null = null;
   let activeNPCTarget: CampusNPC | null = null;
   let activeTraditionTarget: TraditionData | null = null;
 
+  /** Push the sky's state (after a change of time, look or indoors) to everything that glows or is graded by it. */
+  const syncLight = () => {
+    buildings.setNightFactor(sky.nightFactor, retro.enabled ? sky.windowGlow : undefined);
+    landscape.setNightFactor(sky.nightFactor);
+    traditions.setNightFactor(sky.nightFactor);
+    player.setNightFactor(sky.nightFactor);
+    retro.setGrade(sky.grade);
+  };
+  const applyTime = (preset: TimePreset) => {
+    currentTime = preset;
+    sky.setPreset(preset);
+    syncLight();
+  };
+  /** The standard look or the PS2 look: resolution, textures, grain, light and grade switch together. */
+  const applyLook = (ps2: boolean) => {
+    retro.setEnabled(ps2);
+    sky.setRetro(ps2);
+    terrain.setRetro(ps2);
+    leaves.setRetro(ps2);
+    syncLight();
+  };
+  const applySeason = (season: SeasonPreset) => {
+    currentSeason = season;
+    terrain.setSeason(season);
+    buildings.setSeason(season);
+    landscape.setSeason(season);
+    leaves.setSeason(season);
+    traditions.setSeason(season);
+  };
+
   const triggerInteract = () => {
+    // Indoors the Shop answers; outdoors a quest gets first say (start, next line, throw)
+    if (indoors) {
+      tour.interact();
+      return;
+    }
+    if (quests.interact()) return;
     if (activeNPCTarget) {
       hud.showNPCDialogue(activeNPCTarget);
       return;
@@ -97,19 +155,8 @@ function init() {
         life.markLandmarkDiscovered(oval.id);
       }
     },
-    onTimeChange: (preset) => {
-      sky.setPreset(preset);
-      buildings.setNightFactor(sky.nightFactor);
-      landscape.setNightFactor(sky.nightFactor);
-      traditions.setNightFactor(sky.nightFactor);
-      player.setNightFactor(sky.nightFactor);
-    },
-    onSeasonChange: (season) => {
-      terrain.setSeason(season);
-      buildings.setSeason(season);
-      landscape.setSeason(season);
-      traditions.setSeason(season);
-    },
+    onTimeChange: applyTime,
+    onSeasonChange: applySeason,
     onVehicleChange: (mode) => {
       player.setVehicleMode(mode);
     },
@@ -117,6 +164,8 @@ function init() {
       player.setCameraMode(mode);
     },
     onTeleport: (x, z, lx, lz) => {
+      // Fast travel from inside the Shop walks you out of the door first
+      if (indoors) leaveShop(false);
       player.teleport(x, z, lx, lz);
     },
     onToggleSound: () => sound.toggle(),
@@ -128,10 +177,111 @@ function init() {
     onInteractClick: triggerInteract,
     onPause: () => pauseMenu.open(),
     onOpenSettings: () => pauseMenu.openSettings(),
+    onQuestQuit: () => {
+      if (tour.touring) tour.stop();
+      else quests.quit();
+    },
+    onSubtitleNext: () => {
+      if (indoors) tour.nextLine();
+      else quests.nextLine();
+    },
   });
 
   // After the HUD: it replaces ui-root's contents when it renders
   const touch = touchDevice ? new TouchControls(uiRoot, player) : null;
+
+  // Quests (the pink rings) and the Shop tour
+  const quests = new QuestSystem({
+    geo,
+    hud,
+    player,
+    sound,
+    life,
+    getTime: () => currentTime,
+    setTime: (t) => {
+      applyTime(t);
+      hud.syncTimeUI(t);
+    },
+    getSeason: () => currentSeason,
+    setSeason: (s) => {
+      applySeason(s);
+      hud.syncSeasonUI(s);
+    },
+    learnTradition: (id) => {
+      const t = campusData.traditions.find((x) => x.id === id);
+      if (!t) return;
+      hud.markTraditionDiscovered(t, true);
+      traditions.markDiscovered(id);
+    },
+    setAction: (label, run) => touch?.setAction(label, run),
+    enterShop: (withTour) => enterShop(withTour),
+  });
+  scene.add(quests.group);
+
+  const tour = new ShopTour(
+    {
+      hud,
+      player,
+      sound,
+      shop,
+      onDone: (result) => quests.completeExternal(result),
+      onLeave: () => leaveShop(true),
+    },
+    SHOP_GUIDE_LOOK
+  );
+  scene.add(tour.group);
+
+  const outdoorGroups = [terrain.group, buildings.group, landscape.group, life.group, traditions.group, quests.group];
+  const shopDoor = campusData.landmarks.find((l) => l.id === 'ac');
+  /** Where you come back out: on the O side of the MAC's west colonnade door, facing the O. */
+  const shopDoorstep: [number, number] = [-55.5, -22.0];
+
+  function setIndoors(on: boolean) {
+    indoors = on;
+    for (const g of outdoorGroups) g.visible = !on;
+    shop.group.visible = on;
+    tour.group.visible = on;
+    sky.setIndoor(on);
+    syncLight();
+    hud.setIndoorMap(on ? shop.plan : null);
+    hud.setInteractPrompt(null);
+    hud.hideInfoCard();
+  }
+
+  function enterShop(withTour: boolean) {
+    hud.fade(() => {
+      setIndoors(true);
+      player.enterSpace(shop.space, shop.entry.x, shop.entry.z, shop.entry.yaw);
+      tour.enter(withTour);
+      if (shopDoor) {
+        hud.markLandmarkDiscovered(shopDoor, true);
+        life.markLandmarkDiscovered(shopDoor.id);
+      }
+      if (!withTour) hud.showToast('The Shop. Every door has a card; the way out is behind you.');
+    });
+  }
+
+  /** Back out to the O. `fade` dips to black on the way (skipped when fast travel is about to move you anyway). */
+  function leaveShop(fade: boolean) {
+    const out = () => {
+      tour.leave();
+      setIndoors(false);
+      const [ox, oz] = campusData.ovalCenter;
+      player.leaveSpace(shopDoorstep[0], shopDoorstep[1], Math.atan2(-(ox - shopDoorstep[0]), -(oz - shopDoorstep[1])));
+    };
+    if (fade) hud.fade(out);
+    else out();
+  }
+
+  // Everything the player can bump into outdoors: Oliners, the rover, quest givers
+  const obstacleList: DynamicObstacle[] = [];
+  player.dynamicObstacles = () => {
+    obstacleList.length = 0;
+    if (indoors) return obstacleList;
+    for (const o of life.getObstacles()) obstacleList.push(o);
+    for (const o of quests.getObstacles()) obstacleList.push(o);
+    return obstacleList;
+  };
 
   // Pause menu, Settings and the reset-hopper confirm (Esc, or the ❚❚ toolbar button)
   const pauseMenu = new PauseMenu(uiRoot, campusData, settings, {
@@ -142,12 +292,14 @@ function init() {
       // A gameplay toast from before the pause would sit on top of the menu; menu toasts come after
       if (open) hud.hideToast();
       touch?.setVisible(playing && !open);
-      // Let the Baja / longboard hum fade out while paused
+      // Let the Baja / scooter hum fade out while paused
       if (open) sound.updateMovement(0.016, 0, 'walk', false);
     },
     onOpenGuide: () => hud.toggleDrawer('landmarks'),
     onPhotoMode: () => hud.togglePhotoMode(),
     onBackToTitle: () => {
+      if (indoors) leaveShop(false);
+      quests.quit();
       playing = false;
       touch?.setVisible(false);
       sound.updateMovement(0.016, 0, 'walk', false);
@@ -165,14 +317,19 @@ function init() {
       hud.syncSoundUI(on);
       return on;
     },
-    toast: (msg) => hud.showToast(msg),
+    say: (text) => hud.say(text),
+    toast: (msg, action) => hud.showToast(msg, action),
     ui: (kind, opts) => sound.playUi(kind, { ...opts, volume: settings.state.uiVolume / 5 }),
   });
 
+  // The campus never moves, so its grain is anchored to the world; everything else carries its own
+  for (const g of [terrain.group, buildings.group, landscape.group, traditions.group]) retro.adopt(g, 'world');
+  retro.adopt(scene, 'object');
   settings.subscribe((s) => {
     player.lookSensitivity = s.lookSensitivity / 5;
     player.invertY = s.invertY;
     hud.setKeyHintsAlways(s.keyHintsAlways);
+    applyLook(s.graphics === 'ps2');
   });
 
   // Switching tabs or apps mid-walk pauses the game
@@ -182,28 +339,29 @@ function init() {
 
   player.onVehicleChange = (mode) => {
     hud.syncVehicleUI(mode);
-    const label = mode === 'baja' ? 'Olin Baja SAE Buggy' : mode === 'longboard' ? 'Electric Longboard' : 'On Foot';
+    const label = mode === 'baja' ? 'Olin Baja SAE Buggy' : mode === 'scooter' ? 'Electric Scooter' : 'On Foot';
     if (playing) hud.showToast(`Mode: ${label}`);
   };
+  player.onVehicleDenied = (why) => hud.showToast(why);
   player.onCameraChange = (mode) => {
     hud.syncCameraUI(mode);
     touch?.syncCamera(mode);
     if (playing) {
-      const label = mode === 'drone' ? 'Free Aerial Drone (WASD + Space/F)' : mode === 'first' ? 'First-Person View' : 'Third-Person View';
+      const droneHow = touchDevice ? 'stick to fly, Jump to rise, Down to sink' : 'WASD + Space/F';
+      const label = mode === 'drone' ? `Free Aerial Drone (${droneHow})` : mode === 'first' ? 'First-Person View' : 'Third-Person View';
       hud.showToast(`Camera: ${label}`);
     }
   };
 
   // Apply initial Golden Hour lighting to buildings & lamps
-  buildings.setNightFactor(sky.nightFactor);
-  landscape.setNightFactor(sky.nightFactor);
-  traditions.setNightFactor(sky.nightFactor);
+  syncLight();
 
   // Resize handler
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
+    retro.setSize(window.innerWidth, window.innerHeight);
   });
 
   // 5. Main 60fps Simulation Loop
@@ -236,7 +394,7 @@ function init() {
     // Paused: the scene stays on screen behind the menu but time stands still
     if (paused) {
       hud.tickToast(dt);
-      renderer.render(scene, camera);
+      draw();
       return;
     }
     elapsed += dt;
@@ -244,9 +402,25 @@ function init() {
     player.update(dt, camera, playing, elapsed, sky.nightFactor);
 
     const focusPos = player.cameraMode === 'drone' ? player.dronePos : player.position;
-    sky.update(dt, focusPos);
+    const camGround = indoors ? 0 : geo.getElevation(camera.position.x, camera.position.z);
+    sky.update(dt, focusPos, indoors ? 0 : camera.position.y - camGround);
+    retro.setMist(sky.mist, camGround, camera.position.y);
+
+    // Inside the Shop nothing outdoors runs: the tour, the door cards and the floor plan take over
+    if (indoors) {
+      tour.update(dt, elapsed, player.position);
+      if (playing) {
+        sound.updateMovement(dt, Math.abs(player.speed), player.vehicleMode, player.grounded);
+        hud.setInteractPrompt(tour.getPrompt());
+        hud.update(dt, player.position, player.yaw, player.speed, 0, shop.roomAt(player.position.x, player.position.z), []);
+      }
+      draw();
+      return;
+    }
+
     landscape.update(elapsed, sky.nightFactor);
     traditions.update(elapsed);
+    quests.update(dt, elapsed, player.position, playing);
 
     life.update(
       dt,
@@ -285,7 +459,13 @@ function init() {
       activeTraditionTarget = nearTradition;
       activeLandmarkTarget = nearestLandmark;
 
-      if (nearNPC) {
+      const questPrompt = quests.getPrompt();
+      if (questPrompt) {
+        hud.setInteractPrompt(questPrompt);
+      } else if (quests.isRunning()) {
+        // Mid-quest the markers do the talking; no "Inspect" prompts popping up as you race past
+        hud.setInteractPrompt(null);
+      } else if (nearNPC) {
         hud.setInteractPrompt(`Talk to ${nearNPC.name}`);
       } else if (nearTradition) {
         hud.setInteractPrompt(`Learn about ${nearTradition.name}`);
@@ -295,17 +475,19 @@ function init() {
         hud.setInteractPrompt(null);
       }
       // Settings can hide prompts on desktop (E still works); on touch they're the only way to interact
-      if (!touchDevice && !settings.state.showPrompts) hud.setInteractPrompt(null);
+      if (!touchDevice && !settings.state.showPrompts && !questPrompt) hud.setInteractPrompt(null);
 
       const absElev = geo.getAbsoluteElevationMeters(focusPos.x, focusPos.z);
       hud.update(dt, focusPos, player.cameraMode === 'drone' ? player.camYaw : player.yaw, player.speed, absElev, zoneName, life.getUncollectedHoppers());
     }
 
-    renderer.render(scene, camera);
+    draw();
   }
 
   // Dev-only screenshot hook: ?shot=x,z,lookX,lookZ[,pitch]&time=day&season=winter&hud=0
   if (import.meta.env.DEV) {
+    // Handles for automated play-testing from the browser console (never in a production build)
+    (window as unknown as { __sim: unknown }).__sim = { player, hud, sky, life, traditions, scene, camera, renderer, geo, settings, quests, tour, shop, enterShop, leaveShop, retro };
     const q = new URLSearchParams(location.search);
     const shot = q.get('shot');
     if (shot) {
@@ -313,18 +495,16 @@ function init() {
       (document.getElementById('start-btn') as HTMLButtonElement | null)?.click();
       const t = q.get('time');
       if (t) {
-        sky.setPreset(t as Parameters<typeof sky.setPreset>[0]);
-        buildings.setNightFactor(sky.nightFactor);
-        landscape.setNightFactor(sky.nightFactor);
-        traditions.setNightFactor(sky.nightFactor);
+        applyTime(t as TimePreset);
+        hud.syncTimeUI(t as TimePreset);
       }
+      // &gfx=standard|ps2 overrides the saved graphics style for this page load
+      const gfx = q.get('gfx');
+      if (gfx) applyLook(gfx === 'ps2');
       const season = q.get('season');
       if (season) {
-        const s = season as Parameters<typeof terrain.setSeason>[0];
-        terrain.setSeason(s);
-        buildings.setSeason(s);
-        landscape.setSeason(s);
-        traditions.setSeason(s);
+        applySeason(season as SeasonPreset);
+        hud.syncSeasonUI(season as SeasonPreset);
       }
       player.teleport(x, z, lx, lz);
       if (!Number.isNaN(pitch) && pitch !== undefined) player.camPitch = pitch;
@@ -338,6 +518,16 @@ function init() {
         player.camPitch = dp;
       }
       if (q.get('hud') === '0') uiRoot.style.display = 'none';
+      // &vehicle=scooter|baja, &cam=distance,pitch[,yawOffset] for close-ups of the rider
+      const veh = q.get('vehicle');
+      if (veh) player.setVehicleMode(veh as Parameters<typeof player.setVehicleMode>[0]);
+      const cam = q.get('cam');
+      if (cam) {
+        const [cd, cp, cyo] = cam.split(',').map(Number);
+        player.camDistance = cd;
+        if (!Number.isNaN(cp)) player.camPitch = cp;
+        if (!Number.isNaN(cyo) && cyo !== undefined) player.camYaw += cyo;
+      }
       // &stats=1 overlays draw calls and triangles, plus each landmark's own triangle and mesh count
       if (q.get('stats') === '1') {
         setTimeout(() => {
@@ -369,6 +559,11 @@ function init() {
       if (lm) hud.showLandmarkCard(lm);
       const trad = card ? campusData.traditions.find((t) => t.id === card) : undefined;
       if (trad) hud.showTraditionCard(trad);
+      // &quest=id starts a quest with its brief skipped; &shop=1 walks into the Shop, &shop=tour with the guide
+      const questId = q.get('quest');
+      if (questId) quests.debugStart(questId);
+      const shopArg = q.get('shop');
+      if (shopArg) enterShop(shopArg === 'tour');
       if (q.get('world') === '1') (document.getElementById('more-btn') as HTMLButtonElement | null)?.click();
       const menu = q.get('menu');
       if (menu) setTimeout(() => pauseMenu.devOpen(menu as 'pause' | 'settings' | 'confirm', q.get('tab') ?? undefined), 300);

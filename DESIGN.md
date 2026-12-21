@@ -65,3 +65,18 @@ Up"; IEEE Spectrum "The Olin Experiment"; Wikimedia Commons Category:Olin Colleg
   The generic extruder in `src/scene/buildings.ts` skips registered buildings.
 - `src/scene/landmarks/util.ts`: shared geometry helpers. `landmarks/types.ts`: the builder context and shared materials.
 - Dev screenshots: `?hud=0&time=day&shot=x,z,lookX,lookZ&drone=x,y,z,yaw,pitch` (yaw: forward = (-sin, -cos)).
+
+## Additions (December 2026)
+
+These extend the brief above. Where one departs from the team's answers, it says so, so the team can keep or drop it.
+
+| Addition | Where | Notes |
+|---|---|---|
+| Phone layout | `src/ui/hud.ts`, `src/ui/mapView.ts`, `src/style.css` | The Campus Guide is a bottom sheet on a phone held upright. A selected landmark opens as a two-line banner that unfolds. Tapping the corner map opens a big map (drag, pinch, pick, then "Go here"). No text on touch names a key: `CampusHUD.say()` swaps key mentions for what to tap. The laptop layout is unchanged apart from the new Map and Quests tabs. |
+| Electric scooter | `src/gameplay/player.ts` | Replaces the electric longboard (answer 4). `VehicleMode` is now `'walk' \| 'scooter' \| 'baja'`; the key is still `B`. |
+| People | `src/gameplay/characters.ts` | One low-poly character builder for the player, the Oliners, quest givers and the Shop guide: vertex colours, a 4-face texture, joints at shoulders, elbows, hips and knees. Crowd figures use the simple rig (5 draw calls each). Frank the Phoenix is unchanged. |
+| Quests | `src/gameplay/quests.ts` | Eight quests built from five step kinds (collect, goto, race, hit, tag). Every fact a quest states comes from `campusData.json`; the errands are made up. Quest spots are checked against the colliders. |
+| Olin Shop Tours | `src/scene/shopInterior.ts`, `src/gameplay/shopTour.ts` | **Departs from answer 2 ("Exteriors only; no interiors").** One interior, the Shop in the MAC. Names, room numbers and equipment are from machineshop.olin.edu (read December 2026). The site gives no floor plan, so the corridor layout is a sketch and is labelled as one in the game. The interior sits at x, z = 2000 (outside the campus bounds); the campus is hidden while the player is inside. |
+| PS2 look | `src/scene/retro.ts`, `src/scene/skyAndLighting.ts` (`RETRO`), `src/scene/fallenLeaves.ts` | **Departs from answer 3 ("realism first").** A graphics style, on by default in this branch, switchable in Settings → Display (`graphics: 'ps2' \| 'standard'`). Picture: the canvas drops to about 480 lines; a glow pass, a colour grade per time of day and a 15-bit ordered dither are applied; textures are pixelated; highlights are flattened. Light: each time of day has its own sun, ambient, six-stop sky gradient and close warm haze with ground mist (the `RETRO` table; golden hour and night use the numbers the "how Olin must feel like" film was rendered with), and colours go through a plain soft clip instead of the filmic curve. Surfaces: every solid material gets a point-sampled grain laid on by world position (a small `onBeforeCompile` addition, removed again when the look is switched off); lawns turn olive; masonry, paving and lit windows are re-toned through `texture.userData.retroTone` and `material.userData.retroColor`; autumn lawns get fallen leaves. "Standard" is the original render: none of this runs and its shaders are stock. To make Standard the default, change `graphics` in `defaults()` in `src/ui/settings.ts`. |
+
+Dev hooks added to the screenshot URL: `&vehicle=scooter|baja`, `&cam=distance,pitch[,yawOffset]`, `&gfx=ps2|standard`, `&quest=<id>`, `&shop=1|tour`, `&drawer=map|quests`. In dev builds `window.__sim` exposes the game objects for automated play-tests.

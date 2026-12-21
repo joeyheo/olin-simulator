@@ -1,6 +1,22 @@
 import * as THREE from 'three';
 import type { CameraMode, DynamicObstacle, VehicleMode } from '../types';
 import { CampusGeo } from '../scene/geo';
+import { buildCharacter, PLAYER_LOOK, poseCheer, poseIdle, poseScooter, poseSeated, poseThrow, poseWalk, type CharacterRig } from './characters';
+
+/**
+ * Somewhere other than the open campus that the player can walk around in (the Shop inside the
+ * MAC). While one is set, it answers the questions the terrain normally answers.
+ */
+export interface MoveSpace {
+  /** Floor height under (x, z). */
+  floorY(x: number, z: number): number;
+  /** Push a circle of `radius` out of walls and furniture. */
+  resolve(x: number, z: number, radius: number): { x: number; z: number; collided: boolean };
+  /** Pull the third-person camera in until nothing stands between it and the player. Edits `cam`. */
+  clampCamera(pivot: THREE.Vector3, cam: THREE.Vector3): void;
+  /** The longest third-person camera distance that works in here. */
+  maxCamDistance: number;
+}
 
 export class PlayerController {
   public readonly root = new THREE.Group();
@@ -22,6 +38,13 @@ export class PlayerController {
   /** On-screen touch controls: analog stick (-1..1) and held buttons */
   public readonly touchInput = { forward: 0, strafe: 0, jump: false, sprint: false, down: false };
 
+  /** Indoors (the Shop): walls, floor and camera limits come from here instead of the terrain. */
+  public space: MoveSpace | null = null;
+  /** Lets a quest veto a change of wheels; return why not, or null to allow it. */
+  public vehicleGuard: (mode: VehicleMode) => string | null = () => null;
+  /** Freezes movement and looking (dialogue, a quest banner). */
+  public frozen = false;
+
   // Key state
   private keys = new Set<string>();
   /** Look speed multiplier from Settings (1 = original feel) */
@@ -42,15 +65,18 @@ export class PlayerController {
   private walkCycle = 0;
   private moveDir = new THREE.Vector3();
   private steerAngle = 0;
+  private lean = 0;
+  private throwT = 1;
+  private cheerUntil = 0;
   private geo: CampusGeo;
 
   // Visual sub-meshes
   private studentGroup!: THREE.Group;
-  private leftArm!: THREE.Mesh;
-  private rightArm!: THREE.Mesh;
-  private leftLeg!: THREE.Mesh;
-  private rightLeg!: THREE.Mesh;
-  private longboardGroup!: THREE.Group;
+  private rig!: CharacterRig;
+  private carryMount!: THREE.Group;
+  private scooterGroup!: THREE.Group;
+  private scooterWheels: THREE.Mesh[] = [];
+  private scooterSteer!: THREE.Group;
   private bajaGroup!: THREE.Group;
   private bajaWheels: THREE.Mesh[] = [];
   private bajaHeadlights: THREE.SpotLight[] = [];
@@ -58,6 +84,8 @@ export class PlayerController {
   public onInteract?: () => void;
   public onVehicleChange?: (mode: VehicleMode) => void;
   public onCameraChange?: (mode: CameraMode) => void;
+  /** A change of wheels was refused (indoors, or a quest needs what you are on). */
+  public onVehicleDenied?: (reason: string) => void;
 
   constructor(geo: CampusGeo, domElement: HTMLElement) {
     this.geo = geo;
@@ -80,116 +108,82 @@ export class PlayerController {
   }
 
   private buildCharacterAndVehicles() {
-    // 1. Stylized Olin Student Avatar (Olin Blue hoodie + backpack!)
-    this.studentGroup = new THREE.Group();
-
-    const skinMat = new THREE.MeshStandardMaterial({ color: '#f0c29e', roughness: 0.72 });
-    const hoodieMat = new THREE.MeshStandardMaterial({ color: '#009bdf', roughness: 0.75 });
-    const pantsMat = new THREE.MeshStandardMaterial({ color: '#2b3340', roughness: 0.85 });
-    const shoeMat = new THREE.MeshStandardMaterial({ color: '#eceff3', roughness: 0.7 });
-    const hairMat = new THREE.MeshStandardMaterial({ color: '#2e221b', roughness: 0.85 });
-    const packMat = new THREE.MeshStandardMaterial({ color: '#e09f3e', roughness: 0.78 });
-
-    // Torso (Olin Blue hoodie)
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.72, 0.32), hoodieMat);
-    torso.position.y = 1.15;
-    torso.castShadow = true;
-    this.studentGroup.add(torso);
-
-    // Subtle white "O" chest emblem
-    const badge = new THREE.Mesh(
-      new THREE.RingGeometry(0.06, 0.1, 14),
-      new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide })
-    );
-    badge.position.set(0, 1.24, -0.165);
-    this.studentGroup.add(badge);
-
-    // Backpack (carrying laptop + Arduino + multimeter!)
-    const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.56, 0.22), packMat);
-    backpack.position.set(0, 1.16, 0.24);
-    backpack.castShadow = true;
-    this.studentGroup.add(backpack);
-
-    // Head + hair
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), skinMat);
-    head.position.y = 1.72;
-    head.castShadow = true;
-    this.studentGroup.add(head);
-
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.235, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
-    hair.position.set(0, 1.75, 0.02);
-    this.studentGroup.add(hair);
-
-    // Articulated arms & legs (pivoted at shoulder/hip)
-    const armGeo = new THREE.BoxGeometry(0.16, 0.62, 0.16);
-    armGeo.translate(0, -0.26, 0);
-    this.leftArm = new THREE.Mesh(armGeo, hoodieMat);
-    this.leftArm.position.set(-0.37, 1.44, 0);
-    this.leftArm.castShadow = true;
-    this.studentGroup.add(this.leftArm);
-
-    this.rightArm = new THREE.Mesh(armGeo, hoodieMat);
-    this.rightArm.position.set(0.37, 1.44, 0);
-    this.rightArm.castShadow = true;
-    this.studentGroup.add(this.rightArm);
-
-    const legGeo = new THREE.BoxGeometry(0.2, 0.72, 0.2);
-    legGeo.translate(0, -0.34, 0);
-    this.leftLeg = new THREE.Mesh(legGeo, pantsMat);
-    this.leftLeg.position.set(-0.15, 0.78, 0);
-    this.leftLeg.castShadow = true;
-    this.studentGroup.add(this.leftLeg);
-
-    this.rightLeg = new THREE.Mesh(legGeo, pantsMat);
-    this.rightLeg.position.set(0.15, 0.78, 0);
-    this.rightLeg.castShadow = true;
-    this.studentGroup.add(this.rightLeg);
-
-    // Shoes attached to legs
-    const shoeGeo = new THREE.BoxGeometry(0.22, 0.14, 0.34);
-    const lShoe = new THREE.Mesh(shoeGeo, shoeMat);
-    lShoe.position.set(0, -0.68, -0.05);
-    this.leftLeg.add(lShoe);
-    const rShoe = new THREE.Mesh(shoeGeo, shoeMat);
-    rShoe.position.set(0, -0.68, -0.05);
-    this.rightLeg.add(rShoe);
-
+    // 1. The student: a low-poly Oliner in a faded navy hoodie, jeans and canvas sneakers, pack on their back
+    // In the PS2 look the player wears the film's dark navy hoodie and dark jeans
+    this.rig = buildCharacter(PLAYER_LOOK, { deepen: 1.7 });
+    this.studentGroup = this.rig.root;
+    // Whatever a quest hands the player rides on top of the pack, so it works on foot, on the scooter and in the Baja
+    this.carryMount = new THREE.Group();
+    this.carryMount.position.set(0, 0.66, 0.2);
+    this.rig.hips.add(this.carryMount);
+    this.root.rotation.order = 'YXZ'; // yaw first, then lean into turns
     this.root.add(this.studentGroup);
 
-    // 2. Electric Longboard (Olin custom DIY e-board with Olin Blue LED underglow!)
-    this.longboardGroup = new THREE.Group();
-    const deckMat = new THREE.MeshStandardMaterial({ color: '#c48342', roughness: 0.65 });
+    // 2. Electric scooter: Olin-blue stem and deck, grip tape, a headlight and the old board's blue underglow
+    this.scooterGroup = new THREE.Group();
+    const frameBlue = new THREE.MeshStandardMaterial({ color: '#009bdf', roughness: 0.4, metalness: 0.45 });
     const gripMat = new THREE.MeshStandardMaterial({ color: '#20242a', roughness: 0.92 });
-    const wheelUrethane = new THREE.MeshStandardMaterial({ color: '#ff6f2c', roughness: 0.4 });
+    const tire = new THREE.MeshStandardMaterial({ color: '#191b1f', roughness: 0.9 });
+    const hub = new THREE.MeshStandardMaterial({ color: '#d5dbe2', roughness: 0.35, metalness: 0.7 });
     const glowMat = new THREE.MeshBasicMaterial({ color: '#29a8ff' });
+    const lampMat = new THREE.MeshBasicMaterial({ color: '#fff6d8' });
+    const part = (geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D = this.scooterGroup, shadow = true) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = shadow;
+      parent.add(m);
+      return m;
+    };
+    const tubeBetween = (a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Material, parent: THREE.Object3D) => {
+      const dir = new THREE.Vector3().subVectors(b, a);
+      const m = part(new THREE.CylinderGeometry(r, r, dir.length(), 8), mat, parent);
+      m.position.copy(a).add(b).multiplyScalar(0.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      return m;
+    };
 
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 1.28), deckMat);
-    deck.position.y = 0.16;
-    deck.castShadow = true;
-    this.longboardGroup.add(deck);
+    part(new THREE.BoxGeometry(0.17, 0.045, 0.66), frameBlue).position.set(0, 0.135, 0.02);
+    part(new THREE.BoxGeometry(0.15, 0.012, 0.52), gripMat, this.scooterGroup, false).position.set(0, 0.164, 0.03);
+    part(new THREE.BoxGeometry(0.13, 0.05, 0.42), gripMat, this.scooterGroup, false).position.set(0, 0.095, 0.03);
+    part(new THREE.BoxGeometry(0.14, 0.012, 0.5), glowMat, this.scooterGroup, false).position.set(0, 0.066, 0.03);
+    // Rear fender and tail light
+    const fender = part(new THREE.BoxGeometry(0.075, 0.014, 0.24), frameBlue);
+    fender.position.set(0, 0.245, 0.4);
+    fender.rotation.x = 0.28;
+    part(new THREE.BoxGeometry(0.05, 0.025, 0.012), new THREE.MeshBasicMaterial({ color: '#ff4b3a' }), this.scooterGroup, false).position.set(0, 0.215, 0.522);
+    // Neck from the deck up to the steering head
+    tubeBetween(new THREE.Vector3(0, 0.14, -0.3), new THREE.Vector3(0, 0.3, -0.455), 0.03, frameBlue, this.scooterGroup);
 
-    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.015, 1.2), gripMat);
-    grip.position.y = 0.19;
-    this.longboardGroup.add(grip);
-
-    const batteryBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.66), gripMat);
-    batteryBox.position.y = 0.11;
-    this.longboardGroup.add(batteryBox);
-
-    const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.02, 0.82), glowMat);
-    ledStrip.position.y = 0.125;
-    this.longboardGroup.add(ledStrip);
-
-    for (const wx of [-0.21, 0.21]) {
-      for (const wz of [-0.45, 0.45]) {
-        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.08, 12), wheelUrethane);
-        wheel.rotation.z = Math.PI / 2;
-        wheel.position.set(wx, 0.08, wz);
-        this.longboardGroup.add(wheel);
-      }
+    // Everything that turns with the bars: stem, handlebar, fork and the front wheel
+    this.scooterSteer = new THREE.Group();
+    this.scooterSteer.position.set(0, 0, -0.47);
+    this.scooterGroup.add(this.scooterSteer);
+    // The bar sits at the standing rider's waist (about 1.1 m above the deck)
+    const BAR_Y = 1.27;
+    tubeBetween(new THREE.Vector3(0, 0.24, -0.02), new THREE.Vector3(0, BAR_Y, 0.07), 0.022, frameBlue, this.scooterSteer);
+    const bar = part(new THREE.CylinderGeometry(0.017, 0.017, 0.52, 8), hub, this.scooterSteer);
+    bar.rotation.z = Math.PI / 2;
+    bar.position.set(0, BAR_Y, 0.07);
+    for (const sx of [-0.21, 0.21]) {
+      const g = part(new THREE.CylinderGeometry(0.023, 0.023, 0.11, 8), gripMat, this.scooterSteer, false);
+      g.rotation.z = Math.PI / 2;
+      g.position.set(sx, BAR_Y, 0.07);
+      tubeBetween(new THREE.Vector3(sx * 0.19, 0.26, -0.02), new THREE.Vector3(sx * 0.19, 0.115, -0.05), 0.012, hub, this.scooterSteer);
     }
-    this.longboardGroup.visible = false;
-    this.root.add(this.longboardGroup);
+    part(new THREE.BoxGeometry(0.09, 0.05, 0.035), gripMat, this.scooterSteer, false).position.set(0, BAR_Y + 0.01, 0.05);
+    part(new THREE.BoxGeometry(0.06, 0.04, 0.02), lampMat, this.scooterSteer, false).position.set(0, 1.08, 0.035);
+
+    const wheelGeo = new THREE.CylinderGeometry(0.115, 0.115, 0.05, 14).rotateZ(Math.PI / 2);
+    const hubGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.056, 8).rotateZ(Math.PI / 2);
+    const front = part(wheelGeo, tire, this.scooterSteer);
+    front.position.set(0, 0.115, -0.05);
+    front.add(new THREE.Mesh(hubGeo, hub));
+    const rear = part(wheelGeo, tire);
+    rear.position.set(0, 0.115, 0.4);
+    rear.add(new THREE.Mesh(hubGeo, hub));
+    this.scooterWheels.push(front, rear);
+
+    this.scooterGroup.visible = false;
+    this.root.add(this.scooterGroup);
 
     // 3. Olin Baja SAE Off-Road Buggy! (Tubular roll cage, knobby tires, headlights)
     this.bajaGroup = new THREE.Group();
@@ -311,13 +305,13 @@ export class PlayerController {
       this.keys.add(code);
 
       if (code === 'KeyB') {
-        this.setVehicleMode(this.vehicleMode === 'longboard' ? 'walk' : 'longboard');
+        this.setVehicleMode(this.vehicleMode === 'scooter' ? 'walk' : 'scooter');
       } else if (code === 'KeyV') {
         this.setVehicleMode(this.vehicleMode === 'baja' ? 'walk' : 'baja');
       } else if (code === 'Digit1') {
         this.setVehicleMode('walk');
       } else if (code === 'Digit2') {
-        this.setVehicleMode('longboard');
+        this.setVehicleMode('scooter');
       } else if (code === 'Digit3') {
         this.setVehicleMode('baja');
       } else if (code === 'KeyC') {
@@ -424,30 +418,44 @@ export class PlayerController {
     Object.assign(this.touchInput, { forward: 0, strafe: 0, jump: false, sprint: false, down: false });
   }
 
-  setVehicleMode(mode: VehicleMode) {
+  /** `force` skips the indoor and quest checks (used when the game itself has to put you on foot). */
+  setVehicleMode(mode: VehicleMode, force = false) {
+    if (mode !== this.vehicleMode && !force) {
+      // No wheels in the Shop, and a quest can insist on (or forbid) a ride
+      const why = this.space && mode !== 'walk' ? 'No riding indoors. Walk the Shop floor.' : this.vehicleGuard(mode);
+      if (why) {
+        this.onVehicleDenied?.(why);
+        // Re-announce the current mode so the HUD's buttons snap back
+        this.onVehicleChange?.(this.vehicleMode);
+        return;
+      }
+    }
     this.vehicleMode = mode;
-    this.longboardGroup.visible = mode === 'longboard';
+    this.scooterGroup.visible = mode === 'scooter';
     this.bajaGroup.visible = mode === 'baja';
+    this.lean = 0;
+    this.root.rotation.z = 0;
 
     if (mode === 'baja') {
-      // Seat the student inside the Baja roll cage!
-      this.studentGroup.position.set(0, 0.26, 0.12);
-      this.studentGroup.rotation.y = 0;
-      this.studentGroup.scale.setScalar(0.86);
-    } else if (mode === 'longboard') {
-      this.studentGroup.position.set(0, 0.2, 0);
-      this.studentGroup.rotation.y = 0.68; // Carving stance!
-      this.studentGroup.scale.setScalar(1.0);
+      // Seat the student inside the Baja roll cage
+      this.studentGroup.position.set(0, 0.2, 0.2);
+      this.studentGroup.scale.setScalar(0.86 * (PLAYER_LOOK.scale ?? 1));
+    } else if (mode === 'scooter') {
+      // Standing on the deck
+      this.studentGroup.position.set(0, 0.17, 0.0);
+      this.studentGroup.scale.setScalar(PLAYER_LOOK.scale ?? 1);
     } else {
       this.studentGroup.position.set(0, 0, 0);
-      this.studentGroup.rotation.y = 0;
-      this.studentGroup.scale.setScalar(1.0);
+      this.studentGroup.scale.setScalar(PLAYER_LOOK.scale ?? 1);
     }
+    this.studentGroup.rotation.y = 0;
 
     this.onVehicleChange?.(mode);
   }
 
   setCameraMode(mode: CameraMode) {
+    // The drone can't fly indoors
+    if (this.space && mode === 'drone') mode = 'third';
     if (mode === 'drone' && this.cameraMode !== 'drone') {
       this.dronePos.set(this.position.x + Math.sin(this.camYaw) * 24, this.position.y + 34, this.position.z + Math.cos(this.camYaw) * 24);
       this.camPitch = 0.45;
@@ -474,9 +482,58 @@ export class PlayerController {
     this.root.position.copy(this.position);
   }
 
+  /** Step into an indoor space (on foot, third- or first-person) at a spot inside it. */
+  enterSpace(space: MoveSpace, x: number, z: number, yaw: number) {
+    if (this.vehicleMode !== 'walk') this.setVehicleMode('walk', true);
+    if (this.cameraMode === 'drone') this.setCameraMode('third');
+    this.space = space;
+    this.placeAt(x, space.floorY(x, z), z, yaw);
+  }
+
+  /** Back out onto campus at (x, z), facing `yaw`. */
+  leaveSpace(x: number, z: number, yaw: number) {
+    this.space = null;
+    const safe = this.geo.resolveCollisions(x, z, 0.8);
+    this.placeAt(safe.x, this.geo.getElevation(safe.x, safe.z), safe.z, yaw);
+  }
+
+  private placeAt(x: number, y: number, z: number, yaw: number) {
+    this.position.set(x, y, z);
+    this.vy = 0;
+    this.speed = 0;
+    this.yaw = yaw;
+    this.camYaw = yaw;
+    this.camPitch = 0.2;
+    this.snapCamera = true;
+    this.root.position.copy(this.position);
+    this.root.rotation.set(0, yaw, 0);
+  }
+  private snapCamera = false;
+
+  /** Strap something to the top of the pack (a quest's cargo), or pass null to take it off. */
+  setCarry(obj: THREE.Object3D | null) {
+    this.carryMount.clear();
+    if (obj) this.carryMount.add(obj);
+  }
+
+  /** Play the overarm throw once. */
+  playThrow() {
+    this.throwT = 0;
+  }
+
+  /** Arms up for a few seconds (a quest just passed). */
+  playCheer(seconds: number, now: number) {
+    this.cheerUntil = now + seconds;
+  }
+
+  /** World position of the right hand, roughly: where a thrown snowball leaves from. */
+  getThrowOrigin(target = new THREE.Vector3()): THREE.Vector3 {
+    return target.set(this.position.x - Math.sin(this.yaw) * 0.45 + Math.cos(this.yaw) * 0.25, this.position.y + 1.75, this.position.z - Math.cos(this.yaw) * 0.45 - Math.sin(this.yaw) * 0.25);
+  }
+
   /** Horizontal hitbox radius for the current vehicle. */
   get collisionRadius(): number {
-    return this.vehicleMode === 'baja' ? 1.55 : 0.7;
+    return this.vehicleMode === 'baja' ? 1.55 : this.space ? 0.38 : 0.7;
   }
 
   /**
@@ -508,7 +565,7 @@ export class PlayerController {
       z = o.z + (dz / d) * minD;
       hitObstacle = true;
     }
-    const res = this.geo.resolveCollisions(x, z, radius);
+    const res = this.space ? this.space.resolve(x, z, radius) : this.geo.resolveCollisions(x, z, radius);
     return { x: res.x, z: res.z, collided: res.collided || hitObstacle };
   }
 
@@ -530,19 +587,21 @@ export class PlayerController {
       const rad = 175;
       camera.position.set(ox + Math.sin(ang) * rad, oy + 98 + Math.sin(elapsed * 0.2) * 5, oz + Math.cos(ang) * rad);
       camera.lookAt(ox, oy + 2, oz);
+      poseIdle(this.rig, elapsed);
       return;
     }
 
     const t = this.touchInput;
     const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
-    const forwardIn = clamp1(
-      (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) - (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0) + t.forward
-    );
-    const strafeIn = clamp1(
-      (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0) + t.strafe
-    );
+    const hold = this.frozen ? 0 : 1;
+    const forwardIn =
+      hold *
+      clamp1((this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) - (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0) + t.forward);
+    const strafeIn =
+      hold *
+      clamp1((this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0) + t.strafe);
     const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || t.sprint;
-    const jumpPressed = this.keys.has('Space') || t.jump;
+    const jumpPressed = !this.frozen && (this.keys.has('Space') || t.jump);
 
     // Keyboard camera look fallback (Q/R or J/L)
     if (this.keys.has('KeyQ')) this.camYaw += 1.8 * dt;
@@ -567,11 +626,13 @@ export class PlayerController {
       const lookTarget = this.dronePos.clone().add(fwd.multiplyScalar(25));
       camera.lookAt(lookTarget);
       this.speed = 0;
+      poseIdle(this.rig, elapsed);
       return;
     }
 
     // MOVEMENT PHYSICS BY VEHICLE MODE
     const radius = this.collisionRadius;
+    const yawBefore = this.yaw;
 
     if (this.vehicleMode === 'baja') {
       // Car-like Baja SAE driving with smooth steering, acceleration & drift!
@@ -610,15 +671,9 @@ export class PlayerController {
       this.bajaGroup.position.y = Math.sin(elapsed * 18) * Math.min(Math.abs(this.speed) / 24, 1) * 0.045;
       this.bajaGroup.rotation.z = this.steerAngle * Math.min(Math.abs(this.speed) / 14, 1) * 0.25;
     } else {
-      // Walk or Electric Longboard — camera-relative responsive movement!
-      const maxSpeed =
-        this.vehicleMode === 'longboard'
-          ? sprint
-            ? 17.5
-            : 13.5
-          : sprint
-            ? 10.5
-            : 6.2;
+      // Walk or electric scooter: camera-relative, responsive movement
+      const riding = this.vehicleMode === 'scooter';
+      const maxSpeed = riding ? (sprint ? 16.5 : 12.5) : this.space ? (sprint ? 6.4 : 4.2) : sprint ? 10.5 : 6.2;
 
       const fwdX = -Math.sin(this.camYaw);
       const fwdZ = -Math.cos(this.camYaw);
@@ -629,15 +684,16 @@ export class PlayerController {
       const hasInput = this.moveDir.lengthSq() > 0.001;
       if (hasInput) {
         this.moveDir.normalize();
-        const accel = this.vehicleMode === 'longboard' ? 16 : 36;
+        const accel = riding ? 15 : 36;
         // Analog stick: a partial push walks slower (keyboard input is always full)
         const targetMax = maxSpeed * Math.min(1, Math.hypot(forwardIn, strafeIn));
         this.speed = this.speed > targetMax ? Math.max(targetMax, this.speed - accel * dt) : Math.min(targetMax, this.speed + accel * dt);
         const targetYaw = Math.atan2(-this.moveDir.x, -this.moveDir.z);
         const diff = normalizeAngle(targetYaw - this.yaw);
-        this.yaw += diff * Math.min(1, dt * (this.vehicleMode === 'longboard' ? 7 : 13));
+        // A scooter carves; it can't spin on the spot once it is rolling
+        this.yaw += diff * Math.min(1, dt * (riding ? (this.speed < 2 ? 9 : 5.2) : 13));
       } else {
-        const drag = this.vehicleMode === 'longboard' ? 3.5 : 14;
+        const drag = riding ? 2.6 : 14;
         this.speed *= Math.exp(-drag * dt);
         if (this.speed < 0.05) this.speed = 0;
       }
@@ -645,19 +701,21 @@ export class PlayerController {
       const vx = -Math.sin(this.yaw) * this.speed;
       const vz = -Math.cos(this.yaw) * this.speed;
       const res = this.resolveMove(this.position.x + vx * dt, this.position.z + vz * dt, radius);
+      if (riding && res.collided) this.speed *= 0.6;
       this.position.x = res.x;
       this.position.z = res.z;
 
-      // Jump & gravity
+      // Jump & gravity (a scooter only bunny-hops)
       if (jumpPressed && this.grounded) {
-        this.vy = this.vehicleMode === 'longboard' ? 6.2 : 7.6;
+        this.vy = riding ? 5.4 : 7.6;
         this.grounded = false;
       }
     }
 
     // Terrain (or prop top, e.g. after jumping onto a bench) height & vertical gravity
-    const groundY =
-      this.vehicleMode === 'baja'
+    const groundY = this.space
+      ? this.space.floorY(this.position.x, this.position.z)
+      : this.vehicleMode === 'baja'
         ? this.geo.getElevation(this.position.x, this.position.z)
         : this.geo.getSupportHeight(this.position.x, this.position.z, this.position.y);
     if (this.vehicleMode === 'baja') {
@@ -674,42 +732,40 @@ export class PlayerController {
       }
     }
 
-    // Limb animation for walking / standing / riding
-    if (this.vehicleMode === 'walk' && this.speed > 0.3 && this.grounded) {
-      this.walkCycle += dt * (this.speed * 1.65);
-      const swing = Math.sin(this.walkCycle) * Math.min(0.82, this.speed * 0.095);
-      this.leftLeg.rotation.x = swing;
-      this.rightLeg.rotation.x = -swing;
-      this.leftArm.rotation.x = -swing * 0.85;
-      this.rightArm.rotation.x = swing * 0.85;
-      this.studentGroup.position.y = Math.abs(Math.sin(this.walkCycle)) * 0.07;
-    } else if (this.vehicleMode === 'longboard') {
-      this.leftLeg.rotation.x = 0.08;
-      this.rightLeg.rotation.x = -0.08;
-      this.leftArm.rotation.z = -0.35;
-      this.rightArm.rotation.z = 0.35;
-      this.leftArm.rotation.x = 0;
-      this.rightArm.rotation.x = 0;
+    // Lean into turns on the scooter (positive roll = to the rider's left, the way a left turn leans)
+    const yawRate = dt > 0 ? normalizeAngle(this.yaw - yawBefore) / dt : 0;
+    const leanTarget = this.vehicleMode === 'scooter' ? Math.max(-0.34, Math.min(0.34, yawRate * 0.085 * Math.min(1, this.speed / 8))) : 0;
+    this.lean += (leanTarget - this.lean) * Math.min(1, dt * 7);
+
+    // Body animation: walking, standing, riding, sitting
+    if (this.vehicleMode === 'scooter') {
+      poseScooter(this.rig, this.lean, elapsed, Math.min(1, this.speed / 12));
+      for (const w of this.scooterWheels) w.rotation.x -= (this.speed * dt) / 0.115;
+      this.scooterSteer.rotation.y = Math.max(-0.5, Math.min(0.5, yawRate * 0.16));
     } else if (this.vehicleMode === 'baja') {
-      this.leftLeg.rotation.x = -1.2;
-      this.rightLeg.rotation.x = -1.2;
-      this.leftArm.rotation.x = -0.9;
-      this.rightArm.rotation.x = -0.9;
-      this.leftArm.rotation.z = 0;
-      this.rightArm.rotation.z = 0;
+      poseSeated(this.rig, this.steerAngle / 0.35);
+    } else if (!this.grounded) {
+      // In the air: knees up, arms out
+      poseWalk(this.rig, 0.9, 1.25);
+      this.rig.hips.position.y -= 0.02;
+    } else if (this.speed > 0.3) {
+      // The default pace is a jog and Boost is a sprint, so the stride opens up with speed
+      const run = this.speed > 7.5;
+      this.walkCycle += dt * this.speed * (run ? 1.45 : 1.9);
+      poseWalk(this.rig, this.walkCycle, run ? 1.7 : Math.min(1.25, 0.25 + this.speed / 6.2));
     } else {
-      this.leftLeg.rotation.x *= 0.85;
-      this.rightLeg.rotation.x *= 0.85;
-      this.leftArm.rotation.x *= 0.85;
-      this.rightArm.rotation.x *= 0.85;
-      this.leftArm.rotation.z = 0;
-      this.rightArm.rotation.z = 0;
-      this.studentGroup.position.y = 0;
+      poseIdle(this.rig, elapsed);
+    }
+    if (this.throwT < 1) {
+      this.throwT = Math.min(1, this.throwT + dt / 0.42);
+      if (this.throwT < 1) poseThrow(this.rig, this.throwT);
+    } else if (elapsed < this.cheerUntil && this.vehicleMode === 'walk' && this.speed < 0.3) {
+      poseCheer(this.rig, elapsed);
     }
 
     // Apply transform + subtle slope tilt for Baja
     this.root.position.copy(this.position);
-    this.root.rotation.set(0, this.yaw, 0);
+    this.root.rotation.set(0, this.yaw, this.lean);
     if (this.vehicleMode === 'baja') {
       const n = this.geo.getTerrainNormal(this.position.x, this.position.z);
       const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
@@ -719,7 +775,7 @@ export class PlayerController {
 
     // UPDATE CAMERA
     if (this.cameraMode === 'first') {
-      const eyeH = this.vehicleMode === 'baja' ? 1.48 : 1.72;
+      const eyeH = this.vehicleMode === 'baja' ? 1.48 : this.vehicleMode === 'scooter' ? 1.8 : 1.64;
       camera.position.set(this.position.x, this.position.y + eyeH, this.position.z);
       const lookDir = new THREE.Vector3(
         -Math.sin(this.camYaw) * Math.cos(this.camPitch),
@@ -729,15 +785,23 @@ export class PlayerController {
       camera.lookAt(camera.position.clone().add(lookDir.multiplyScalar(15)));
     } else {
       // Smooth 3rd-person orbit camera
-      const dist = this.vehicleMode === 'baja' ? Math.max(9.5, this.camDistance) : this.camDistance;
-      const pivotY = this.position.y + (this.vehicleMode === 'baja' ? 1.8 : 1.65);
+      let dist = this.vehicleMode === 'baja' ? Math.max(9.5, this.camDistance) : this.camDistance;
+      if (this.space) dist = Math.min(dist, this.space.maxCamDistance);
+      const pivotY = this.position.y + (this.vehicleMode === 'baja' ? 1.8 : this.space ? 1.5 : 1.65);
       const horiz = Math.cos(this.camPitch) * dist;
-      const cx = this.position.x + Math.sin(this.camYaw) * horiz;
-      const cz = this.position.z + Math.cos(this.camYaw) * horiz;
-      const minGround = this.geo.getElevation(cx, cz) + 1.4;
-      const cy = Math.max(minGround, pivotY + Math.sin(this.camPitch) * dist);
+      const want = new THREE.Vector3(this.position.x + Math.sin(this.camYaw) * horiz, pivotY + Math.sin(this.camPitch) * dist, this.position.z + Math.cos(this.camYaw) * horiz);
+      if (this.space) {
+        this.space.clampCamera(new THREE.Vector3(this.position.x, pivotY, this.position.z), want);
+      } else {
+        want.y = Math.max(this.geo.getElevation(want.x, want.z) + 1.4, want.y);
+      }
 
-      camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 14));
+      if (this.snapCamera) {
+        camera.position.copy(want);
+        this.snapCamera = false;
+      } else {
+        camera.position.lerp(want, Math.min(1, dt * 14));
+      }
       camera.lookAt(this.position.x, pivotY, this.position.z);
     }
   }

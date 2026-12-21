@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { DynamicObstacle, HopperData, LandmarkData, Vec2 } from '../types';
 import { CampusGeo, mulberry32 } from '../scene/geo';
+import { buildCharacter, poseIdle, poseWalk, randomLook, type CharacterRig } from './characters';
 
 export interface CampusNPC {
   id: string;
@@ -8,8 +9,10 @@ export interface CampusNPC {
   role: string;
   quote: string;
   mesh: THREE.Group;
-  leftLeg: THREE.Mesh;
-  rightLeg: THREE.Mesh;
+  leftLeg: THREE.Object3D;
+  rightLeg: THREE.Object3D;
+  /** The jointed body (students). Frank the Phoenix is a mascot suit and has none. */
+  rig?: CharacterRig;
   path: Vec2[];
   segIdx: number;
   t: number;
@@ -43,7 +46,7 @@ interface LandmarkBeacon {
 }
 
 const OLINER_QUOTES: [string, string, string][] = [
-  ['Frank the Phoenix', 'Unofficial Mascot', 'Welcome to the O! Look for the orange pennants: each one marks a real Olin tradition. Press [M] for the full list.'],
+  ['Frank the Phoenix', 'Unofficial Mascot', 'Welcome to the O! Look for the orange pennants: each one marks a real Olin tradition, and the pink rings are quests. Press [M] for the full list.'],
   ['Maya (MechE \'27)', 'PoE Team', 'Our PoE board only let out a *little* magic smoke at 2 AM in the MAC. Totally counts as a prototype!'],
   ['Devon (ECE \'26)', 'SLAC Regular', 'SLAC is Wednesday at 8 in the Library over in Milas. Bring whatever side project you are building!'],
   ['Priya (E:Robo \'28)', 'Design Nature', 'In Design Nature we build bio-inspired jumping toys. Mine is based on a click beetle! Eight of them got loose on campus.'],
@@ -82,7 +85,6 @@ export class CampusLife {
 
   private spawnNPCs() {
     const rng = mulberry32(1997); // Olin founded 1997!
-    const hoodieColors = ['#009bdf', '#d9483b', '#2e8b57', '#e09f3e', '#6f52b8', '#2a7b88', '#cc5f2a', '#3c4a5c'];
 
     // 1. Frank the Phoenix standing proudly on The Oval!
     const [ovalX, ovalZ] = this.geo.data.ovalCenter;
@@ -108,10 +110,9 @@ export class CampusLife {
             [28 + i * 2, 62],
           ];
 
-      const { mesh, leftLeg, rightLeg } = this.createStudentNPCMesh(
-        hoodieColors[i % hoodieColors.length],
-        rng
-      );
+      // Simple rigs (limbs in one piece): five draw calls a student, fewer than the old box figures
+      const rig = buildCharacter(randomLook(rng), { simple: true, castShadow: true });
+      const mesh = rig.root;
 
       const startPt = pathPts[0];
       const y = this.geo.getElevation(startPt[0], startPt[1]);
@@ -124,65 +125,18 @@ export class CampusLife {
         role: qSpec[1],
         quote: qSpec[2],
         mesh,
-        leftLeg,
-        rightLeg,
+        leftLeg: rig.legL,
+        rightLeg: rig.legR,
+        rig,
         path: pathPts,
         segIdx: 0,
         t: rng(),
         dir: rng() > 0.5 ? 1 : -1,
         speed: 1.55 + rng() * 0.9,
         radius: 0.38,
-        height: 1.95,
+        height: 1.85,
       });
     }
-  }
-
-  private createStudentNPCMesh(hoodieColor: string, rng: () => number) {
-    const g = new THREE.Group();
-    const skinTones = ['#f2c8a4', '#d9a47b', '#a86e49', '#6e452b', '#f7d8be'];
-    const skinMat = new THREE.MeshStandardMaterial({
-      color: skinTones[Math.floor(rng() * skinTones.length)],
-      roughness: 0.78,
-    });
-    const shirtMat = new THREE.MeshStandardMaterial({ color: hoodieColor, roughness: 0.8 });
-    const pantMat = new THREE.MeshStandardMaterial({ color: '#2e3540', roughness: 0.88 });
-    const hairMat = new THREE.MeshStandardMaterial({ color: rng() > 0.35 ? '#2b2019' : '#8a5d32', roughness: 0.85 });
-
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.68, 0.28), shirtMat);
-    torso.position.y = 1.12;
-    torso.castShadow = true;
-    g.add(torso);
-
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), skinMat);
-    head.position.y = 1.66;
-    head.castShadow = true;
-    g.add(head);
-
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
-    hair.position.y = 1.69;
-    g.add(hair);
-
-    const legGeo = new THREE.BoxGeometry(0.18, 0.68, 0.18);
-    legGeo.translate(0, -0.32, 0);
-    const leftLeg = new THREE.Mesh(legGeo, pantMat);
-    leftLeg.position.set(-0.14, 0.74, 0);
-    g.add(leftLeg);
-
-    const rightLeg = new THREE.Mesh(legGeo, pantMat);
-    rightLeg.position.set(0.14, 0.74, 0);
-    g.add(rightLeg);
-
-    // Optional laptop / backpack
-    if (rng() > 0.35) {
-      const pack = new THREE.Mesh(
-        new THREE.BoxGeometry(0.38, 0.48, 0.18),
-        new THREE.MeshStandardMaterial({ color: '#3b4652', roughness: 0.85 })
-      );
-      pack.position.set(0, 1.14, 0.2);
-      g.add(pack);
-    }
-
-    return { mesh: g, leftLeg, rightLeg };
   }
 
   /** Frank the Phoenix — Olin's iconic fiery crimson & gold mascot! */
@@ -498,8 +452,12 @@ export class CampusLife {
           npc.segIdx = prev.segIdx;
           npc.t = prev.t;
           npc.dir = prev.dir;
-          npc.leftLeg.rotation.x = 0;
-          npc.rightLeg.rotation.x = 0;
+          if (npc.rig) {
+            poseIdle(npc.rig, elapsed, npc.speed * 7);
+          } else {
+            npc.leftLeg.rotation.x = 0;
+            npc.rightLeg.rotation.x = 0;
+          }
           continue;
         }
       }
@@ -509,10 +467,14 @@ export class CampusLife {
       npc.mesh.position.set(nx, ny, nz);
       npc.mesh.rotation.y = Math.atan2(-dx, -dz);
 
-      const phase = elapsed * npc.speed * 3.1;
-      const swing = Math.sin(phase) * 0.45;
-      npc.leftLeg.rotation.x = swing;
-      npc.rightLeg.rotation.x = -swing;
+      if (npc.rig) {
+        // About 1.5 m a stride, so feet keep pace with the ground
+        poseWalk(npc.rig, elapsed * npc.speed * 4.2 + npc.speed * 9, 0.92);
+      } else {
+        const swing = Math.sin(elapsed * npc.speed * 3.1) * 0.45;
+        npc.leftLeg.rotation.x = swing;
+        npc.rightLeg.rotation.x = -swing;
+      }
 
       if (npc.isPhoenix) {
         // Frank does a subtle joyful bounce!
