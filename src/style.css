@@ -102,6 +102,10 @@ body.touch .info-card {
   -webkit-backdrop-filter: none;
   background: rgba(255, 255, 255, 0.97);
 }
+/* ...but not over a button that is on: it stays navy under its white label, as on a laptop */
+body.touch .icon-btn.active {
+  background: var(--olin-navy);
+}
 
 /* ===== SPLASH (title screen) =====
  * After Stanford Simulator's intro: the live campus orbit fills the screen and the UI stays minimal.
