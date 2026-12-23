@@ -91,6 +91,31 @@ const TAP_FOR_KEY: Record<string, string> = {
 
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
+/** True when a key press is going into a text field (a name, a chat line): never a game shortcut. */
+export function isTextEntry(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable === true);
+}
+
+/** A panel that takes the Campus Guide's place on screen (the People panel): one of them is open at a time. */
+export interface HudOverlay {
+  isOpen(): boolean;
+  close(): void;
+}
+
+/** Another player, for the maps. */
+export interface MapPerson {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  yaw: number;
+  /** In the Shop: drawn on the floor plan, not on the campus map. */
+  indoors: boolean;
+  /** e.g. "On a scooter" */
+  sub: string;
+}
+
 export class CampusHUD {
   private readonly root: HTMLElement;
   private readonly data: CampusData;
@@ -156,6 +181,9 @@ export class CampusHUD {
   private controlsBarEl!: HTMLElement;
   private photoMode = false;
   private lastPlayer = { x: 0, z: 0, yaw: 0 };
+  private readonly overlays: HudOverlay[] = [];
+  /** Multiplayer: who else is on campus (empty when playing alone). */
+  private people: () => MapPerson[] = () => [];
 
   // Minimap world bounds (focused on core Olin + Parcel B + Olin Way + Babson border)
   private readonly mapMinX = -240;
@@ -501,6 +529,8 @@ export class CampusHUD {
 
     // Allow Enter/Space on splash to start immediately
     window.addEventListener('keydown', (e) => {
+      // Typing a name or a chat line: M, N and P are letters there, not shortcuts
+      if (isTextEntry(e.target)) return;
       // Enter/Space start from anywhere on the title screen, except on its other buttons
       const onOtherButton = (document.activeElement as HTMLElement | null)?.closest?.('.splash-backdrop button:not(#start-btn)');
       if (!this.splashEl.classList.contains('hidden') && !onOtherButton && (e.code === 'Enter' || e.code === 'Space')) {
@@ -517,6 +547,7 @@ export class CampusHUD {
       } else if (e.code === 'Escape') {
         this.hideInfoCard();
         this.closeDrawer();
+        for (const o of this.overlays) o.close();
         if (this.photoMode) this.togglePhotoMode();
       } else if (e.code === 'Enter' && !this.subtitleEl.classList.contains('hidden')) {
         this.cb.onSubtitleNext();
@@ -608,7 +639,9 @@ export class CampusHUD {
     });
 
     // Phones: drag the sheet's header down to put it away
-    if (this.touch) this.bindSheetDrag();
+    if (this.touch) {
+      bindSheetDrag(this.drawerPanelEl, [this.root.querySelector<HTMLElement>('.drawer-grip')!, this.root.querySelector<HTMLElement>('.drawer-head')!], () => this.closeDrawer());
+    }
 
     this.minimapCanvas.addEventListener('click', (e) => {
       if (this.indoorPlan) return; // indoors the corner map is a floor plan, not a way to travel
@@ -626,39 +659,6 @@ export class CampusHUD {
       this.cb.onTeleport(wx, wz);
       this.showToast('Teleported across campus!');
     });
-  }
-
-  /** Pull the bottom sheet down by its header to close it (phones). */
-  private bindSheetDrag() {
-    const panel = this.drawerPanelEl;
-    let startY = 0;
-    let dragId: number | null = null;
-    let dy = 0;
-    const down = (e: PointerEvent) => {
-      if ((e.target as HTMLElement).closest('button')) return;
-      dragId = e.pointerId;
-      startY = e.clientY;
-      dy = 0;
-      panel.style.transition = 'none';
-    };
-    const move = (e: PointerEvent) => {
-      if (e.pointerId !== dragId) return;
-      dy = Math.max(0, e.clientY - startY);
-      panel.style.transform = `translateY(${dy}px)`;
-    };
-    const up = (e: PointerEvent) => {
-      if (e.pointerId !== dragId) return;
-      dragId = null;
-      panel.style.transition = '';
-      panel.style.transform = '';
-      if (dy > 70) this.closeDrawer();
-    };
-    for (const el of [this.root.querySelector<HTMLElement>('.drawer-grip')!, this.root.querySelector<HTMLElement>('.drawer-head')!]) {
-      el.addEventListener('pointerdown', down);
-    }
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
   }
 
   private setActiveSegment(selector: string, dataKey: string, val: string) {
@@ -695,6 +695,44 @@ export class CampusHUD {
     this.root.classList.toggle('hud-hidden', this.photoMode);
   }
 
+  isPhotoMode(): boolean {
+    return this.photoMode;
+  }
+
+  /** Register a panel that shares the Campus Guide's place: opening either closes the other, and Esc closes both. */
+  addOverlay(overlay: HudOverlay) {
+    this.overlays.push(overlay);
+  }
+
+  /** Close the Campus Guide (a sibling panel is about to open). */
+  closeGuide() {
+    this.closeDrawer();
+  }
+
+  /** Multiplayer: where the other players are, for both maps. Pass null when playing alone. */
+  setPeople(source: (() => MapPerson[]) | null) {
+    this.people = source ?? (() => []);
+    this.mapView.refresh();
+  }
+
+  /** Fast travel to a spot or a pin from outside the guide (the People list). False when a quest blocked it. */
+  travel(sel: MapSelection): boolean {
+    return this.travelTo(sel);
+  }
+
+  /** Where the player was on the last frame (for "42 m away" in lists). */
+  playerSpot(): { x: number; z: number } {
+    return this.lastPlayer;
+  }
+
+  /** Open the Campus Guide's big map centred on a pin (the People list's "show on the map"). */
+  showOnMap(pin: MapPin) {
+    for (const o of this.overlays) o.close();
+    this.drawerEl.classList.remove('hidden');
+    this.root.classList.add('drawer-open');
+    this.showTab('map', pin);
+  }
+
   /** Open the guide on a tab, or with no tab, open it where it was last (or close it). */
   toggleDrawer(tab?: DrawerTab) {
     const closed = this.drawerEl.classList.contains('hidden');
@@ -702,6 +740,7 @@ export class CampusHUD {
       this.closeDrawer();
       return;
     }
+    for (const o of this.overlays) o.close();
     this.drawerEl.classList.remove('hidden');
     this.root.classList.add('drawer-open');
     this.showTab(tab ?? this.drawerTab);
@@ -727,19 +766,20 @@ export class CampusHUD {
     else this.refreshDrawerList();
   }
 
-  /** True while the info card, Campus Guide or photo mode is open (Esc closes those first). */
+  /** True while the info card, Campus Guide, a sibling panel or photo mode is open (Esc closes those first). */
   hasOpenOverlay(): boolean {
     return (
       !this.splashEl.classList.contains('hidden') ||
       !this.drawerEl.classList.contains('hidden') ||
       !this.infoCardEl.classList.contains('hidden') ||
+      this.overlays.some((o) => o.isOpen()) ||
       this.photoMode
     );
   }
 
-  /** True while the Campus Guide covers the scene (the quest clock waits for it). */
+  /** True while the Campus Guide (or a panel in its place) covers the scene (the quest clock waits for it). */
   isGuideOpen(): boolean {
-    return !this.drawerEl.classList.contains('hidden');
+    return !this.drawerEl.classList.contains('hidden') || this.overlays.some((o) => o.isOpen());
   }
 
   getProgress() {
@@ -1080,12 +1120,15 @@ export class CampusHUD {
       pins.push({ id: `qs:${q.id}`, kind: 'quest', x: q.position[0], z: q.position[1], spawn: q.spawn, label: q.title, sub: `Quest · ${q.tradition}`, done: q.status === 'passed' });
     }
     this.questTargets.forEach((p, i) => pins.push({ id: `tg:${i}`, kind: 'target', x: p.x, z: p.z, label: 'Quest objective', sub: 'Where the quest wants you' }));
+    for (const p of this.people()) {
+      if (!p.indoors) pins.push(personPin(p));
+    }
     return pins;
   }
 
   /** "Go here" on the big map, or a Go button in a list. */
-  private travelTo(sel: MapSelection) {
-    if (this.blockTravel()) return;
+  private travelTo(sel: MapSelection): boolean {
+    if (this.blockTravel()) return false;
     const pin = sel.pin;
     const [sx, sz] = pin?.spawn ?? [sel.x, sel.z];
     if (pin) this.cb.onTeleport(sx, sz, pin.x, pin.z);
@@ -1094,7 +1137,7 @@ export class CampusHUD {
     this.mapView.clearSelection();
     if (!pin) {
       this.showToast('Travelled to your pin');
-      return;
+      return true;
     }
     const [kind, id] = [pin.id.slice(0, 2), pin.id.slice(3)];
     if (kind === 'lm') {
@@ -1105,7 +1148,10 @@ export class CampusHUD {
       if (t) this.showTraditionCard(t);
     } else if (kind === 'qs') {
       this.showToast(`${pin.label}: walk into the pink ring to start`);
+    } else if (kind === 'pl') {
+      this.showToast(`Travelled to ${pin.label}`);
     }
+    return true;
   }
 
   private refreshDrawerList() {
@@ -1238,6 +1284,11 @@ export class CampusHUD {
         const [tx, ty] = toMap(t.x, t.z);
         drawPin(ctx, 'target', tx, ty, 4 + Math.sin(this.playTime * 5) * 0.8);
       }
+      for (const p of this.people()) {
+        if (!p.indoors) continue;
+        const [ox2, oy2] = toMap(p.x, p.z);
+        drawPin(ctx, 'player', ox2, oy2, 4.6, false, p.yaw);
+      }
       const [px, py] = toMap(playerPos.x, playerPos.z);
       drawPlayerArrow(ctx, px, py, yaw);
       return;
@@ -1287,10 +1338,62 @@ export class CampusHUD {
       drawPin(ctx, 'target', tx, ty, 4.6 + Math.sin(this.playTime * 5) * 0.9);
     }
 
+    // Other players: smaller navy arrows, under your own
+    for (const p of this.people()) {
+      if (p.indoors) continue;
+      const [ox, oy] = this.worldToMap(p.x, p.z, w, h);
+      if (ox < 0 || oy < 0 || ox > w || oy > h) continue;
+      drawPin(ctx, 'player', ox, oy, 4.6, false, p.yaw);
+    }
+
     // Player directional triangle
     const [px, py] = this.worldToMap(playerPos.x, playerPos.z, w, h);
     drawPlayerArrow(ctx, px, py, yaw);
 
     if (this.drawerTab === 'map' && this.isGuideOpen()) this.mapView.refresh();
   }
+}
+
+/** The map pin for another player: "Go here" arrives a couple of steps behind them, facing them. */
+export function personPin(p: MapPerson): MapPin {
+  return {
+    id: `pl:${p.id}`,
+    kind: 'player',
+    x: p.x,
+    z: p.z,
+    spawn: [p.x + Math.sin(p.yaw) * 2.4, p.z + Math.cos(p.yaw) * 2.4],
+    label: p.name,
+    sub: `Player · ${p.sub}`,
+    yaw: p.yaw,
+  };
+}
+
+/** Phones: pull a bottom sheet down by its grip or header to close it. */
+export function bindSheetDrag(panel: HTMLElement, handles: HTMLElement[], close: () => void) {
+  let startY = 0;
+  let dragId: number | null = null;
+  let dy = 0;
+  const down = (e: PointerEvent) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    dragId = e.pointerId;
+    startY = e.clientY;
+    dy = 0;
+    panel.style.transition = 'none';
+  };
+  const move = (e: PointerEvent) => {
+    if (e.pointerId !== dragId) return;
+    dy = Math.max(0, e.clientY - startY);
+    panel.style.transform = `translateY(${dy}px)`;
+  };
+  const up = (e: PointerEvent) => {
+    if (e.pointerId !== dragId) return;
+    dragId = null;
+    panel.style.transition = '';
+    panel.style.transform = '';
+    if (dy > 70) close();
+  };
+  for (const el of handles) el.addEventListener('pointerdown', down);
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
 }

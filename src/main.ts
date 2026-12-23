@@ -20,6 +20,8 @@ import { FallenLeaves } from './scene/fallenLeaves';
 import { ShopInterior } from './scene/shopInterior';
 import { QuestSystem, SHOP_GUIDE_LOOK } from './gameplay/quests';
 import { ShopTour } from './gameplay/shopTour';
+import { Multiplayer, type FrameState } from './multiplayer/multiplayer';
+import { PeopleUI } from './ui/people';
 // hi sa
 const campusData = rawCampusData as unknown as CampusData;
 
@@ -148,6 +150,8 @@ function init() {
     onStart: () => {
       playing = true;
       touch?.setVisible(true);
+      // Back online if they were last time, or if they came by an invite link
+      multiplayer.start();
       // Mark The Oval discovered silently on arrival
       const oval = campusData.landmarks.find((l) => l.id === 'oval');
       if (oval) {
@@ -283,9 +287,37 @@ function init() {
     return obstacleList;
   };
 
+  // Other players. Without a relay address (src/multiplayer/config.ts) this does nothing and there is no UI for it.
+  const multiplayer = new Multiplayer({
+    geo,
+    player,
+    scene,
+    touch: touchDevice,
+    adopt: (obj) => retro.adopt(obj, 'object'),
+    toast: (msg) => hud.showToast(msg),
+  });
+  const people = multiplayer.available
+    ? new PeopleUI(uiRoot, hud, multiplayer, {
+        isPlaying: () => playing && !paused,
+        toast: (msg) => hud.showToast(msg),
+        ui: (kind, opts) => sound.playUi(kind, { ...opts, volume: settings.state.uiVolume / 5 }),
+      })
+    : null;
+  const frame: FrameState = { playing: false, paused: false, indoors: false, photoMode: false, retro: false, elapsed: 0 };
+  const updateMultiplayer = (dt: number) => {
+    frame.playing = playing;
+    frame.paused = paused;
+    frame.indoors = indoors;
+    frame.photoMode = hud.isPhotoMode();
+    frame.retro = retro.enabled;
+    frame.elapsed = elapsed;
+    multiplayer.update(dt, camera, frame);
+  };
+
   // Pause menu, Settings and the reset-hopper confirm (Esc, or the ❚❚ toolbar button)
   const pauseMenu = new PauseMenu(uiRoot, campusData, settings, {
-    canOpen: () => playing && !hud.hasOpenOverlay(),
+    // Esc closes the say bar first, like the guide and the info card
+    canOpen: () => playing && !hud.hasOpenOverlay() && !people?.isSayOpen(),
     onOpenChange: (open) => {
       paused = open;
       player.releaseInput();
@@ -392,14 +424,17 @@ function init() {
     const dt = Math.min(0.05, clock.getDelta());
 
     // Paused: the scene stays on screen behind the menu but time stands still
+    // (except for other players, who are real people and keep walking)
     if (paused) {
       hud.tickToast(dt);
+      updateMultiplayer(dt);
       draw();
       return;
     }
     elapsed += dt;
 
     player.update(dt, camera, playing, elapsed, sky.nightFactor);
+    updateMultiplayer(dt);
 
     const focusPos = player.cameraMode === 'drone' ? player.dronePos : player.position;
     const camGround = indoors ? 0 : geo.getElevation(camera.position.x, camera.position.z);
@@ -487,7 +522,7 @@ function init() {
   // Dev-only screenshot hook: ?shot=x,z,lookX,lookZ[,pitch]&time=day&season=winter&hud=0
   if (import.meta.env.DEV) {
     // Handles for automated play-testing from the browser console (never in a production build)
-    (window as unknown as { __sim: unknown }).__sim = { player, hud, sky, life, traditions, scene, camera, renderer, geo, settings, quests, tour, shop, enterShop, leaveShop, retro };
+    (window as unknown as { __sim: unknown }).__sim = { player, hud, sky, life, traditions, scene, camera, renderer, geo, settings, quests, tour, shop, enterShop, leaveShop, retro, multiplayer, people };
     const q = new URLSearchParams(location.search);
     const shot = q.get('shot');
     if (shot) {
@@ -565,6 +600,14 @@ function init() {
       const shopArg = q.get('shop');
       if (shopArg) enterShop(shopArg === 'tour');
       if (q.get('world') === '1') (document.getElementById('more-btn') as HTMLButtonElement | null)?.click();
+      // &mp=1 goes online at once (&name=Ada to pick a name); &people=1 opens the People panel, &say=1 the say bar
+      if (q.get('mp') === '1') {
+        const name = q.get('name');
+        if (name) multiplayer.setName(name);
+        multiplayer.goOnline();
+      }
+      if (q.get('people') === '1') people?.open();
+      if (q.get('say') === '1') setTimeout(() => people?.openSay(), 1500);
       const menu = q.get('menu');
       if (menu) setTimeout(() => pauseMenu.devOpen(menu as 'pause' | 'settings' | 'confirm', q.get('tab') ?? undefined), 300);
     }

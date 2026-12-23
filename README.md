@@ -16,6 +16,7 @@ It's built from real OpenStreetMap footprints and Needham elevation data, so bui
 - 8 Design Nature hoppers hidden around campus to collect.
 - 13 landmarks with real facts, Frank the Phoenix, and Oliners wandering around.
 - Golden hour, day, dawn and 2 AM, in autumn, spring or snow.
+- Multiplayer: go online and the other people walking campus are there with you, or send a friend a link to a private room. See [Multiplayer](#multiplayer).
 - Two looks: "PS2" (low-res and dithered, with warm haze, sandstone and amber windows, chunky texels on every surface, like an early-2000s console cutscene, and lighter on phones) and "Standard" (the clean original). Switch in Settings → Display → Graphics style.
 
 ## Controls
@@ -30,8 +31,21 @@ It's built from real OpenStreetMap footprints and Needham elevation data, so bui
 | Interact, start a quest, next line | `E` | Tap the prompt |
 | Campus guide | `M` | Guide button |
 | Big map | `N` | Tap the corner map |
+| Wave, or say something (online) | `T` | Say button |
 
 On a phone the corner map opens a big map: drag and pinch to look around, tap a place, then **Go here**. Nothing on a phone asks for a key.
+
+## Multiplayer
+
+Press **Play together** under the location card, then **Go online**. You land in the public campus with whoever else is online (16 to a room; a full room sends you to the next). Other players show up on the campus, on both maps and in the People panel, where **Go** takes you to one of them and **Hide** takes one off your screen.
+
+- **Say** (or `T`) opens gestures (wave, cheer, point) and ten quick lines like "Follow me" and "Race you to the O".
+- **Start a private room** gives you a link. Whoever opens it is in the room with you, and in a private room you can also type.
+- Pick a name and shuffle an outfit in the People panel. Other players see your name, your outfit, where you are on campus and what you say; nothing else.
+- Quests, the time of day and the season stay your own. Other players are not solid.
+- It is off until you go online. After that the game remembers your choice for next time, and takes you offline by itself if you step away for a few minutes (you are back when you are).
+
+Multiplayer needs a small relay server, which lives in [`relay/`](relay/README.md) and runs on Cloudflare. **Until that is deployed and the game is told its address, the deployed game has no multiplayer button at all.** [`relay/README.md`](relay/README.md) has the four commands to deploy it, what it costs and what it does about moderation.
 
 ## Running it locally
 
@@ -41,6 +55,8 @@ npm run dev
 ```
 
 Then open `http://127.0.0.1:5173/`. To rebuild the campus data from OpenStreetMap, run `npm run data:build`.
+
+Multiplayer works locally with nothing extra: the dev server is its own relay. Open the page in two windows and go online in both.
 
 ## Contributing
 
