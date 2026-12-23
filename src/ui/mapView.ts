@@ -1,7 +1,7 @@
 import type { CampusData, Vec2 } from '../types';
 
-/** Category = colour + shape, never colour alone (landmark ●, tradition ■, hopper ★, quest ◆, quest target ◎). */
-export type PinKind = 'landmark' | 'tradition' | 'hopper' | 'quest' | 'target';
+/** Category = colour + shape, never colour alone (landmark ●, tradition ■, hopper ★, quest ◆, quest target ◎, another player ➤). */
+export type PinKind = 'landmark' | 'tradition' | 'hopper' | 'quest' | 'target' | 'player';
 
 export interface MapPin {
   id: string;
@@ -14,6 +14,8 @@ export interface MapPin {
   sub: string;
   /** Found, collected or passed. */
   done?: boolean;
+  /** Players: the way they face (0 = north), so their arrow points it. */
+  yaw?: number;
 }
 
 /** What the player picked on the map: a pin, or any spot on campus. */
@@ -37,6 +39,8 @@ export const PIN_COLORS: Record<PinKind, string> = {
   hopper: '#ffc20e',
   quest: '#b0156f',
   target: '#ffd400',
+  // Other players share the local player's arrow shape, in navy instead of orange
+  player: '#00458c',
 };
 const FOUND = '#349e49';
 
@@ -174,8 +178,12 @@ export function drawCampusBase(
   }
 }
 
-/** One pin, drawn at a fixed screen size. */
-export function drawPin(ctx: CanvasRenderingContext2D, kind: PinKind, mx: number, my: number, r: number, done = false) {
+/** One pin, drawn at a fixed screen size. `yaw` turns a player's arrow the way they face. */
+export function drawPin(ctx: CanvasRenderingContext2D, kind: PinKind, mx: number, my: number, r: number, done = false, yaw = 0) {
+  if (kind === 'player') {
+    drawPlayerArrow(ctx, mx, my, yaw, r / 6.5, PIN_COLORS.player);
+    return;
+  }
   ctx.fillStyle = done ? FOUND : PIN_COLORS[kind];
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = Math.max(1, r * 0.3);
@@ -212,8 +220,8 @@ export function drawPin(ctx: CanvasRenderingContext2D, kind: PinKind, mx: number
   }
 }
 
-/** The player's arrow, pointing the way they face (0 = north). */
-export function drawPlayerArrow(ctx: CanvasRenderingContext2D, mx: number, my: number, yaw: number, s = 1) {
+/** A player's arrow, pointing the way they face (0 = north): orange for you, navy for everyone else. */
+export function drawPlayerArrow(ctx: CanvasRenderingContext2D, mx: number, my: number, yaw: number, s = 1, color = '#f47920') {
   ctx.save();
   ctx.translate(mx, my);
   ctx.rotate(-yaw);
@@ -223,7 +231,7 @@ export function drawPlayerArrow(ctx: CanvasRenderingContext2D, mx: number, my: n
   ctx.lineTo(0, 2.5 * s);
   ctx.lineTo(-4.6 * s, 5.2 * s);
   ctx.closePath();
-  ctx.fillStyle = '#f47920';
+  ctx.fillStyle = color;
   ctx.fill();
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 1.6 * s;
@@ -529,6 +537,8 @@ export class CampusMapView {
       const [mx, my] = this.toScreen(pin.x, pin.z);
       if (mx < -20 || my < -20 || mx > this.cssW + 20 || my > this.cssH + 20) continue;
       const selected = this.selection?.pin?.id === pin.id;
+      // A selected player keeps walking: "Go here" should go to where they are now
+      if (selected && pin.kind === 'player') this.selection = { ...this.selection!, x: pin.x, z: pin.z, pin };
       if (selected) {
         ctx.beginPath();
         ctx.arc(mx, my, 15, 0, Math.PI * 2);
@@ -538,7 +548,7 @@ export class CampusMapView {
         ctx.lineWidth = 2;
         ctx.stroke();
       }
-      drawPin(ctx, pin.kind, mx, my, pin.kind === 'hopper' ? 5.5 : 6.5, pin.done);
+      drawPin(ctx, pin.kind, mx, my, pin.kind === 'hopper' ? 5.5 : pin.kind === 'player' ? 7.5 : 6.5, pin.done, pin.yaw);
       if ((showNames && pin.kind !== 'hopper') || selected) {
         ctx.font = '700 12px "Barlow Semi Condensed", "Barlow", sans-serif';
         ctx.lineWidth = 3.5;
