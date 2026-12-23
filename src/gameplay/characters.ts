@@ -368,15 +368,20 @@ export interface BuildOptions {
    * retro.ts; skin is left alone). A character with a value gets its own copy of the material.
    */
   deepen?: number;
+  /** Use this material instead (one deepened copy shared by every remote player, say). Wins over `deepen`. */
+  material?: THREE.MeshLambertMaterial;
+}
+
+/** A copy of the character material with its own `deepen` (see BuildOptions). */
+export function deepenedCharacterMaterial(deepen: number): THREE.MeshLambertMaterial {
+  const mat = characterMaterial().clone();
+  mat.userData.grain = { ...(mat.userData.grain as object), deepen };
+  return mat;
 }
 
 /** Build one person. */
 export function buildCharacter(look: CharacterLook, opts: BuildOptions = {}): CharacterRig {
-  let mat = characterMaterial();
-  if (opts.deepen !== undefined) {
-    mat = mat.clone();
-    mat.userData.grain = { ...(mat.userData.grain as object), deepen: opts.deepen };
-  }
+  const mat = opts.material ?? (opts.deepen !== undefined ? deepenedCharacterMaterial(opts.deepen) : characterMaterial());
   const cast = opts.castShadow ?? true;
   const mesh = (geo: THREE.BufferGeometry, shadow = cast) => {
     const m = new THREE.Mesh(geo, mat);
@@ -507,6 +512,98 @@ export function beachLook(rng: () => number): CharacterLook {
     bottle: null,
     face: 3,
   };
+}
+
+// ---- outfit codes (multiplayer) ----
+
+/**
+ * An outfit as one whole number, so a player's look can be sent to other players and kept in
+ * localStorage without trusting anyone's colours: every digit is an index into the palettes
+ * above. 0 is the student from the campus film; any other non-negative integer is a valid outfit.
+ */
+export const FILM_LOOK_CODE = 0;
+
+const STYLE_LIST: HairStyle[] = ['short', 'long', 'bun', 'pony', 'curly', 'buzz', 'beanie', 'scarf'];
+const TOP_STYLES: TopStyle[] = ['hoodie', 'jacket', 'tee'];
+const BOTTLES = ['#8fc4cf', '#d9d9de', '#e07b4a', '#6a9a6e'];
+const SCALES = [0.94, 0.97, 1, 1.03, 1.06];
+/** How many choices each digit of a code has, lowest digit first. */
+const LOOK_RADIX = {
+  skin: SKINS.length,
+  // Hair takes a hair colour, or a clothing colour under a beanie or scarf: room for the longer palette
+  hair: Math.max(HAIRS.length, TOPS.length),
+  hairStyle: STYLE_LIST.length,
+  top: TOPS.length,
+  topStyle: TOP_STYLES.length,
+  bottom: BOTTOMS.length,
+  shorts: 2,
+  shoes: SHOES.length,
+  pack: PACKS.length + 1,
+  bottle: BOTTLES.length + 1,
+  face: FACE_TILES,
+  scale: SCALES.length,
+  emblem: 2,
+} as const;
+type LookDigits = Record<keyof typeof LOOK_RADIX, number>;
+
+function encodeLook(d: LookDigits): number {
+  let code = 0;
+  let place = 1;
+  for (const key of Object.keys(LOOK_RADIX) as (keyof typeof LOOK_RADIX)[]) {
+    code += (d[key] % LOOK_RADIX[key]) * place;
+    place *= LOOK_RADIX[key];
+  }
+  return code + 1;
+}
+
+/** The outfit for a code. Never throws: anything that is not a positive whole number is the film look. */
+export function lookFromCode(code: number): CharacterLook {
+  if (!Number.isSafeInteger(code) || code <= FILM_LOOK_CODE) return PLAYER_LOOK;
+  let v = code - 1;
+  const d = {} as LookDigits;
+  for (const key of Object.keys(LOOK_RADIX) as (keyof typeof LOOK_RADIX)[]) {
+    d[key] = v % LOOK_RADIX[key];
+    v = Math.floor(v / LOOK_RADIX[key]);
+  }
+  const hairStyle = STYLE_LIST[d.hairStyle];
+  const cloth = hairStyle === 'beanie' || hairStyle === 'scarf';
+  const pack = d.pack === 0 ? null : PACKS[d.pack - 1];
+  return {
+    skin: SKINS[d.skin],
+    hair: cloth ? TOPS[d.hair % TOPS.length] : HAIRS[d.hair % HAIRS.length],
+    hairStyle,
+    top: TOPS[d.top],
+    topStyle: TOP_STYLES[d.topStyle],
+    bottom: BOTTOMS[d.bottom],
+    bottomStyle: d.shorts ? 'shorts' : 'pants',
+    shoes: SHOES[d.shoes],
+    pack,
+    bottle: pack && d.bottle > 0 ? BOTTLES[d.bottle - 1] : null,
+    face: d.face,
+    emblem: d.emblem === 1,
+    scale: SCALES[d.scale],
+  };
+}
+
+/** A random outfit code with the same mix as the Oliners walking campus (mostly long trousers, most with a pack...). */
+export function randomLookCode(rng: () => number = Math.random): number {
+  const n = (count: number) => Math.floor(rng() * count) % count;
+  const r = rng();
+  return encodeLook({
+    skin: n(SKINS.length),
+    hair: n(LOOK_RADIX.hair),
+    hairStyle: STYLE_LIST.indexOf(HAIR_STYLES[n(HAIR_STYLES.length)]),
+    top: n(TOPS.length),
+    topStyle: r < 0.5 ? 0 : r < 0.78 ? 1 : 2,
+    bottom: n(BOTTOMS.length),
+    shorts: rng() < 0.12 ? 1 : 0,
+    shoes: n(SHOES.length),
+    pack: rng() < 0.62 ? 1 + n(PACKS.length) : 0,
+    bottle: rng() < 0.5 ? 1 + n(BOTTLES.length) : 0,
+    face: n(FACE_TILES),
+    scale: n(SCALES.length),
+    emblem: rng() < 0.35 ? 1 : 0,
+  });
 }
 
 // ---- poses ----

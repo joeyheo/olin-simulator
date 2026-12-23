@@ -1,7 +1,22 @@
 import * as THREE from 'three';
 import type { CameraMode, DynamicObstacle, VehicleMode } from '../types';
 import { CampusGeo } from '../scene/geo';
-import { buildCharacter, PLAYER_LOOK, poseCheer, poseIdle, poseScooter, poseSeated, poseThrow, poseWalk, type CharacterRig } from './characters';
+import {
+  buildCharacter,
+  deepenedCharacterMaterial,
+  PLAYER_LOOK,
+  poseCheer,
+  poseIdle,
+  posePresent,
+  poseScooter,
+  poseSeated,
+  poseThrow,
+  poseWalk,
+  poseWave,
+  type CharacterLook,
+  type CharacterRig,
+} from './characters';
+import { buildBaja, buildScooter, seatRider } from './vehicles';
 
 /**
  * Somewhere other than the open campus that the player can walk around in (the Shop inside the
@@ -68,11 +83,15 @@ export class PlayerController {
   private lean = 0;
   private throwT = 1;
   private cheerUntil = 0;
+  /** A wave or a point the player chose to do (multiplayer); it plays while they stand still. */
+  private emote: { kind: 'wave' | 'point'; until: number } | null = null;
   private geo: CampusGeo;
 
   // Visual sub-meshes
   private studentGroup!: THREE.Group;
   private rig!: CharacterRig;
+  /** The one material the player's body uses, kept across outfit changes (the PS2 look has already styled it). */
+  private bodyMaterial!: THREE.MeshLambertMaterial;
   private carryMount!: THREE.Group;
   private scooterGroup!: THREE.Group;
   private scooterWheels: THREE.Mesh[] = [];
@@ -86,6 +105,8 @@ export class PlayerController {
   public onCameraChange?: (mode: CameraMode) => void;
   /** A change of wheels was refused (indoors, or a quest needs what you are on). */
   public onVehicleDenied?: (reason: string) => void;
+  /** The game itself started a body animation (a quest's throw or cheer), so other players can be shown it. */
+  public onAction?: (kind: 'throw' | 'cheer') => void;
 
   constructor(geo: CampusGeo, domElement: HTMLElement) {
     this.geo = geo;
@@ -110,7 +131,8 @@ export class PlayerController {
   private buildCharacterAndVehicles() {
     // 1. The student: a low-poly Oliner in a faded navy hoodie, jeans and canvas sneakers, pack on their back
     // In the PS2 look the player wears the film's dark navy hoodie and dark jeans
-    this.rig = buildCharacter(PLAYER_LOOK, { deepen: 1.7 });
+    this.bodyMaterial = deepenedCharacterMaterial(1.7);
+    this.rig = buildCharacter(PLAYER_LOOK, { material: this.bodyMaterial });
     this.studentGroup = this.rig.root;
     // Whatever a quest hands the player rides on top of the pack, so it works on foot, on the scooter and in the Baja
     this.carryMount = new THREE.Group();
@@ -119,180 +141,18 @@ export class PlayerController {
     this.root.rotation.order = 'YXZ'; // yaw first, then lean into turns
     this.root.add(this.studentGroup);
 
-    // 2. Electric scooter: Olin-blue stem and deck, grip tape, a headlight and the old board's blue underglow
-    this.scooterGroup = new THREE.Group();
-    const frameBlue = new THREE.MeshStandardMaterial({ color: '#009bdf', roughness: 0.4, metalness: 0.45 });
-    const gripMat = new THREE.MeshStandardMaterial({ color: '#20242a', roughness: 0.92 });
-    const tire = new THREE.MeshStandardMaterial({ color: '#191b1f', roughness: 0.9 });
-    const hub = new THREE.MeshStandardMaterial({ color: '#d5dbe2', roughness: 0.35, metalness: 0.7 });
-    const glowMat = new THREE.MeshBasicMaterial({ color: '#29a8ff' });
-    const lampMat = new THREE.MeshBasicMaterial({ color: '#fff6d8' });
-    const part = (geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D = this.scooterGroup, shadow = true) => {
-      const m = new THREE.Mesh(geo, mat);
-      m.castShadow = shadow;
-      parent.add(m);
-      return m;
-    };
-    const tubeBetween = (a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Material, parent: THREE.Object3D) => {
-      const dir = new THREE.Vector3().subVectors(b, a);
-      const m = part(new THREE.CylinderGeometry(r, r, dir.length(), 8), mat, parent);
-      m.position.copy(a).add(b).multiplyScalar(0.5);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-      return m;
-    };
-
-    part(new THREE.BoxGeometry(0.17, 0.045, 0.66), frameBlue).position.set(0, 0.135, 0.02);
-    part(new THREE.BoxGeometry(0.15, 0.012, 0.52), gripMat, this.scooterGroup, false).position.set(0, 0.164, 0.03);
-    part(new THREE.BoxGeometry(0.13, 0.05, 0.42), gripMat, this.scooterGroup, false).position.set(0, 0.095, 0.03);
-    part(new THREE.BoxGeometry(0.14, 0.012, 0.5), glowMat, this.scooterGroup, false).position.set(0, 0.066, 0.03);
-    // Rear fender and tail light
-    const fender = part(new THREE.BoxGeometry(0.075, 0.014, 0.24), frameBlue);
-    fender.position.set(0, 0.245, 0.4);
-    fender.rotation.x = 0.28;
-    part(new THREE.BoxGeometry(0.05, 0.025, 0.012), new THREE.MeshBasicMaterial({ color: '#ff4b3a' }), this.scooterGroup, false).position.set(0, 0.215, 0.522);
-    // Neck from the deck up to the steering head
-    tubeBetween(new THREE.Vector3(0, 0.14, -0.3), new THREE.Vector3(0, 0.3, -0.455), 0.03, frameBlue, this.scooterGroup);
-
-    // Everything that turns with the bars: stem, handlebar, fork and the front wheel
-    this.scooterSteer = new THREE.Group();
-    this.scooterSteer.position.set(0, 0, -0.47);
-    this.scooterGroup.add(this.scooterSteer);
-    // The bar sits at the standing rider's waist (about 1.1 m above the deck)
-    const BAR_Y = 1.27;
-    tubeBetween(new THREE.Vector3(0, 0.24, -0.02), new THREE.Vector3(0, BAR_Y, 0.07), 0.022, frameBlue, this.scooterSteer);
-    const bar = part(new THREE.CylinderGeometry(0.017, 0.017, 0.52, 8), hub, this.scooterSteer);
-    bar.rotation.z = Math.PI / 2;
-    bar.position.set(0, BAR_Y, 0.07);
-    for (const sx of [-0.21, 0.21]) {
-      const g = part(new THREE.CylinderGeometry(0.023, 0.023, 0.11, 8), gripMat, this.scooterSteer, false);
-      g.rotation.z = Math.PI / 2;
-      g.position.set(sx, BAR_Y, 0.07);
-      tubeBetween(new THREE.Vector3(sx * 0.19, 0.26, -0.02), new THREE.Vector3(sx * 0.19, 0.115, -0.05), 0.012, hub, this.scooterSteer);
-    }
-    part(new THREE.BoxGeometry(0.09, 0.05, 0.035), gripMat, this.scooterSteer, false).position.set(0, BAR_Y + 0.01, 0.05);
-    part(new THREE.BoxGeometry(0.06, 0.04, 0.02), lampMat, this.scooterSteer, false).position.set(0, 1.08, 0.035);
-
-    const wheelGeo = new THREE.CylinderGeometry(0.115, 0.115, 0.05, 14).rotateZ(Math.PI / 2);
-    const hubGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.056, 8).rotateZ(Math.PI / 2);
-    const front = part(wheelGeo, tire, this.scooterSteer);
-    front.position.set(0, 0.115, -0.05);
-    front.add(new THREE.Mesh(hubGeo, hub));
-    const rear = part(wheelGeo, tire);
-    rear.position.set(0, 0.115, 0.4);
-    rear.add(new THREE.Mesh(hubGeo, hub));
-    this.scooterWheels.push(front, rear);
-
+    // 2. Electric scooter and 3. the Olin Baja SAE buggy (the same models other players ride: vehicles.ts)
+    const scooter = buildScooter();
+    this.scooterGroup = scooter.group;
+    this.scooterWheels = scooter.wheels;
+    this.scooterSteer = scooter.steer;
     this.scooterGroup.visible = false;
     this.root.add(this.scooterGroup);
 
-    // 3. Olin Baja SAE Off-Road Buggy! (Tubular roll cage, knobby tires, headlights)
-    this.bajaGroup = new THREE.Group();
-    const frameMat = new THREE.MeshStandardMaterial({ color: '#009bdf', roughness: 0.35, metalness: 0.65 });
-    const panelMat = new THREE.MeshStandardMaterial({ color: '#f4b41a', roughness: 0.42, metalness: 0.2 });
-    const darkMetal = new THREE.MeshStandardMaterial({ color: '#262b31', roughness: 0.55, metalness: 0.5 });
-    const tireMat = new THREE.MeshStandardMaterial({ color: '#1b1e22', roughness: 0.92 });
-    const rimMat = new THREE.MeshStandardMaterial({ color: '#c4cdd6', roughness: 0.35, metalness: 0.7 });
-
-    // Lower chassis tub & nose cone
-    const tub = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.42, 2.35), darkMetal);
-    tub.position.set(0, 0.62, 0.05);
-    tub.castShadow = true;
-    this.bajaGroup.add(tub);
-
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.38, 1.05), panelMat);
-    nose.position.set(0, 0.72, -1.05);
-    nose.rotation.x = 0.22;
-    nose.castShadow = true;
-    this.bajaGroup.add(nose);
-
-    // Side body panels
-    for (const sx of [-0.6, 0.6]) {
-      const side = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.36, 1.45), panelMat);
-      side.position.set(sx, 0.75, 0.05);
-      this.bajaGroup.add(side);
-    }
-
-    // Rear engine bay + spoiler wing
-    const engine = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.52, 0.75), darkMetal);
-    engine.position.set(0, 0.92, 0.95);
-    this.bajaGroup.add(engine);
-
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.08, 0.38), frameMat);
-    wing.position.set(0, 1.72, 1.15);
-    wing.rotation.x = -0.18;
-    wing.castShadow = true;
-    this.bajaGroup.add(wing);
-
-    // Tubular Olin Blue Roll Cage!
-    const addBar = (a: THREE.Vector3, b: THREE.Vector3, radius = 0.048) => {
-      const dir = new THREE.Vector3().subVectors(b, a);
-      const len = dir.length();
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, len, 8), frameMat);
-      bar.position.copy(a).add(b).multiplyScalar(0.5);
-      bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-      bar.castShadow = true;
-      this.bajaGroup.add(bar);
-    };
-
-    const flBot = new THREE.Vector3(-0.52, 0.85, -0.78);
-    const frBot = new THREE.Vector3(0.52, 0.85, -0.78);
-    const flTop = new THREE.Vector3(-0.46, 1.68, -0.22);
-    const frTop = new THREE.Vector3(0.46, 1.68, -0.22);
-    const rlTop = new THREE.Vector3(-0.46, 1.72, 0.68);
-    const rrTop = new THREE.Vector3(0.46, 1.72, 0.68);
-    const rlBot = new THREE.Vector3(-0.52, 0.85, 0.95);
-    const rrBot = new THREE.Vector3(0.52, 0.85, 0.95);
-
-    addBar(flBot, flTop);
-    addBar(frBot, frTop);
-    addBar(flTop, frTop);
-    addBar(flTop, rlTop);
-    addBar(frTop, rrTop);
-    addBar(rlTop, rrTop);
-    addBar(rlTop, rlBot);
-    addBar(rrTop, rrBot);
-    addBar(rlTop, new THREE.Vector3(0, 1.15, 1.18));
-    addBar(rrTop, new THREE.Vector3(0, 1.15, 1.18));
-
-    // Four chunky off-road Baja wheels
-    const wheelCoords: [number, number, number][] = [
-      [-0.86, 0.42, -1.05],
-      [0.86, 0.42, -1.05],
-      [-0.9, 0.46, 0.95],
-      [0.9, 0.46, 0.95],
-    ];
-    for (const [wx, wy, wz] of wheelCoords) {
-      const wGroup = new THREE.Mesh(new THREE.CylinderGeometry(wy, wy, 0.34, 14), tireMat);
-      wGroup.rotation.z = Math.PI / 2;
-      wGroup.position.set(wx, wy, wz);
-      wGroup.castShadow = true;
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(wy * 0.55, wy * 0.55, 0.36, 10), rimMat);
-      wGroup.add(rim);
-      this.bajaGroup.add(wGroup);
-      this.bajaWheels.push(wGroup);
-
-      // Suspension A-arm strut
-      addBar(new THREE.Vector3(wx * 0.45, 0.58, wz), new THREE.Vector3(wx * 0.88, wy, wz), 0.036);
-    }
-
-    // Twin LED Headlights (illuminated at night!)
-    const hlMat = new THREE.MeshBasicMaterial({ color: '#fff8d6' });
-    for (const hx of [-0.36, 0.36]) {
-      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.12, 10), hlMat);
-      lamp.rotation.x = Math.PI / 2;
-      lamp.position.set(hx, 0.88, -1.48);
-      this.bajaGroup.add(lamp);
-
-      const spot = new THREE.SpotLight('#fff0c4', 0, 46, Math.PI * 0.28, 0.45, 1.3);
-      spot.position.set(hx, 0.95, -1.45);
-      const target = new THREE.Object3D();
-      target.position.set(hx * 1.4, 0.2, -14);
-      this.bajaGroup.add(target);
-      spot.target = target;
-      this.bajaGroup.add(spot);
-      this.bajaHeadlights.push(spot);
-    }
-
+    const baja = buildBaja();
+    this.bajaGroup = baja.group;
+    this.bajaWheels = baja.wheels;
+    this.bajaHeadlights = baja.headlights;
     this.bajaGroup.visible = false;
     this.root.add(this.bajaGroup);
   }
@@ -435,22 +295,34 @@ export class PlayerController {
     this.bajaGroup.visible = mode === 'baja';
     this.lean = 0;
     this.root.rotation.z = 0;
-
-    if (mode === 'baja') {
-      // Seat the student inside the Baja roll cage
-      this.studentGroup.position.set(0, 0.2, 0.2);
-      this.studentGroup.scale.setScalar(0.86 * (PLAYER_LOOK.scale ?? 1));
-    } else if (mode === 'scooter') {
-      // Standing on the deck
-      this.studentGroup.position.set(0, 0.17, 0.0);
-      this.studentGroup.scale.setScalar(PLAYER_LOOK.scale ?? 1);
-    } else {
-      this.studentGroup.position.set(0, 0, 0);
-      this.studentGroup.scale.setScalar(PLAYER_LOOK.scale ?? 1);
-    }
-    this.studentGroup.rotation.y = 0;
+    this.seatBody();
 
     this.onVehicleChange?.(mode);
+  }
+
+  /** Put the body where the current vehicle wants it: in the Baja's seat, on the scooter's deck or on the ground. */
+  private seatBody() {
+    seatRider(this.studentGroup, this.vehicleMode, this.rig.look.scale ?? 1);
+  }
+
+  /** What the player is wearing. */
+  get look(): CharacterLook {
+    return this.rig.look;
+  }
+
+  /** Change the player's outfit (in multiplayer, this is what other players see). */
+  setLook(look: CharacterLook) {
+    if (look === this.rig.look) return;
+    const old = this.rig;
+    this.rig = buildCharacter(look, { material: this.bodyMaterial });
+    this.studentGroup = this.rig.root;
+    // Whatever a quest strapped to the old pack moves to the new one
+    this.rig.hips.add(this.carryMount);
+    old.root.removeFromParent();
+    old.root.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    this.root.add(this.studentGroup);
+    this.seatBody();
+    this.studentGroup.visible = this.cameraMode !== 'first' || this.vehicleMode === 'baja';
   }
 
   setCameraMode(mode: CameraMode) {
@@ -519,11 +391,24 @@ export class PlayerController {
   /** Play the overarm throw once. */
   playThrow() {
     this.throwT = 0;
+    this.onAction?.('throw');
   }
 
   /** Arms up for a few seconds (a quest just passed). */
   playCheer(seconds: number, now: number) {
     this.cheerUntil = now + seconds;
+    this.onAction?.('cheer');
+  }
+
+  /** A wave, a point or a cheer the player asked for. Like the quest cheer, it shows while they stand still on foot. */
+  playEmote(kind: 'wave' | 'point' | 'cheer', seconds: number, now: number) {
+    if (kind === 'cheer') {
+      this.cheerUntil = now + seconds;
+      this.emote = null;
+    } else {
+      this.emote = { kind, until: now + seconds };
+      this.cheerUntil = 0;
+    }
   }
 
   /** World position of the right hand, roughly: where a thrown snowball leaves from. */
@@ -761,6 +646,9 @@ export class PlayerController {
       if (this.throwT < 1) poseThrow(this.rig, this.throwT);
     } else if (elapsed < this.cheerUntil && this.vehicleMode === 'walk' && this.speed < 0.3) {
       poseCheer(this.rig, elapsed);
+    } else if (this.emote && elapsed < this.emote.until && this.vehicleMode === 'walk' && this.speed < 0.3 && this.grounded) {
+      if (this.emote.kind === 'wave') poseWave(this.rig, elapsed);
+      else posePresent(this.rig, elapsed);
     }
 
     // Apply transform + subtle slope tilt for Baja
