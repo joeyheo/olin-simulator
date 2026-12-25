@@ -6,6 +6,7 @@ import { CampusGeo } from './scene/geo';
 import { SkyAndLighting } from './scene/skyAndLighting';
 import { CampusTerrain } from './scene/terrain';
 import { CampusBuildings } from './scene/buildings';
+import { applyBakedShading } from './scene/bakedShading';
 import { CampusLandscape } from './scene/pathsAndLandscape';
 import { CampusTraditions } from './scene/traditions';
 import { PlayerController } from './gameplay/player';
@@ -64,6 +65,13 @@ function init() {
   const shop = new ShopInterior();
 
   scene.add(terrain.group, buildings.group, landscape.group, life.group, traditions.group, shop.group);
+
+  // Soft shading baked in Blender for the Olin buildings (public/baked/, made by scripts/bake_shading.py).
+  // Without the files nothing changes. Dev only: ?bake=0 leaves it off (for before/after pictures),
+  // ?bake=<number> sets its strength, ?bake=dump leaves it off and downloads what the bake script reads.
+  const bakeArg = import.meta.env.DEV ? new URLSearchParams(location.search).get('bake') : null;
+  const bakeStrength = bakeArg && Number.isFinite(Number(bakeArg)) ? Number(bakeArg) : undefined;
+  const bakedShading = bakeArg === '0' || bakeArg === 'dump' ? Promise.resolve<string[]>([]) : applyBakedShading(buildings.group, scene, bakeStrength);
 
   // The PS2 look (Settings → Display → Graphics style): low-res buffer, dither, glow, chunky textures
   const retro = new RetroLook(renderer, renderer.getPixelRatio());
@@ -522,7 +530,11 @@ function init() {
   // Dev-only screenshot hook: ?shot=x,z,lookX,lookZ[,pitch]&time=day&season=winter&hud=0
   if (import.meta.env.DEV) {
     // Handles for automated play-testing from the browser console (never in a production build)
-    (window as unknown as { __sim: unknown }).__sim = { player, hud, sky, life, traditions, scene, camera, renderer, geo, settings, quests, tour, shop, enterShop, leaveShop, retro, multiplayer, people };
+    // The bake's input: `await __sim.bakeDump()` from a script, or ?bake=dump to download it
+    const worldGroups = { terrain: terrain.group, buildings: buildings.group, landscape: landscape.group };
+    const bakeDump = () => import('./scene/bakeDump').then((m) => m.dumpForBake(worldGroups));
+    if (bakeArg === 'dump') void import('./scene/bakeDump').then((m) => m.downloadBakeDump(worldGroups));
+    (window as unknown as { __sim: unknown }).__sim = { player, hud, sky, life, traditions, scene, camera, renderer, geo, settings, quests, tour, shop, enterShop, leaveShop, retro, multiplayer, people, bakedShading, bakeDump, worldGroups };
     const q = new URLSearchParams(location.search);
     const shot = q.get('shot');
     if (shot) {
