@@ -11,7 +11,7 @@
  *
  * With neither, the game is built without multiplayer: no button, no People tab, no connection.
  */
-export const RELAY_URL = '';
+export const RELAY_URL = 'https://olin-simulator-relay.congruous-workshop-d12.workers.dev';
 
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
