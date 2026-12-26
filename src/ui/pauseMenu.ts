@@ -21,7 +21,7 @@ export interface PauseCallbacks {
   onOpenChange: (open: boolean) => void;
   onOpenGuide: () => void;
   /** Phones: the People panel, and the time, season and camera card, live in this menu */
-  onOpenPeople: () => void;
+  onOpenPeople?: () => void;
   onOpenWorld: () => void;
   onPhotoMode: () => void;
   onBackToTitle: () => void;
@@ -130,8 +130,8 @@ export class PauseMenu {
                 <span class="pm-ico" aria-hidden="true">${ICON.play}</span>Jump back in<span class="pm-kbd" aria-hidden="true">Esc</span></button>
               <button class="pm-item" data-act="guide">
                 <span class="pm-ico" aria-hidden="true">${ICON.guide}</span>Campus Guide<span class="pm-kbd" aria-hidden="true">M</span></button>
-              <button class="pm-item pm-touch-only" data-act="people">
-                <span class="pm-ico" aria-hidden="true">${ICON.people}</span>Play together</button>
+              ${this.cb.onOpenPeople ? `<button class="pm-item pm-touch-only" data-act="people">
+                <span class="pm-ico" aria-hidden="true">${ICON.people}</span>Play together</button>` : ''}
               <button class="pm-item pm-touch-only" data-act="world">
                 <span class="pm-ico" aria-hidden="true">${ICON.sun}</span>Time, season and camera</button>
               <button class="pm-item" data-act="photo">
@@ -446,7 +446,7 @@ export class PauseMenu {
       case 'people':
         this.cb.ui('select');
         this.closeAll();
-        this.cb.onOpenPeople();
+        this.cb.onOpenPeople?.();
         break;
       case 'world':
         this.cb.ui('select');
