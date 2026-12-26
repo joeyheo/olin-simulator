@@ -1,9 +1,12 @@
 import * as THREE from 'three';
+import { pointInPolygon } from '../geo';
+import { clearPane } from '../textures';
 import type { Vec2 } from '../../types';
 import { mulberry32 } from '../geo';
 import type { FacadeTextureSet } from '../textures';
 import type { LandmarkBuilder } from './types';
 import type { EdgeInfo } from './util';
+import { DORM_WINDOW, Skin, brickMaterial, metreUVs, zincMaterial } from './skin';
 import { createPolygonSlab, offsetPolygonOutward } from './util';
 
 /**
@@ -30,7 +33,7 @@ type Kind = 'std' | 'dark' | 'slate' | 'bay';
 
 const STOREY = 3.1;
 const RISE = 5.6;
-const FASCIA = 0.55;
+const FASCIA = 1.35; // the deep zinc edge, as it reads from the lawn
 
 // ---------- small geometry accumulator ----------
 class Mesher {
@@ -97,55 +100,6 @@ function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContex
   c.height = h;
   return [c, c.getContext('2d')!];
 }
-function shade(hex: string, amt: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  const f = (v: number) => Math.max(0, Math.min(255, Math.round(v + amt * 255)));
-  return `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`;
-}
-function blackPair(w: number, h: number): FacadeTextureSet['emissiveMap'] {
-  const [c, x] = canvas(w, h);
-  x.fillStyle = '#000';
-  x.fillRect(0, 0, w, h);
-  return tex(c, true);
-}
-
-/** Buff brick, one tile = 4 m x 4 m (bricks about 0.25 x 0.08 m). */
-function buffBrick(): FacadeTextureSet {
-  const [c, x] = canvas(256, 256);
-  const rng = mulberry32(51);
-  x.fillStyle = '#d9c9a8';
-  x.fillRect(0, 0, 256, 256);
-  for (let r = 0; r < 52; r++) {
-    const y = r * (256 / 52);
-    const off = (r % 2) * 8;
-    for (let k = -1; k < 17; k++) {
-      x.fillStyle = shade('#d9c9a8', (rng() - 0.5) * 0.05);
-      x.fillRect(k * 16 + off + 0.6, y + 0.6, 15, 256 / 52 - 1);
-    }
-    x.fillStyle = 'rgba(110,90,60,0.07)';
-    x.fillRect(0, y, 256, 0.8);
-  }
-  return { map: tex(c, true), emissiveMap: blackPair(8, 8) };
-}
-
-/** Slate-grey stone panels in a staggered grid, one tile = 4 m x 4 m. */
-function slatePanels(): FacadeTextureSet {
-  const [c, x] = canvas(256, 256);
-  const rng = mulberry32(77);
-  x.fillStyle = '#596069';
-  x.fillRect(0, 0, 256, 256);
-  const pw = 256 / 6, ph = 256 / 5;
-  for (let r = 0; r < 5; r++) {
-    for (let k = -1; k < 7; k++) {
-      const px = k * pw + (r % 2) * (pw / 2);
-      x.fillStyle = shade('#6b727b', (rng() - 0.5) * 0.09);
-      x.fillRect(px + 1.5, r * ph + 1.5, pw - 3, ph - 3);
-      x.fillStyle = 'rgba(255,255,255,0.05)';
-      x.fillRect(px + 1.5, r * ph + 1.5, pw - 3, 3);
-    }
-  }
-  return { map: tex(c, true), emissiveMap: blackPair(8, 8) };
-}
 
 // Atlas (1024 px): punched windows, glass-bay storeys, the stair curtain wall and the sign letters.
 const AT = 1024;
@@ -161,19 +115,8 @@ function uvRect(r: Rect): [number, number, number, number] {
   return [r[0] / AT, 1 - (r[1] + r[3]) / AT, (r[0] + r[2]) / AT, 1 - r[1] / AT];
 }
 
-function glassGrad(x: CanvasRenderingContext2D, px: number, py: number, w: number, h: number) {
-  const g = x.createLinearGradient(px, py, px, py + h);
-  g.addColorStop(0, '#b4ccdb');
-  g.addColorStop(1, '#6d8ba1');
-  x.fillStyle = g;
-  x.fillRect(px, py, w, h);
-  x.fillStyle = 'rgba(255,255,255,0.12)';
-  x.beginPath();
-  x.moveTo(px, py);
-  x.lineTo(px + w * 0.45, py);
-  x.lineTo(px, py + h * 0.55);
-  x.closePath();
-  x.fill();
+function glassGrad(x: CanvasRenderingContext2D, e: CanvasRenderingContext2D, px: number, py: number, w: number, h: number) {
+  clearPane(x, e, px, py, w, h);
 }
 
 function atlas(): FacadeTextureSet {
@@ -188,17 +131,11 @@ function atlas(): FacadeTextureSet {
   WIN_CELLS.forEach(([px, py, w, h], i) => {
     x.fillStyle = '#e4e6e6';
     x.fillRect(px, py, w, h);
-    glassGrad(x, px + 10, py + 10, w - 20, h - 20);
+    glassGrad(x, e, px + 10, py + 10, w - 20, h - 20);
     x.fillStyle = 'rgba(20,25,30,0.35)';
     x.fillRect(px + 10, py + 10, w - 20, 9);
     x.fillStyle = '#e4e6e6';
     x.fillRect(px + 10, py + h * 0.68, w - 20, 7);
-    if (i >= 2) {
-      e.fillStyle = i === 2 ? '#ffd8a0' : '#f3e6c8';
-      e.fillRect(px + 10, py + 10, w - 20, h - 20);
-      e.fillStyle = '#000';
-      e.fillRect(px + 10, py + h * 0.68, w - 20, 7);
-    }
   });
 
   // Glass bay storey: three tall panes, light grey spandrel at the floor line.
@@ -208,11 +145,7 @@ function atlas(): FacadeTextureSet {
     const sp = h * 0.2;
     const pane = (w - 16) / 3;
     for (let k = 0; k < 3; k++) {
-      glassGrad(x, px + 6 + k * (pane + 2) + 2, py + 6, pane - 2, h - sp - 10);
-      if (i === 1 || k === 1) {
-        e.fillStyle = k === 1 ? '#ffdcaa' : '#f6e4c0';
-        e.fillRect(px + 6 + k * (pane + 2) + 2, py + 6, pane - 2, h - sp - 10);
-      }
+      glassGrad(x, e, px + 6 + k * (pane + 2) + 2, py + 6, pane - 2, h - sp - 10);
     }
     x.fillStyle = '#b3babf';
     x.fillRect(px, py + h - sp, w, sp);
@@ -223,33 +156,10 @@ function atlas(): FacadeTextureSet {
   // Four-storey stair curtain wall: grey glass, floor slabs, the zig-zag feature stair behind.
   {
     const [px, py, w, h] = STAIR_CELL;
-    glassGrad(x, px, py, w, h);
-    e.fillStyle = '#e8c48c';
-    e.fillRect(px, py, w, h);
+    glassGrad(x, e, px, py, w, h);
     const fh = h / 4;
     for (let f = 0; f < 4; f++) {
       const y0 = py + f * fh;
-      // interior glow seen through the glass
-      x.fillStyle = 'rgba(225,205,165,0.22)';
-      x.fillRect(px, y0, w, fh);
-      // two flights per storey
-      x.strokeStyle = 'rgba(45,50,56,0.75)';
-      x.lineWidth = 9;
-      x.beginPath();
-      x.moveTo(px + w * 0.2, y0 + fh * 0.98);
-      x.lineTo(px + w * 0.7, y0 + fh * 0.52);
-      x.lineTo(px + w * 0.2, y0 + fh * 0.06);
-      x.stroke();
-      e.strokeStyle = '#3a2a18';
-      e.lineWidth = 9;
-      e.beginPath();
-      e.moveTo(px + w * 0.2, y0 + fh * 0.98);
-      e.lineTo(px + w * 0.7, y0 + fh * 0.52);
-      e.lineTo(px + w * 0.2, y0 + fh * 0.06);
-      e.stroke();
-      // landing rail
-      x.fillStyle = 'rgba(200,205,210,0.8)';
-      x.fillRect(px + w * 0.66, y0 + fh * 0.44, w * 0.3, 4);
       // slab edge
       x.fillStyle = '#cfd4d7';
       x.fillRect(px, y0, w, 12);
@@ -281,7 +191,7 @@ function atlas(): FacadeTextureSet {
   }
   const t = tex(c, false);
   const te = tex(ec, false);
-  return { map: t, emissiveMap: te };
+  return { glass: true, map: t, emissiveMap: te };
 }
 
 // ---------- the builder ----------
@@ -308,6 +218,7 @@ export const buildEastHall: LandmarkBuilder = (ctx) => {
     plinth: new Mesher(),
   };
 
+  const skin = new Skin(ctx);
   // Find the footprint edge whose midpoint is nearest a reference point (robust to winding).
   const edgeAt = (x: number, z: number): EdgeInfo => {
     let best = edges[0];
@@ -427,15 +338,13 @@ export const buildEastHall: LandmarkBuilder = (ctx) => {
   };
   const windowColumn = (e: EdgeInfo, s: number, w: number, h: number, small = false) => {
     const c = onEdge(e, s);
-    const n: Vec2 = [e.nx, e.nz];
     for (let k = 0; k < 4; k++) {
-      const sill = F1 + (small ? 1.1 : 0.85) + k * STOREY;
-      facadeQuad(M.atlas, c, n, w, sill, sill + h, 0.035, pickWin());
+      skin.window(e, s, F1 + (small ? 1.1 : 0.85) + k * STOREY, small ? { w, h } : { ...DORM_WINDOW, w });
     }
     const gx = c[0] + e.nx * 1.2, gz = c[1] + e.nz * 1.2;
     if (!small && elev(gx, gz) < LL + 0.55) {
       const sill = LL + 0.9;
-      facadeQuad(M.atlas, c, n, w, sill, sill + 1.2, 0.035, pickWin());
+      skin.window(e, s, sill, { w, h: 1.2, cols: 2 });
     }
   };
 
@@ -596,7 +505,7 @@ export const buildEastHall: LandmarkBuilder = (ctx) => {
 
   // Flat deck over everything at the eave, with a charcoal coping.
   const deckPoly = offsetPolygonOutward(poly, 0.3);
-  const deck = new THREE.Mesh(createPolygonSlab(deckPoly, yEave - 0.25, 0.4), ctx.roofMat('#73797f', 0.85, 0.08));
+  const deck = new THREE.Mesh(createPolygonSlab(deckPoly, yEave - 0.25, 0.4), ctx.roofMat('#a7a199', 0.9, 0.05));
   deck.receiveShadow = true;
   g.add(deck);
 
@@ -641,6 +550,11 @@ export const buildEastHall: LandmarkBuilder = (ctx) => {
       M.silver.box(cc[0] + dx * sgn * (cw / 2) + n[0] * 0.08, (F1 + yC1) / 2, cc[1] + dz * sgn * (cw / 2) + n[1] * 0.08, dx, dz, 0.16, yC1 - F1, 0.16);
     }
     M.silver.box(cc[0] + n[0] * 0.08, yC1, cc[1] + n[1] * 0.08, dx, dz, cw + 0.16, 0.16, 0.16);
+    // 3 silver sunshade ledges across the stair curtain wall
+    for (let f = 1; f <= 3; f++) {
+      const sy = f === 1 ? yC0 + 0.1 : F1 + f * STOREY + 0.12; // the lowest one clears the letters
+      M.silver.box(cc[0] + n[0] * 0.42, sy, cc[1] + n[1] * 0.42, dx, dz, cw + 0.2, 0.09, 0.68);
+    }
     // slate band carrying the letters, across the glass at the first-floor head
     M.slate.box(cc[0] + n[0] * 0.28, yC0 - 0.3, cc[1] + n[1] * 0.28, dx, dz, cw + 0.3, 0.7, 0.5, 4);
     // door + letters
@@ -675,8 +589,10 @@ export const buildEastHall: LandmarkBuilder = (ctx) => {
       const am = (a0 + a1) / 2;
       const out: V3 = [Math.cos(am), 0, Math.sin(am)];
       const u0 = (i * 2 * Math.PI * R) / N / 4, u1 = ((i + 1) * 2 * Math.PI * R) / N / 4;
-      M.maroon.quad([p0[0], yBase, p0[1]], [p1[0], yBase, p1[1]], [p1[0], t1, p1[1]], [p0[0], t0, p0[1]],
-        [u0, yBase / 4], [u1, yBase / 4], [u1, t1 / 4], [u0, t0 / 4], out);
+      // Inside the footprint the drum only shows above the roof; below it the hub is open to the lounge
+      const yb = pointInPolygon(cx + Math.cos(am) * R, cz + Math.sin(am) * R, poly) ? yEave - 0.2 : yBase;
+      M.maroon.quad([p0[0], yb, p0[1]], [p1[0], yb, p1[1]], [p1[0], t1, p1[1]], [p0[0], t0, p0[1]],
+        [u0, yb / 4], [u1, yb / 4], [u1, t1 / 4], [u0, t0 / 4], out);
       // fascia rim and curved cap
       const q0: Vec2 = [cx + Math.cos(a0) * (R + 0.25), cz + Math.sin(a0) * (R + 0.25)];
       const q1: Vec2 = [cx + Math.cos(a1) * (R + 0.25), cz + Math.sin(a1) * (R + 0.25)];
@@ -723,6 +639,7 @@ export const buildEastHall: LandmarkBuilder = (ctx) => {
     M.plinth.box(lc[0], (lowest + y) / 2, lc[1], dx, dz, width + 1.4, y - lowest, landingDepth, 2);
     // steps down to grade
     const drop = y - gOut;
+    geo.addLanding(c, n[0], n[1], width + 1.4, landingDepth, drop > 0.22 ? 0.3 * Math.min(14, Math.round(drop / 0.16)) : 0, y, drop > 0.22 ? gOut : y);
     if (drop > 0.22) {
       const nSteps = Math.min(14, Math.round(drop / 0.16));
       const rise = drop / nSteps;
@@ -753,8 +670,35 @@ export const buildEastHall: LandmarkBuilder = (ctx) => {
       }
     }
   };
-  // Main entrance from the Great Lawn (plaza + a few steps down to the lawn).
-  entrance(E.recBack, [112.6, 71.8], 2.2, F1, false, 3.2);
+  // Main entrance from the Great Lawn (warm red-brick plaza + 2 slatted benches facing the Great Lawn)
+  entrance(E.recBack, [112.6, 71.8], 2.2, F1, false, 1.6);
+  {
+    const e = E.recBack;
+    const n: Vec2 = [e.nx, e.nz];
+    const [dx, dz] = dirOf(e);
+    const s = Math.max(2, Math.min(e.len - 2, sOn(e, 112.6, 71.8)));
+    const c = onEdge(e, s);
+    const py = elev(c[0] + n[0] * 3.6, c[1] + n[1] * 3.6) - 0.05;
+    const brickPlaza = new THREE.Mesh(
+      new THREE.BoxGeometry(7.6, 0.22, 5.6),
+      new THREE.MeshStandardMaterial({ color: '#c0a880', roughness: 0.9 })
+    );
+    brickPlaza.position.set(c[0] + n[0] * 3, py, c[1] + n[1] * 3);
+    brickPlaza.rotation.y = Math.atan2(n[0], n[1]);
+    brickPlaza.receiveShadow = true;
+    g.add(brickPlaza);
+    const benchMat = new THREE.MeshStandardMaterial({ color: '#b8bec4', roughness: 0.36, metalness: 0.65 });
+    for (const side of [-2.4, 2.4]) {
+      const bx = c[0] + dx * side + n[0] * 4.4;
+      const bz = c[1] + dz * side + n[1] * 4.4;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.42, 0.5), benchMat);
+      b.position.set(bx, py + 0.32, bz);
+      b.rotation.y = Math.atan2(n[0], n[1]);
+      b.castShadow = true;
+      g.add(b);
+      geo.addSegmentCollider([bx - dx * 0.75, bz - dz * 0.75], [bx + dx * 0.75, bz + dz * 0.75], 0.52, 0.6, 'EHBench');
+    }
+  }
   // Exit to West Hall (04 stair, west end).
   entrance(E.wEnd4, [92.9, 48.2], 1.8, F1, true);
   // Exit to Circle Drive at the hub notch.
@@ -769,14 +713,11 @@ export const buildEastHall: LandmarkBuilder = (ctx) => {
   entrance(E.seNE, [141.5, 75.9], 1.8, LL, false);
 
   // ---- assemble ----
-  const buffMat = ctx.wallMat(buffBrick(), 0.85, 0);
-  const slateMat = ctx.wallMat(slatePanels(), 0.62, 0);
+  // Where the floors are, for the rooms behind the glass
+  g.userData.inside = { floors: [LL, F1, F1 + STOREY, F1 + 2 * STOREY, F1 + 3 * STOREY].map((y) => y + 0.03), top: yEave - 0.3, outline: poly };
   const atlasMat = ctx.wallMat(atlas(), 0.25, 1.6);
-  const roofMat = ctx.roofMat('#d0d6da', 0.5, 0.25, seamTexture());
+  const roofMat = ctx.roofMat('#b1aaa0', 0.6, 0.12, seamTexture());
   const plan: [Mesher, THREE.Material, boolean][] = [
-    [M.buff, buffMat, true],
-    [M.maroon, shared.brick, true],
-    [M.slate, slateMat, true],
     [M.atlas, atlasMat, false],
     [M.silver, shared.silver, false],
     [M.fascia, shared.fascia, true],
@@ -784,6 +725,13 @@ export const buildEastHall: LandmarkBuilder = (ctx) => {
     [M.door, shared.door, false],
     [M.plinth, shared.plinth, false],
   ];
+  for (const [m, mat] of [[M.buff, brickMaterial('buff')], [M.maroon, brickMaterial('red')], [M.slate, zincMaterial()]] as const) {
+    const geom = m.geometry();
+    if (!geom) continue;
+    if (!geom.attributes.normal) geom.computeVertexNormals();
+    skin.add(mat, metreUVs(geom));
+  }
+  skin.build(g);
   for (const [m, mat, cast] of plan) {
     const geo = m.geometry();
     if (!geo) continue;

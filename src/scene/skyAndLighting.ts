@@ -20,48 +20,48 @@ interface LightingConfig {
 
 const PRESETS: Record<TimePreset, LightingConfig> = {
   golden: {
-    zenith: new THREE.Color('#5682b8'),
-    horizon: new THREE.Color('#f5d2a6'),
+    zenith: new THREE.Color('#4f7fb8'),
+    horizon: new THREE.Color('#f2d3ad'),
     groundTint: new THREE.Color('#9e795e'),
     sunColor: new THREE.Color('#ffd394'),
-    sunIntensity: 2.65,
+    sunIntensity: 5.6,
     sunDir: new THREE.Vector3(-0.68, 0.36, 0.63).normalize(),
     hemiSky: new THREE.Color('#a8c9f0'),
     hemiGround: new THREE.Color('#755c42'),
-    hemiIntensity: 0.92,
-    fogColor: new THREE.Color('#eccba6'),
+    hemiIntensity: 0.55,
+    fogColor: new THREE.Color('#e2cbb0'),
     fogNear: 240,
     fogFar: 980,
     nightFactor: 0.22,
     exposure: 1.08,
   },
   day: {
-    zenith: new THREE.Color('#5b95d1'),
-    horizon: new THREE.Color('#dcecf7'),
+    zenith: new THREE.Color('#3f7cc4'),
+    horizon: new THREE.Color('#cfe2f1'),
     groundTint: new THREE.Color('#7a9476'),
     sunColor: new THREE.Color('#fff9eb'),
-    sunIntensity: 2.55,
+    sunIntensity: 5.2,
     sunDir: new THREE.Vector3(0.42, 0.78, 0.46).normalize(),
     hemiSky: new THREE.Color('#bfe0ff'),
     hemiGround: new THREE.Color('#8f8270'),
-    hemiIntensity: 1.05,
-    fogColor: new THREE.Color('#c6e2f5'),
+    hemiIntensity: 0.62,
+    fogColor: new THREE.Color('#c3d8e8'),
     fogNear: 280,
     fogFar: 1120,
     nightFactor: 0.0,
     exposure: 1.04,
   },
   morning: {
-    zenith: new THREE.Color('#4778b3'),
-    horizon: new THREE.Color('#f5d5c6'),
+    zenith: new THREE.Color('#4a7cb8'),
+    horizon: new THREE.Color('#f0d6c8'),
     groundTint: new THREE.Color('#7d8b8c'),
     sunColor: new THREE.Color('#ffe0bd'),
-    sunIntensity: 2.15,
+    sunIntensity: 4.6,
     sunDir: new THREE.Vector3(0.75, 0.32, -0.57).normalize(),
     hemiSky: new THREE.Color('#c8daf2'),
     hemiGround: new THREE.Color('#857d72'),
-    hemiIntensity: 0.95,
-    fogColor: new THREE.Color('#e2d4cc'),
+    hemiIntensity: 0.6,
+    fogColor: new THREE.Color('#dfd3cd'),
     fogNear: 210,
     fogFar: 860,
     nightFactor: 0.12,
@@ -72,11 +72,11 @@ const PRESETS: Record<TimePreset, LightingConfig> = {
     horizon: new THREE.Color('#192d4f'),
     groundTint: new THREE.Color('#0e1726'),
     sunColor: new THREE.Color('#8cb5ff'),
-    sunIntensity: 0.58,
+    sunIntensity: 0.62,
     sunDir: new THREE.Vector3(0.35, 0.72, -0.60).normalize(),
-    hemiSky: new THREE.Color('#314f80'),
-    hemiGround: new THREE.Color('#181f2b'),
-    hemiIntensity: 0.52,
+    hemiSky: new THREE.Color('#5c79a8'),
+    hemiGround: new THREE.Color('#3a3f4a'),
+    hemiIntensity: 1.7,
     fogColor: new THREE.Color('#12203b'),
     fogNear: 150,
     fogFar: 680,
@@ -96,6 +96,31 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
     return min( color, vec3( 0.55 ) ) + 0.45 * ( 1.0 - exp( - over / 0.45 ) );
   }`
 );
+
+/** One soft cumulus, flat-bottomed and brighter on top. */
+function cloudTexture(seed: number): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 216;
+  const g = c.getContext('2d')!;
+  let s = 311 + seed * 97;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 170; i++) {
+    const t = rnd() * 2 - 1;
+    const lift = Math.pow(1 - t * t, 0.8);
+    const up = rnd();
+    const x = 256 + t * 190, y = 158 - up * lift * 96, r = 16 + rnd() * 34 * (0.5 + lift * 0.6);
+    const v = Math.round(214 + 41 * Math.min(1, up * 1.3));
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, `rgba(${v},${v + (255 - v) * 0.3},${Math.min(255, v + 10)},0.30)`);
+    grad.addColorStop(1, `rgba(${v},${v},${v},0)`);
+    g.fillStyle = grad;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 
 /** If a future three.js words that slot differently, fall back to its plain clip (same colours, no shoulder). */
 const RETRO_TONE_MAPPING = THREE.ShaderChunk.tonemapping_pars_fragment.includes('exp( - over / 0.45 )') ? THREE.CustomToneMapping : THREE.LinearToneMapping;
@@ -261,6 +286,7 @@ const NEUTRAL_GRADE: RetroGrade = { gain: [1, 1, 1], lift: [0, 0, 0], saturation
 
 export class SkyAndLighting {
   public readonly sun: THREE.DirectionalLight;
+  public readonly fillLight: THREE.DirectionalLight;
   public readonly hemi: THREE.HemisphereLight;
   public readonly skyMesh: THREE.Mesh;
   public readonly cloudsGroup: THREE.Group;
@@ -279,6 +305,10 @@ export class SkyAndLighting {
   private retro = false;
   private indoor = false;
   private sunDir = new THREE.Vector3();
+  private readonly pmrem: THREE.PMREMGenerator;
+  private readonly envScene = new THREE.Scene();
+  private readonly envUniforms: Record<string, THREE.IUniform>;
+  private envRT: THREE.WebGLRenderTarget | null = null;
   /** One fog object per look, so changing the time of day never makes materials recompile. */
   private readonly fogLinear = new THREE.Fog('#ffffff', 100, 1000);
   private readonly fogHaze = new THREE.FogExp2('#ffffff', 0.008);
@@ -298,18 +328,67 @@ export class SkyAndLighting {
     // Primary Sun / Moon directional light with crisp shadows following the player
     this.sun = new THREE.DirectionalLight('#ffd394', 2.65);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(4096, 4096);
     this.sun.shadow.camera.near = 10;
-    this.sun.shadow.camera.far = 520;
-    const d = 165;
+    this.sun.shadow.camera.far = 480;
+    const d = 125;
     this.sun.shadow.camera.left = -d;
     this.sun.shadow.camera.right = d;
     this.sun.shadow.camera.top = d;
     this.sun.shadow.camera.bottom = -d;
-    this.sun.shadow.bias = -0.00045;
-    this.sun.shadow.normalBias = 0.04;
+    this.sun.shadow.bias = -0.0003;
+    this.sun.shadow.normalBias = 0.025;
     scene.add(this.sun);
     scene.add(this.sun.target);
+
+    // Soft cool sky bounce fill opposite the sun so shaded brick & mullions show crisp relief
+    this.fillLight = new THREE.DirectionalLight('#b9d6f8', 0.34);
+    this.fillLight.castShadow = false;
+    scene.add(this.fillLight);
+
+    // Lightweight offscreen sky dome for PMREM environment reflections on glass & metal
+    this.pmrem = new THREE.PMREMGenerator(renderer);
+    this.pmrem.compileEquirectangularShader();
+    this.envUniforms = {
+      uZenith: { value: new THREE.Color('#5682b8') },
+      uHorizon: { value: new THREE.Color('#f5d2a6') },
+      uGround: { value: new THREE.Color('#755c42') },
+      uSunDir: { value: new THREE.Vector3(-0.68, 0.36, 0.63).normalize() },
+      uSunColor: { value: new THREE.Color('#ffd394') },
+    };
+    const envDome = new THREE.Mesh(
+      new THREE.SphereGeometry(40, 20, 12),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: this.envUniforms,
+        vertexShader: `
+          varying vec3 vDir;
+          void main() {
+            vDir = normalize(position);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uZenith;
+          uniform vec3 uHorizon;
+          uniform vec3 uGround;
+          uniform vec3 uSunDir;
+          uniform vec3 uSunColor;
+          varying vec3 vDir;
+          void main() {
+            vec3 dir = normalize(vDir);
+            vec3 col = dir.y >= 0.0
+              ? mix(uHorizon, uZenith, pow(clamp(dir.y, 0.0, 1.0), 0.55))
+              : mix(uHorizon, uGround, pow(clamp(-dir.y, 0.0, 1.0), 0.45));
+            float sd = max(dot(dir, normalize(uSunDir)), 0.0);
+            col += uSunColor * pow(sd, 24.0) * 0.7;
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `,
+      })
+    );
+    this.envScene.add(envDome);
 
     // Custom atmospheric gradient Sky Dome
     this.skyUniforms = {
@@ -369,6 +448,16 @@ export class SkyAndLighting {
           return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
         }
 
+        float billow(vec2 p) {
+          float v = 0.0, a = 0.52;
+          for (int i = 0; i < 5; i++) {
+            v += a * vnoise(p);
+            p = mat2(1.6, 1.2, -1.2, 1.6) * p + 1.7;
+            a *= 0.5;
+          }
+          return v;
+        }
+
         // The PS2 look's sky: colours are display values, written straight to the screen
         vec3 retroSky(vec3 dir) {
           float el = degrees(asin(clamp(dir.y, -1.0, 1.0)));
@@ -401,13 +490,35 @@ export class SkyAndLighting {
           }
           float h = dir.y;
           vec3 col = h >= 0.0
-            ? mix(uHorizon, uZenith, pow(clamp(h, 0.0, 1.0), 0.55))
+            ? mix(uHorizon, uZenith, pow(clamp(h, 0.0, 1.0), 0.52))
             : mix(uHorizon, uGround, pow(clamp(-h, 0.0, 1.0), 0.45));
+
+          // Soft atmospheric horizon scattering & faint high cirrus cloud wisps
+          if (h > 0.0) {
+            float scatter = exp(-h * 5.8) * (1.0 - uNight * 0.65);
+            col = mix(col, mix(uHorizon, uSunColor, 0.25), scatter * 0.38);
+            vec2 cp = dir.xz / (h + 0.18);
+            vec2 cq = cp * vec2(0.36, 1.25) + vec2(uTime * 0.0035, 0.0);
+            float cn = 0.55 * vnoise(cq) + 0.3 * vnoise(cq * 2.4 + 5.2) + 0.15 * vnoise(cq * 5.3 + 2.1);
+            float wisp = smoothstep(0.54, 0.88, cn) * smoothstep(0.05, 0.28, h) * (1.0 - uNight * 0.8);
+            col = mix(col, mix(vec3(1.0), uSunColor, 0.22), wisp * 0.22);
+            // Fair-weather cumulus: billows on a flat deck, bright on the sun's side and grey underneath
+            vec2 cc = dir.xz / (h + 0.09) * 0.95 + vec2(uTime * 0.0045, 3.7);
+            float dens = billow(cc), cover = smoothstep(0.53, 0.70, dens) * smoothstep(0.035, 0.16, h);
+            if (cover > 0.001) {
+              float toSun = billow(cc + normalize(uSunDir.xz + 0.001) * 0.16);
+              float lit = clamp(0.62 + (dens - toSun) * 3.4, 0.0, 1.0), core = smoothstep(0.6, 0.86, dens);
+              vec3 shade = mix(uHorizon, uZenith, 0.35) * 0.95 + 0.12 * (1.0 - uNight);
+              vec3 top = mix(vec3(1.0), uSunColor, 0.45) * mix(1.75, 0.10, uNight);
+              vec3 puff = mix(shade * mix(1.0, 0.5, uNight), top, lit * (1.0 - 0.45 * core));
+              col = mix(col, mix(puff, uHorizon, exp(-h * 9.0) * 0.7), cover * 0.94);
+            }
+          }
 
           // Sun / Moon glow & crisp disc
           float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-          float halo = pow(sunDot, 12.0) * (1.0 - uNight * 0.65) * 0.45;
-          float disc = smoothstep(0.9985, 0.9994, sunDot) * 1.4;
+          float halo = (pow(sunDot, 12.0) * 0.22 + pow(sunDot, 180.0) * 0.6) * (1.0 - uNight * 0.65);
+          float disc = smoothstep(0.99985, 0.99995, sunDot) * mix(18.0, 1.4, uNight);
           col += uSunColor * (halo + disc);
 
           gl_FragColor = vec4(col, 1.0);
@@ -418,34 +529,20 @@ export class SkyAndLighting {
     this.skyMesh = new THREE.Mesh(skyGeo, skyMat);
     scene.add(this.skyMesh);
 
-    // Stylized drifting New England cloud puffs
+    // Soft drifting cumulus: a few painted clouds on cards that always face the camera
     this.cloudsGroup = new THREE.Group();
-    const cloudMat = new THREE.MeshStandardMaterial({
-      color: '#ffffff',
-      roughness: 0.95,
-      metalness: 0.0,
-      transparent: true,
-      opacity: 0.82,
-    });
-    const puffGeo = new THREE.IcosahedronGeometry(1, 1);
-    for (let i = 0; i < 26; i++) {
-      const cluster = new THREE.Group();
-      const angle = (i / 26) * Math.PI * 2 + (i % 3) * 0.25;
-      const dist = 240 + (i * 53) % 540;
-      cluster.position.set(
-        Math.cos(angle) * dist,
-        155 + (i % 5) * 26,
-        Math.sin(angle) * dist
-      );
-      const puffs = 3 + (i % 3);
-      for (let p = 0; p < puffs; p++) {
-        const m = new THREE.Mesh(puffGeo, cloudMat);
-        m.position.set((p - puffs / 2) * 15, (p % 2) * 4, ((p * 7) % 9) - 4);
-        m.scale.set(18 + (p % 2) * 8, 7 + (p % 3) * 3, 12 + (p % 2) * 6);
-        cluster.add(m);
-      }
-      cluster.userData.speed = 1.4 + (i % 4) * 0.45;
-      this.cloudsGroup.add(cluster);
+    const cloudMats = [0, 1, 2, 3].map(
+      (k) => new THREE.SpriteMaterial({ map: cloudTexture(k), transparent: true, opacity: 0.82, depthWrite: false, fog: false })
+    );
+    for (let i = 0; i < 22; i++) {
+      const cloud = new THREE.Sprite(cloudMats[i % 4]);
+      const angle = (i / 22) * Math.PI * 2 + (i % 3) * 0.25;
+      const dist = 420 + ((i * 53) % 540);
+      const w = 150 + ((i * 37) % 130);
+      cloud.position.set(Math.cos(angle) * dist, 190 + (i % 5) * 34, Math.sin(angle) * dist);
+      cloud.scale.set(w, w * 0.42, 1);
+      cloud.userData.speed = 1.4 + (i % 4) * 0.45;
+      this.cloudsGroup.add(cloud);
     }
     scene.add(this.cloudsGroup);
 
@@ -524,8 +621,8 @@ export class SkyAndLighting {
     this.fogLinear.near = cfg.fogNear;
     this.fogLinear.far = cfg.fogFar;
     this.scene.fog = this.retro ? this.fogHaze : this.fogLinear;
-    // The low-poly cloud puffs belong to the standard look; the PS2 sky paints its own streaks
-    this.cloudsGroup.visible = !this.retro && !this.indoor;
+    // Both looks paint their clouds in the sky itself
+    this.cloudsGroup.visible = false;
     this.windowGlow = 0;
     this.grade = NEUTRAL_GRADE;
     this.mist = 0;
@@ -581,13 +678,33 @@ export class SkyAndLighting {
     this.skyUniforms.uSunColor.value.copy(cfg.sunColor);
     this.skyUniforms.uNight.value = cfg.nightFactor;
 
+    // Update sky bounce fill light and real PMREM sky environment reflections
+    this.fillLight.position.set(-this.sunDir.x * 160, Math.max(45, this.sunDir.y * 100), -this.sunDir.z * 160);
+    if (this.retro || this.indoor) {
+      this.fillLight.intensity = 0;
+      this.scene.environment = null;
+    } else {
+      this.fillLight.color.set(preset === 'night' ? '#49689a' : preset === 'golden' ? '#b8d0f5' : '#c6defa');
+      this.fillLight.intensity = preset === 'night' ? 0.35 : 0.2;
+      this.envUniforms.uZenith.value.copy(cfg.zenith);
+      this.envUniforms.uHorizon.value.copy(cfg.horizon);
+      this.envUniforms.uGround.value.copy(cfg.hemiGround);
+      this.envUniforms.uSunDir.value.copy(this.sunDir);
+      this.envUniforms.uSunColor.value.copy(cfg.sunColor);
+      const nextRT = this.pmrem.fromScene(this.envScene, 0.04);
+      if (this.envRT) this.envRT.dispose();
+      this.envRT = nextRT;
+      this.scene.environment = nextRT.texture;
+      this.scene.environmentIntensity = preset === 'night' ? 0.7 : 0.72;
+    }
+
     const starMat = this.starsPoints.material as THREE.PointsMaterial;
     starMat.opacity = preset === 'night' ? 0.92 : 0.0;
 
     // Tint clouds by time of day
     this.cloudsGroup.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) {
-        const m = obj.material as THREE.MeshStandardMaterial;
+      if (obj instanceof THREE.Sprite) {
+        const m = obj.material;
         if (preset === 'night') {
           m.color.set('#223454');
           m.opacity = 0.42;
@@ -614,6 +731,7 @@ export class SkyAndLighting {
     }
     // Keep sky dome & stars centered on camera focus
     this.skyMesh.position.set(focusPos.x, 0, focusPos.z);
+    this.cloudsGroup.position.set(focusPos.x, 0, focusPos.z);
     this.starsPoints.position.set(focusPos.x, 0, focusPos.z);
 
     // Move sun shadow frustum smoothly with player (quantized to reduce shadow swimming)

@@ -1,4 +1,5 @@
 import type { PlayerController } from '../gameplay/player';
+import type { VehicleMode } from '../types';
 
 /** True on phones and tablets (a coarse primary pointer, or touch without a mouse). */
 export function isTouchDevice(): boolean {
@@ -19,6 +20,9 @@ export class TouchControls {
   private readonly stickKnob: HTMLElement;
   private readonly downBtn: HTMLElement;
   private readonly actBtn: HTMLElement;
+  private readonly jumpBtn: HTMLElement;
+  private camera = 'third';
+  private vehicle: VehicleMode = 'walk';
   private actRun: (() => void) | null = null;
   private stickPointer: number | null = null;
   private stickCenter = { x: 0, y: 0 };
@@ -46,6 +50,7 @@ export class TouchControls {
     this.stickKnob = this.root.querySelector('.touch-stick-knob')!;
     this.downBtn = this.root.querySelector('.touch-btn-down')!;
     this.actBtn = this.root.querySelector('.touch-btn-act')!;
+    this.jumpBtn = this.root.querySelector('[data-hold="jump"]')!;
     // The quest action (Throw): fires on press, like a game button, not on release
     this.actBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -96,7 +101,23 @@ export class TouchControls {
   }
 
   syncCamera(mode: string) {
-    this.downBtn.style.display = mode === 'drone' ? '' : 'none';
+    this.camera = mode;
+    this.syncButtons();
+  }
+
+  syncVehicle(mode: VehicleMode) {
+    this.vehicle = mode;
+    this.syncButtons();
+  }
+
+  /** Down only where there is a down to go; the big button says what it does in each mode. */
+  private syncButtons() {
+    const drone = this.camera === 'drone';
+    const jet = this.vehicle === 'jetpack';
+    this.downBtn.style.display = drone || jet ? '' : 'none';
+    const label = drone || jet ? 'Up' : this.vehicle === 'web' ? 'Swing' : 'Jump';
+    this.jumpBtn.textContent = label;
+    this.jumpBtn.setAttribute('aria-label', label === 'Up' ? 'Fly up' : label === 'Swing' ? 'Jump, and hold to swing' : 'Jump');
   }
 
   private stickStart(e: PointerEvent) {

@@ -1,7 +1,8 @@
 import type { CampusData, Vec2 } from '../types';
+import { OVERHEAD, type Region } from '../scene/region';
 
-/** Category = colour + shape, never colour alone (landmark ●, tradition ■, hopper ★, quest ◆, quest target ◎, another player ➤). */
-export type PinKind = 'landmark' | 'tradition' | 'hopper' | 'quest' | 'target' | 'player';
+/** Category = colour + shape, never colour alone (landmark ●, tradition ■, hopper ★, quest ◆, quest target ◎, another player ➤, shuttle stop a navy tile with an S). */
+export type PinKind = 'landmark' | 'tradition' | 'hopper' | 'quest' | 'target' | 'player' | 'stop';
 
 export interface MapPin {
   id: string;
@@ -31,6 +32,8 @@ export interface MapViewCallbacks {
   pins: () => MapPin[];
   player: () => { x: number; z: number; yaw: number };
   onGo: (sel: MapSelection) => void;
+  /** Where the shuttle vans are now */
+  vans: () => readonly { x: number; z: number; yaw: number }[];
 }
 
 export const PIN_COLORS: Record<PinKind, string> = {
@@ -41,6 +44,7 @@ export const PIN_COLORS: Record<PinKind, string> = {
   target: '#ffd400',
   // Other players share the local player's arrow shape, in navy instead of orange
   player: '#00458c',
+  stop: '#00458c',
 };
 const FOUND = '#349e49';
 
@@ -65,7 +69,8 @@ export function drawCampusBase(
   h: number,
   toMap: (x: number, z: number) => [number, number],
   px: number,
-  labels: 'mini' | 'full'
+  labels: 'mini' | 'full',
+  region: Region | null = null
 ) {
   const trace = (pts: Vec2[], close: boolean) => {
     ctx.beginPath();
@@ -82,9 +87,12 @@ export function drawCampusBase(
   ctx.fillRect(0, 0, w, h);
 
   // Parcel B woods on the east side
-  const [pbX] = toMap(145, 0);
+  const [pbX, pbTop] = toMap(145, data.bounds.minZ);
+  const [pbRight, pbBottom] = region ? toMap(data.bounds.maxX, data.bounds.maxZ) : [w, h];
   ctx.fillStyle = 'rgba(126, 168, 120, 0.28)';
-  ctx.fillRect(pbX, 0, Math.max(0, w - pbX), h);
+  if (region) ctx.fillRect(pbX, pbTop, pbRight - pbX, pbBottom - pbTop);
+  else ctx.fillRect(pbX, 0, Math.max(0, w - pbX), h);
+  if (region) drawRegionBase(ctx, region, w, h, toMap, px, labels);
 
   for (const a of data.areas) {
     if (a.kind === 'parking') ctx.fillStyle = 'rgba(167, 169, 172, 0.45)';
@@ -118,6 +126,56 @@ export function drawCampusBase(
     ctx.stroke();
   }
 
+  // Milas Lower East Court asphalt & South Loading Dock Apron (synced with 3D rebuild)
+  ctx.fillStyle = 'rgba(105, 112, 122, 0.72)';
+  trace(
+    [
+      [-14.3, 26.8],
+      [-4.6, 26.8],
+      [6.4, 24.4],
+      [9.4, 28.0],
+      [8.2, 37.5],
+      [2.5, 42.4],
+      [-5.6, 43.2],
+      [-10.2, 39.2],
+      [-14.3, 35.6],
+    ],
+    true
+  );
+  ctx.fill();
+  trace(
+    [
+      [-46.0, 66.2],
+      [-24.0, 65.8],
+      [-16.0, 74.5],
+      [-20.5, 83.0],
+      [-44.5, 76.5],
+    ],
+    true
+  );
+  ctx.fill();
+
+  // Milas Upper East Overlook Terrace (walkable herringbone deck + east brick parapet)
+  const terracePoly: Vec2[] = [
+    [-14.48, 17.0],
+    [-5.2, 17.0],
+    [-5.2, 30.6],
+    [-14.48, 30.6],
+  ];
+  trace(terracePoly, true);
+  ctx.fillStyle = 'rgba(216, 197, 163, 0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(122, 76, 66, 0.85)';
+  ctx.lineWidth = labels === 'mini' ? 0.7 : Math.max(1, 0.48 * px);
+  trace([[-5.25, 14.5], [-5.25, 30.6]], false);
+  ctx.stroke();
+
+  // Milas West Colonnade 5-flight stair & ADA ramp indicator strip
+  ctx.strokeStyle = 'rgba(200, 180, 142, 0.95)';
+  ctx.lineWidth = labels === 'mini' ? 1.2 : Math.max(2, 3.6 * px);
+  trace([[-51.03, 12.2], [-73.26, 66.8]], false);
+  ctx.stroke();
+
   for (const b of data.buildings) {
     trace(b.polygon, true);
     const isOlin = b.category.startsWith('olin_');
@@ -146,7 +204,8 @@ export function drawCampusBase(
 
   if (labels === 'mini') {
     text('THE OVAL', data.ovalCenter[0], data.ovalCenter[1] + 8, '#00458c', 8, false);
-    text('BABSON', 15, -165, '#00653e', 8, false);
+    text('BABSON', region ? -120 : 15, region ? -330 : -165, '#00653e', 8, false);
+    if (region) text('WELLESLEY', -3480, 150, '#00653e', 8, false);
     text('PARCEL B', 222, 145, '#00653e', 8, false);
     return;
   }
@@ -154,9 +213,13 @@ export function drawCampusBase(
   const big = Math.max(10, Math.min(15, 9 + px * 3));
   // The O is ringed with pins; its name only fits once the lawn is big on screen
   if (px >= 2.2) text('THE O', data.ovalCenter[0], data.ovalCenter[1], '#00653e', big);
-  text('BABSON COLLEGE', 15, -175, '#00653e', big);
-  text('PARCEL B WOODS', 222, 150, '#00653e', big);
-  if (data.greatLawn.length) {
+  if (region) {
+    text('BABSON COLLEGE', -330, -430, '#00653e', big);
+    text('WELLESLEY COLLEGE', -3480, 170, '#00653e', big);
+    if (px < 0.75) text('OLIN COLLEGE', 0, 60, '#00653e', big);
+  } else text('BABSON COLLEGE', 15, -175, '#00653e', big);
+  if (!region || px >= 0.5) text('PARCEL B WOODS', 222, 150, '#00653e', big);
+  if (data.greatLawn.length && (!region || px >= 0.5)) {
     const gx = data.greatLawn.reduce((s, p) => s + p[0], 0) / data.greatLawn.length;
     const gz = data.greatLawn.reduce((s, p) => s + p[1], 0) / data.greatLawn.length;
     text('GREAT LAWN', gx, gz, '#00653e', big);
@@ -176,6 +239,117 @@ export function drawCampusBase(
       ctx.fillText(name, mx, my + 13);
     }
   }
+  // Subtle freestanding basketball hoop marker (no painted court lines) when zoomed in on the full map
+  if (px >= 2.2) {
+    const [hx, hy] = toMap(-8.8, 38.8);
+    ctx.beginPath();
+    ctx.arc(hx, hy, 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = '#e2561d';
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    text('HOOP', -8.8, 41.2, '#4a3022', 9);
+  }
+}
+
+/** "640 m" or "3.4 km" */
+export function farText(m: number): string {
+  return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
+}
+
+const boxes = new WeakMap<object, [number, number, number, number]>();
+function boxOf(f: { p: Vec2[] }): [number, number, number, number] {
+  let b = boxes.get(f);
+  if (!b) {
+    b = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [x, z] of f.p) b = [Math.min(b[0], x), Math.min(b[1], z), Math.max(b[2], x), Math.max(b[3], z)];
+    boxes.set(f, b);
+  }
+  return b;
+}
+
+/** Babson, Wellesley and the roads between, under Olin's own map. Only what is on screen is drawn. */
+function drawRegionBase(ctx: CanvasRenderingContext2D, region: Region, w: number, h: number, toMap: (x: number, z: number) => [number, number], px: number, labels: 'mini' | 'full') {
+  const path = (f: { p: Vec2[] }, close: boolean): boolean => {
+    const [x0, z0, x1, z1] = boxOf(f);
+    const [a, b] = toMap(x0, z0);
+    const [c, d] = toMap(x1, z1);
+    if (c < 0 || d < 0 || a > w || b > h || (close && c - a < 1 && d - b < 1)) return false;
+    ctx.beginPath();
+    f.p.forEach(([x, z], i) => {
+      const [mx, my] = toMap(x, z);
+      if (i) ctx.lineTo(mx, my);
+      else ctx.moveTo(mx, my);
+    });
+    if (close) ctx.closePath();
+    return true;
+  };
+  const AREA: Record<string, string> = { water: '#a9d3e6', pool: '#a9d3e6', wetland: 'rgba(140, 190, 190, 0.35)', parking: 'rgba(167, 169, 172, 0.45)', tennis: 'rgba(38, 170, 165, 0.4)', court: 'rgba(38, 170, 165, 0.4)' };
+  const { data } = region;
+  for (const a of data.areas) {
+    if (!path(a, true)) continue;
+    ctx.fillStyle = AREA[a.k] ?? 'rgba(52, 158, 73, 0.24)';
+    ctx.fill();
+  }
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#ffffff';
+  for (const r of data.roads) {
+    if (!path(r, false)) continue;
+    ctx.lineWidth = labels === 'mini' ? 1.5 : Math.max(px < 0.3 ? 0.9 : 1.6, r.w * px);
+    ctx.stroke();
+  }
+  if (px > 0.22) {
+    ctx.strokeStyle = 'rgba(200, 180, 142, 0.9)';
+    for (const p of data.paths) {
+      if (!path(p, false)) continue;
+      ctx.lineWidth = labels === 'mini' ? 0.85 : Math.max(1, Math.min(6, p.w * px));
+      ctx.stroke();
+    }
+  }
+  for (const b of data.buildings) {
+    if (OVERHEAD.has(b.k) || !path(b, true)) continue;
+    ctx.fillStyle = b.c ? '#5f8fb4' : 'rgba(150, 156, 164, 0.45)';
+    ctx.fill();
+  }
+  // The shuttle's loop. The streets are our inference, so it is drawn dashed
+  ctx.setLineDash([6, 5]);
+  ctx.strokeStyle = 'rgba(0, 69, 140, 0.55)';
+  ctx.lineWidth = labels === 'mini' ? 1.2 : 2;
+  if (path({ p: data.shuttle.route }, false)) ctx.stroke();
+  ctx.setLineDash([]);
+  if (labels === 'full' && px >= 0.9) {
+    ctx.font = '700 11px "Barlow Semi Condensed", "Barlow", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3;
+    for (const b of data.buildings) {
+      if (!b.c || !b.n) continue;
+      const [x0, z0, x1, z1] = boxOf(b);
+      const [mx, my] = toMap((x0 + x1) / 2, (z0 + z1) / 2);
+      if (mx < 0 || my < 0 || mx > w || my > h) continue;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.strokeText(b.n, mx, my);
+      ctx.fillStyle = '#0d2a4a';
+      ctx.fillText(b.n, mx, my);
+    }
+  }
+}
+
+/** A shuttle van, seen from above. */
+export function drawVan(ctx: CanvasRenderingContext2D, mx: number, my: number, yaw: number, s = 1) {
+  ctx.save();
+  ctx.translate(mx, my);
+  ctx.rotate(-yaw);
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#00458c';
+  ctx.lineWidth = 1.6 * s;
+  ctx.beginPath();
+  ctx.rect(-3 * s, -5.5 * s, 6 * s, 11 * s);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** One pin, drawn at a fixed screen size. `yaw` turns a player's arrow the way they face. */
@@ -188,7 +362,9 @@ export function drawPin(ctx: CanvasRenderingContext2D, kind: PinKind, mx: number
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = Math.max(1, r * 0.3);
   ctx.beginPath();
-  if (kind === 'tradition') {
+  if (kind === 'stop') {
+    ctx.rect(mx - r, my - r, r * 2, r * 2);
+  } else if (kind === 'tradition') {
     ctx.rect(mx - r * 0.85, my - r * 0.85, r * 1.7, r * 1.7);
   } else if (kind === 'quest') {
     ctx.moveTo(mx, my - r * 1.25);
@@ -211,6 +387,14 @@ export function drawPin(ctx: CanvasRenderingContext2D, kind: PinKind, mx: number
   }
   ctx.fill();
   ctx.stroke();
+  if (kind === 'stop') {
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 ${Math.round(r * 1.7)}px "Barlow", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('S', mx, my + r * 0.1);
+    ctx.textAlign = 'left';
+  }
   if (kind === 'target') {
     // Bullseye: where the current quest wants you
     ctx.beginPath();
@@ -274,7 +458,8 @@ export class CampusMapView {
     parent: HTMLElement,
     private readonly data: CampusData,
     private readonly cb: MapViewCallbacks,
-    touch: boolean
+    touch: boolean,
+    private readonly region: Region | null = null
   ) {
     this.el = document.createElement('div');
     this.el.className = 'map-wrap';
@@ -432,7 +617,7 @@ export class CampusMapView {
       this.canvas.height = h;
     }
     // Zoomed all the way out, the whole modelled area fits
-    const b = this.data.bounds;
+    const b = this.region?.data.world ?? this.data.bounds;
     this.minScale = Math.min(r.width / (b.maxX - b.minX), r.height / (b.maxZ - b.minZ));
     this.scale = Math.max(this.minScale, this.scale);
     this.clampView();
@@ -450,7 +635,7 @@ export class CampusMapView {
   }
 
   private clampView() {
-    const b = this.data.bounds;
+    const b = this.region?.data.world ?? this.data.bounds;
     const halfW = this.cssW / 2 / this.scale;
     const halfH = this.cssH / 2 / this.scale;
     const clampAxis = (v: number, lo: number, hi: number, half: number) => (hi - lo <= half * 2 ? (lo + hi) / 2 : Math.max(lo + half, Math.min(hi - half, v)));
@@ -499,6 +684,7 @@ export class CampusMapView {
         name = lm.shortName;
       }
     }
+    if (bestD > 400) return 'Between campuses';
     return bestD < 12 ? `At ${name}` : `Near ${name}`;
   }
 
@@ -511,7 +697,7 @@ export class CampusMapView {
     const dist = Math.round(Math.hypot(p.x - sel.x, p.z - sel.z));
     this.pickShape.className = `shape shape-${sel.pin ? sel.pin.kind : 'spot'}${sel.pin?.done ? ' done' : ''}`;
     this.pickName.textContent = sel.label;
-    this.pickSub.textContent = `${sel.sub} · ${dist} m away`;
+    this.pickSub.textContent = `${sel.sub} · ${farText(dist)} away`;
   }
 
   private requestDraw() {
@@ -527,7 +713,11 @@ export class CampusMapView {
     const ctx = this.ctx;
     const dpr = this.canvas.width / this.cssW;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawCampusBase(ctx, this.data, this.cssW, this.cssH, this.toScreen, this.scale, 'full');
+    drawCampusBase(ctx, this.data, this.cssW, this.cssH, this.toScreen, this.scale, 'full', this.region);
+    for (const v of this.cb.vans()) {
+      const [vx, vy] = this.toScreen(v.x, v.z);
+      drawVan(ctx, vx, vy, v.yaw);
+    }
 
     const pins = this.cb.pins();
     const showNames = this.scale >= 1.35;

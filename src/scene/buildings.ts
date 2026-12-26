@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cutOpenings, dropInnerWalls } from './openings';
 import type { BuildingData, SeasonPreset } from '../types';
 import { CampusGeo } from './geo';
 import {
@@ -10,13 +11,76 @@ import {
   type FacadeTextureSet,
 } from './textures';
 import { LANDMARK_BUILDERS } from './landmarks';
-import { buildContextBuildings } from './contextBuildings';
+import { buildContextBuildings, ContextMaterials, type ContextBuilding } from './contextBuildings';
+import { INTERIORS } from '../data/interiors';
 import type { LandmarkContext, SharedMaterials } from './landmarks/types';
 import { computeEdges, createGroupedWallsGeometry, createPolygonSlab, ensureClockwiseXZ, offsetPolygonOutward } from './landmarks/util';
+
+/** From the room side, an outside wall is plaster, whatever it is faced with. */
+function plasterBack(mat: THREE.MeshStandardMaterial) {
+  if ((mat as unknown as { baseKey?: string }).baseKey) return;
+  mat.side = THREE.DoubleSide;
+  const hook = (shader: { fragmentShader: string }) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb = vec3(0.62, 0.60, 0.56);');
+  };
+  mat.onBeforeCompile = hook as never;
+  mat.customProgramCacheKey = () => 'olin-wall';
+  Object.assign(mat, { baseHook: hook, baseKey: 'olin-wall' });
+}
+
+/**
+ * A wall with see-through windows is drawn twice from the same triangles: the masonry and frames as a solid surface
+ * with the panes cut out (so rooms show through and daylight falls in), then the panes alone as thin tinted glass
+ * that mirrors more of the sky the flatter you look at it.
+ */
+function splitGlass(mat: THREE.MeshStandardMaterial) {
+  mat.alphaTest = 0.62;
+  plasterBack(mat);
+
+  const glass = new THREE.MeshStandardMaterial({ map: mat.map, roughness: 0.05, metalness: 0.15, transparent: true, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.6 });
+  const pane = (shader: { fragmentShader: string }) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <alphatest_fragment>', 'if (diffuseColor.a > 0.62) discard;')
+      .replace(
+        '#include <opaque_fragment>',
+        `float facing = abs(dot(normalize(vViewPosition), normalize(vNormal)));
+diffuseColor.a = 0.15 + 0.6 * pow(1.0 - facing, 3.0) + 0.5 * smoothstep(${GLASS_CLEAR_M.toFixed(1)} * 0.6, ${GLASS_CLEAR_M.toFixed(1)}, length(vViewPosition));
+#include <opaque_fragment>`
+      );
+  };
+  glass.onBeforeCompile = pane as never;
+  glass.customProgramCacheKey = () => 'olin-glass';
+  Object.assign(glass, { baseHook: pane, baseKey: 'olin-glass' });
+  mat.userData.glassPass = glass;
+}
+
+/** Beyond this the rooms are not drawn, so the glass turns to plain reflection. */
+export const GLASS_CLEAR_M = 260;
+
+const NOTHING = new THREE.MeshBasicMaterial({ visible: false });
+
+function addGlassPass(root: THREE.Object3D) {
+  const found: THREE.Mesh[] = [];
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && (Array.isArray(m.material) ? m.material : [m.material]).some((x) => x.userData.glassPass)) found.push(m);
+  });
+  for (const m of found) {
+    const pass = (x: THREE.Material) => (x.userData.glassPass as THREE.Material | undefined) ?? NOTHING;
+    const glass = new THREE.Mesh(m.geometry, Array.isArray(m.material) ? m.material.map(pass) : pass(m.material));
+    glass.position.copy(m.position);
+    glass.quaternion.copy(m.quaternion);
+    glass.scale.copy(m.scale);
+    glass.renderOrder = 2;
+    m.parent!.add(glass);
+  }
+}
 
 export class CampusBuildings {
   public readonly group = new THREE.Group();
   public readonly signsGroup = new THREE.Group();
+  /** Shared with the region's buildings, so night windows and snow reach them too. */
+  public readonly contextMats: ContextMaterials;
   private readonly emissiveMaterials: { mat: THREE.MeshStandardMaterial; maxIntensity: number }[] = [];
   private readonly snowRoofMaterials: { mat: THREE.MeshStandardMaterial; baseColor: THREE.Color; map: THREE.Texture | null }[] = [];
 
@@ -36,6 +100,7 @@ export class CampusBuildings {
         metalness: 0.05,
         side,
       });
+      if (tex.glass) splitGlass(mat);
       this.emissiveMaterials.push({ mat, maxIntensity: nightGlow });
       return mat;
     };
@@ -55,9 +120,25 @@ export class CampusBuildings {
       door: new THREE.MeshStandardMaterial({ color: '#56697a', roughness: 0.25, metalness: 0.15, emissive: new THREE.Color('#ffd9a0'), emissiveIntensity: 0 }),
     };
     this.emissiveMaterials.push({ mat: shared.door, maxIntensity: 0.6 });
+    shared.glass.roughness = 0.08;
+    shared.glass.metalness = 0.32;
+    shared.glass.envMapIntensity = 1.45;
+    shared.silver.roughness = 0.28;
+    shared.silver.metalness = 0.78;
+    shared.silver.envMapIntensity = 1.15;
+    shared.fascia.roughness = 0.42;
+    shared.fascia.metalness = 0.45;
+
+    // Seen from inside as well now
+    for (const m of [shared.plinth, shared.buff, shared.brick]) plasterBack(m);
+    const roofs = { has: (m: THREE.Material) => this.snowRoofMaterials.some((r) => r.mat === m) };
+    shared.door.transparent = true;
+    shared.door.opacity = 0.5;
+    shared.door.depthWrite = false;
+    const seeThrough = new Set<THREE.Material>([shared.silver, shared.door, shared.glass]);
 
     // Neighbouring (non-Olin) buildings are built together, merged by material, in contextBuildings.ts
-    const contextList: BuildingData[] = [];
+    const contextList: ContextBuilding[] = [];
 
     for (const b of geo.data.buildings) {
       const poly = ensureClockwiseXZ(b.polygon);
@@ -79,6 +160,13 @@ export class CampusBuildings {
         try {
           const built = landmark(ctx);
           built.userData.landmark = b.name;
+          dropInnerWalls(built, seeThrough);
+          cutOpenings(built, seeThrough, shared.door);
+          built.traverse((o) => {
+            const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial;
+            if (m?.isMeshStandardMaterial && m.map && !m.transparent && !roofs.has(m)) plasterBack(m);
+          });
+          addGlassPass(built);
           this.group.add(built);
         } catch (err) {
           console.error(`Landmark builder for ${b.name} failed`, err);
@@ -87,11 +175,14 @@ export class CampusBuildings {
         continue;
       }
 
-      contextList.push(b);
+      const door = INTERIORS.find((s) => s.id === b.id)?.door;
+      // Weissman Foundry: glass, grey masonry and flat roofs in photographs; its height is an estimate
+      contextList.push(door ? { ...b, doors: [door.at], ...(b.id === '1097340491' ? { style: { kind: 'glass', storeys: 1, storeyH: 5.5, roof: 'flat' } as const } : {}) } : b);
       this.maybeAddBuildingSign(b, yRoof + 3.2);
     }
 
-    this.group.add(buildContextBuildings(geo, contextList, { wallMat, roofMat }));
+    this.contextMats = new ContextMaterials({ wallMat, roofMat });
+    this.group.add(buildContextBuildings(geo, contextList, this.contextMats));
     this.group.add(this.signsGroup);
   }
 

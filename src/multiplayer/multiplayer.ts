@@ -21,6 +21,7 @@ import {
   isRoomId,
   newRoomCode,
   publicRoomIds,
+  sharedSpace,
   type Emote,
   type ServerMessage,
   type StateTuple,
@@ -38,6 +39,8 @@ export interface MultiplayerHost {
   /** Hand new objects to the PS2 look. */
   adopt(obj: THREE.Object3D): void;
   toast(msg: string): void;
+  /** Where a shuttle seat is right now (see RemotePlayers) */
+  seatAt(place: string): { x: number; y: number; z: number; yaw: number } | null;
 }
 
 /** What the game loop tells multiplayer each frame. */
@@ -46,8 +49,8 @@ export interface FrameState {
   playing: boolean;
   /** The pause menu is open. */
   paused: boolean;
-  /** The local player is inside the Shop. */
-  indoors: boolean;
+  /** Where the local player is: '' outdoors, or a building floor, the Shop or a shuttle seat (see protocol.ts). */
+  place: string;
   /** Photo mode: no name tags in the shot. */
   photoMode: boolean;
   /** The PS2 look draws at about 480 lines, so tags need to be a little bigger to read. */
@@ -64,7 +67,11 @@ export interface Person {
   z: number;
   yaw: number;
   mode: VehicleMode;
+  /** See `place` in protocol.ts. */
+  place: string;
   indoors: boolean;
+  /** In the same building and on the same floor as the local player (or both outdoors) */
+  here: boolean;
   away: boolean;
   /** The player chose to hide them. */
   hidden: boolean;
@@ -263,7 +270,7 @@ export class Multiplayer {
     return this.players
       .list()
       .filter((p) => p.placed)
-      .map((p) => ({ id: p.id, name: p.name, x: p.x, z: p.z, yaw: p.yaw, mode: p.mode, indoors: p.indoors, away: p.away, hidden: p.hidden }))
+      .map((p) => ({ id: p.id, name: p.name, x: p.x, z: p.z, yaw: p.yaw, mode: p.mode, place: p.place, indoors: p.indoors, here: sharedSpace(p.place) === sharedSpace(this.place), away: p.away, hidden: p.hidden }))
       .sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
   }
 
@@ -377,12 +384,18 @@ export class Multiplayer {
   // ---------------------------------------------------------------- the game loop
 
   private elapsed = 0;
+  private place = '';
+  private playing = false;
+  /** The relay's clock minus this device's, ms. Every player in a room reads the shuttle's timetable from the relay's clock. */
+  public clockOffset = 0;
 
   /** Every frame, paused or not: other players keep moving behind the pause menu. */
   update(dt: number, camera: THREE.PerspectiveCamera, frame: FrameState) {
     if (!this.available) return;
     const now = performance.now();
     this.elapsed = frame.elapsed;
+    this.place = frame.place;
+    this.playing = frame.playing;
     // Closing the pause menu is the player coming back (an open menu keeps its key presses to itself)
     if (this.paused && !frame.paused) this.noteInput();
     this.paused = frame.paused;
@@ -417,7 +430,7 @@ export class Multiplayer {
     const tagSize = frame.photoMode || !frame.playing ? 0 : plate / Math.max(1, window.innerHeight);
     const showNames = this.profile.nameTags;
     for (const p of this.players.list()) p.tag.showName = showNames;
-    this.players.update(dt, now, { indoors: frame.indoors, camera, tagSize });
+    this.players.update(dt, now, { place: frame.place, seatAt: this.host.seatAt, camera, tagSize });
     // The player's own bubble (there is nothing to see of it in first person)
     const own = this.host.player.cameraMode === 'first' ? 0 : 1;
     this.selfTag.layout(now, tagSize, tagSize > 0 ? own : 0, camera.fov);
@@ -497,6 +510,7 @@ export class Multiplayer {
     const again = this.wasOnline && this.welcome?.room === w.room;
     this.welcome = w;
     this.wasOnline = true;
+    if (w.now) this.clockOffset = w.now - Date.now();
     this.lastFailure = null;
     // Whoever is in the welcome is here; anyone we knew who is not has left while we were away
     const here = new Set(w.peers.map((p) => p.id));
@@ -522,6 +536,8 @@ export class Multiplayer {
         const { player, added } = this.players.upsert(m[1]);
         // They need to know where we are, even if we are standing still
         this.keyframeDue = true;
+        // No frames run in a background tab, so nothing would ever send it: answer from here
+        if (document.hidden && this.playing) this.sendState(now, true, true);
         if (added && this.players.size <= QUIET_ROOM) this.notice(`${player.name} joined`);
         this.changed();
         break;
@@ -582,9 +598,9 @@ export class Multiplayer {
     const flags =
       Math.max(0, VEHICLE_CODES.indexOf(p.vehicleMode)) |
       (p.grounded ? 0 : FLAG.AIRBORNE) |
-      (p.space ? FLAG.INDOORS : 0) |
       (away ? FLAG.AWAY : 0);
-    const next: StateTuple = [Math.round(now), round2(p.position.x), round2(p.position.y), round2(p.position.z), round2(normalizeAngle(p.yaw)), Math.round(p.speed * 10) / 10, flags];
+    const next: StateTuple = [Math.round(now), round2(p.position.x), round2(p.position.y), round2(p.position.z), round2(normalizeAngle(p.yaw)), Math.round(p.speed * 10) / 10, flags, this.place];
+    if (p.web && !this.place) next[8] = [round2(p.web.x), round2(p.web.y), round2(p.web.z)];
     const last = this.lastSent;
     const since = now - this.lastSentAt;
     let send = force || !last;
@@ -595,7 +611,7 @@ export class Multiplayer {
         Math.abs(next[5] - last[5]) > 0.25 ||
         (next[5] === 0) !== (last[5] === 0);
       // A change of wheels, a jump or a newcomer goes out at once; plain movement at a steady beat
-      if (this.keyframeDue || flags !== last[6]) send = since >= 50;
+      if (this.keyframeDue || flags !== last[6] || this.place !== last[7] || String(next[8]) !== String(last[8])) send = since >= 50;
       else if (moved) send = since >= SEND_INTERVAL_MS;
     }
     if (!send) return;

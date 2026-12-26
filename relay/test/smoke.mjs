@@ -41,7 +41,7 @@ function client(label, { roomId = room, headers } = {}) {
     else c.inbox.push(JSON.parse(e.data));
   });
   c.send = (msg) => ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg));
-  c.hello = (name = label, look = 1234) => c.send(['h', { v: 1, key: c.key, name, look }]);
+  c.hello = (name = label, look = 1234) => c.send(['h', { v: 3, key: c.key, name, look }]);
   /** Wait until `test(c)` holds, or give up after `ms`. */
   c.until = async (test, ms = 4000) => {
     const end = Date.now() + ms;
@@ -85,7 +85,7 @@ const wb = b.find('w')?.[1];
 check(wb?.peers.length === 1 && wb.peers[0].id === wa?.id && wb.peers[0].name === 'ada', 'second player sees the first in the welcome');
 check(await a.until(() => a.find('j')?.[1].id === wb?.id), 'first player hears the second join');
 
-const tuple = [123456, 12.34, 5.6, -78.9, 1.57, 6.2, 5];
+const tuple = [123456, 12.34, 5.6, -78.9, 1.57, 6.2, 9, '42527190:1'];
 a.send(['s', tuple]);
 check(await b.until(() => JSON.stringify(b.find('s')) === JSON.stringify(['s', wa.id, tuple])), 'a state update reaches the other player unchanged, with the sender id');
 check(!a.find('s'), 'the sender does not get its own update back');

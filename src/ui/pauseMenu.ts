@@ -1,3 +1,5 @@
+import OLIN_LOGO from '../assets/olin-logo.svg?raw';
+import OLIN_LOGO_WHITE from '../assets/olin-logo-white.svg?raw';
 import type { CampusData } from '../types';
 import type { UiSoundKind } from '../gameplay/audio';
 import type { Settings, SettingsState } from './settings';
@@ -18,6 +20,9 @@ export interface PauseCallbacks {
   /** Called when the first layer opens / the last one closes */
   onOpenChange: (open: boolean) => void;
   onOpenGuide: () => void;
+  /** Phones: the People panel, and the time, season and camera card, live in this menu */
+  onOpenPeople: () => void;
+  onOpenWorld: () => void;
   onPhotoMode: () => void;
   onBackToTitle: () => void;
   onResetHoppers: () => void;
@@ -42,6 +47,8 @@ interface Layer {
 const ICON = {
   play: '<svg viewBox="0 0 16 16"><path d="M5 3l7 5-7 5z" fill="currentColor"/></svg>',
   guide: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/></svg>',
+  people: '<svg viewBox="0 0 16 16"><circle cx="8" cy="5" r="2.600" fill="currentColor"/><path d="M3 13.500c0-3 2.200-4.500 5-4.500s5 1.500 5 4.500z" fill="currentColor"/></svg>',
+  sun: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="currentColor"/><path d="M8 1v2.500M8 12.500V15M1 8h2.500M12.500 8H15" stroke="currentColor" stroke-width="1.800"/></svg>',
   photo: '<svg viewBox="0 0 16 16"><rect x="2" y="4" width="12" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
   arrow: '<svg viewBox="0 0 16 16"><path d="M2 8h9M8 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
   back: '<svg width="18" height="18" viewBox="0 0 16 16"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>',
@@ -62,7 +69,7 @@ export class PauseMenu {
     private readonly settings: Settings,
     private readonly cb: PauseCallbacks
   ) {
-    this.tips = [...data.landmarks.map((l) => l.funFact), ...data.traditions.map((t) => t.funFact)].filter(Boolean);
+    this.tips = [...data.landmarks.filter((l) => !l.campus).map((l) => l.funFact), ...data.traditions.map((t) => t.funFact)].filter(Boolean);
     this.el = document.createElement('div');
     this.el.className = 'pause-root';
     this.el.innerHTML = this.markup();
@@ -113,8 +120,9 @@ export class PauseMenu {
           <circle class="r3" cx="86" cy="112" r="80"/><circle class="r4" cx="104" cy="96" r="92"/></g></svg>
         <div class="pm-pause">
           <div class="pm-title pm-in">
-            <h1 id="pm-pause-title">Paused</h1>
-            <span class="pm-where" id="pm-where"></span>
+            <span class="olin-logo on-light" role="img" aria-label="Olin College of Engineering">${OLIN_LOGO}</span>
+            <span class="olin-logo on-dark" role="img" aria-label="Olin College of Engineering">${OLIN_LOGO_WHITE}</span>
+            <div class="pm-title-text"><h1 id="pm-pause-title">Paused</h1><span class="pm-where" id="pm-where"></span></div>
           </div>
           <div class="pm-card pm-menu-card pm-in">
             <nav class="pm-menu" aria-label="Pause menu">
@@ -122,6 +130,10 @@ export class PauseMenu {
                 <span class="pm-ico" aria-hidden="true">${ICON.play}</span>Jump back in<span class="pm-kbd" aria-hidden="true">Esc</span></button>
               <button class="pm-item" data-act="guide">
                 <span class="pm-ico" aria-hidden="true">${ICON.guide}</span>Campus Guide<span class="pm-kbd" aria-hidden="true">M</span></button>
+              <button class="pm-item pm-touch-only" data-act="people">
+                <span class="pm-ico" aria-hidden="true">${ICON.people}</span>Play together</button>
+              <button class="pm-item pm-touch-only" data-act="world">
+                <span class="pm-ico" aria-hidden="true">${ICON.sun}</span>Time, season and camera</button>
               <button class="pm-item" data-act="photo">
                 <span class="pm-ico" aria-hidden="true">${ICON.photo}</span>Photo mode<span class="pm-kbd" aria-hidden="true">P</span></button>
               <button class="pm-item" data-act="settings">
@@ -321,7 +333,7 @@ export class PauseMenu {
           <svg viewBox="0 0 76 76" aria-hidden="true"><circle class="track" cx="38" cy="38" r="30"/>
           <circle class="val" cx="38" cy="38" r="30" style="stroke:${color}" stroke-dasharray="${C}" stroke-dashoffset="${off}"/>
           <text x="38" y="44" text-anchor="middle">${n}/${t}</text></svg>
-          <span aria-hidden="true">${shape} ${label}</span></div>`;
+          <span aria-hidden="true">${shape} <b class="pm-n">${n}/${t}</b> <span class="pm-l">${label}</span></span></div>`;
       })
       .join('');
     this.el.querySelector('#pm-where')!.textContent = `You're at ${this.cb.getZone()}`;
@@ -430,6 +442,16 @@ export class PauseMenu {
         this.cb.ui('select');
         this.closeAll();
         this.cb.onOpenGuide();
+        break;
+      case 'people':
+        this.cb.ui('select');
+        this.closeAll();
+        this.cb.onOpenPeople();
+        break;
+      case 'world':
+        this.cb.ui('select');
+        this.closeAll();
+        this.cb.onOpenWorld();
         break;
       case 'photo':
         this.cb.ui('select');

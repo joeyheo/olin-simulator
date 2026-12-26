@@ -6,20 +6,23 @@ import {
   deepenedCharacterMaterial,
   lookFromCode,
   poseCheer,
+  poseDive,
+  poseFly,
   poseIdle,
   posePresent,
   poseScooter,
   poseSeated,
+  poseSwing,
   poseThrow,
   poseWalk,
   poseWave,
   type CharacterLook,
   type CharacterRig,
 } from '../gameplay/characters';
-import { buildBaja, buildScooter, seatRider, type BajaModel, type ScooterModel } from '../gameplay/vehicles';
+import { buildBaja, buildJetpack, buildScooter, seatRider, WebLine, type BajaModel, type JetpackModel, type ScooterModel } from '../gameplay/vehicles';
 import { INTERPOLATION_DELAY_MS } from './config';
 import { NameTag } from './nameTag';
-import { FLAG, VEHICLE_CODES, type Emote, type PeerInfo, type StateTuple } from './protocol';
+import { FLAG, VEHICLE_CODES, isBusPlace, sharedSpace, type Emote, type PeerInfo, type StateTuple, type WebPoint } from './protocol';
 
 /** One report of where a player was, on the sender's clock. */
 interface Snapshot {
@@ -30,6 +33,8 @@ interface Snapshot {
   yaw: number;
   speed: number;
   flags: number;
+  place: string;
+  web?: WebPoint;
 }
 
 /** A gap this big between two reports is a fast travel, not a walk: jump, do not slide. */
@@ -52,8 +57,10 @@ function angleDelta(from: number, to: number): number {
 }
 
 export interface ViewContext {
-  /** Whether this player is inside the Shop: only players in the same place are drawn. */
-  indoors: boolean;
+  /** Where this player is (see PLACE in protocol.ts): only players in the same place are drawn. */
+  place: string;
+  /** Where a shuttle seat is right now, for the riders */
+  seatAt(place: string): { x: number; y: number; z: number; yaw: number } | null;
   camera: THREE.PerspectiveCamera;
   /** Name-plate height as a fraction of the screen's height; 0 hides every tag. */
   tagSize: number;
@@ -82,7 +89,7 @@ export class RemotePlayer {
   public yaw = 0;
   public speed = 0;
   public mode: VehicleMode = 'walk';
-  public indoors = false;
+  public place = '';
   public away = false;
   /** False until their first report arrives; until then there is nothing to draw. */
   public placed = false;
@@ -94,6 +101,11 @@ export class RemotePlayer {
   private rig: CharacterRig;
   private scooter: ScooterModel | null = null;
   private baja: BajaModel | null = null;
+  private jet: JetpackModel | null = null;
+  private webLine: WebLine | null = null;
+  private web: WebPoint | undefined;
+  /** Climbing or falling speed, m/s. */
+  private climb = 0;
   private readonly snaps: Snapshot[] = [];
   /** How long each of the last few reports took to get here, clock difference included. */
   private readonly lags: number[] = [];
@@ -150,7 +162,7 @@ export class RemotePlayer {
 
   /** A report from their game. `now` is this screen's clock (performance.now()). */
   push(s: StateTuple, now: number) {
-    const [t, x, y, z, yaw, speed, flags] = s;
+    const [t, x, y, z, yaw, speed, flags, place, web] = s;
     const last = this.snaps[this.snaps.length - 1];
     if (last && t <= last.t) {
       // No newer than what we hold: a repeat, nothing to learn from it...
@@ -164,7 +176,7 @@ export class RemotePlayer {
     this.lags.push(now - t);
     if (this.lags.length > LAG_WINDOW) this.lags.shift();
     this.clockOffset = Math.min(...this.lags);
-    this.snaps.push({ t, x, y, z, yaw, speed, flags });
+    this.snaps.push({ t, x, y, z, yaw, speed, flags, place, web });
     if (this.snaps.length > 24) this.snaps.shift();
     if (!this.placed) {
       this.placed = true;
@@ -172,8 +184,13 @@ export class RemotePlayer {
       this.y = y;
       this.z = z;
       this.yaw = yaw;
+      this.place = place;
       this.applyFlags(flags);
     }
+  }
+
+  get indoors(): boolean {
+    return sharedSpace(this.place) !== '';
   }
 
   playEmote(kind: Emote, now: number) {
@@ -187,7 +204,6 @@ export class RemotePlayer {
   private applyFlags(flags: number) {
     const mode = VEHICLE_CODES[flags & FLAG.VEHICLE_MASK] ?? 'walk';
     this.airborne = (flags & FLAG.AIRBORNE) !== 0;
-    this.indoors = (flags & FLAG.INDOORS) !== 0;
     const away = (flags & FLAG.AWAY) !== 0;
     if (away !== this.away) {
       this.away = away;
@@ -205,6 +221,12 @@ export class RemotePlayer {
       this.root.add(this.baja.group);
       this.env.adopt(this.baja.group);
     }
+    if (mode === 'jetpack' && !this.jet) {
+      this.jet = buildJetpack();
+      this.root.add(this.jet.group);
+      this.env.adopt(this.jet.group);
+    }
+    if (this.jet) this.jet.group.visible = mode === 'jetpack';
     if (this.scooter) this.scooter.group.visible = mode === 'scooter';
     if (this.baja) this.baja.group.visible = mode === 'baja';
     this.lean = 0;
@@ -230,9 +252,11 @@ export class RemotePlayer {
     let tyaw = a.yaw;
     let speed = a.speed;
     let flags = a.flags;
+    const place = a.place;
+    let web = a.web;
     let jump = false;
     if (b && rt >= a.t) {
-      const far = Math.hypot(b.x - a.x, b.z - a.z) > TELEPORT_M || ((a.flags ^ b.flags) & FLAG.INDOORS) !== 0;
+      const far = Math.hypot(b.x - a.x, b.z - a.z) > TELEPORT_M || a.place !== b.place;
       if (!far) {
         const k = Math.min(1, Math.max(0, (rt - a.t) / Math.max(1, b.t - a.t)));
         tx = a.x + (b.x - a.x) * k;
@@ -241,7 +265,10 @@ export class RemotePlayer {
         tyaw = a.yaw + angleDelta(a.yaw, b.yaw) * k;
         speed = a.speed + (b.speed - a.speed) * k;
         // Whether they are in the air or on wheels changes at once, not gradually
-        if (k > 0.5) flags = b.flags;
+        if (k > 0.5) {
+          flags = b.flags;
+          web = b.web;
+        }
       }
     } else if (!b && rt > a.t && Math.abs(a.speed) > 0.2) {
       // Nothing newer yet: carry on the way they were heading, briefly, then stand
@@ -251,25 +278,46 @@ export class RemotePlayer {
       if (rt - a.t > EXTRAPOLATE_MS) speed = 0;
     }
     if (Math.hypot(tx - this.x, tz - this.z) > TELEPORT_M || Math.abs(ty - this.y) > 6) jump = true;
+    if (place !== this.place) {
+      this.place = place;
+      jump = true;
+    }
     this.applyFlags(flags);
+    this.web = web;
+    // A shuttle rider sits in the van this screen draws, not where the van was when they last reported
+    const seat = isBusPlace(place) ? view.seatAt(place) : null;
+    if (seat) {
+      tx = seat.x;
+      ty = seat.y;
+      tz = seat.z;
+      tyaw = seat.yaw;
+      speed = 0;
+      jump = true;
+    }
 
     // Ease toward the target: hides the small steps between blending and carrying on
     const ease = jump ? 1 : Math.min(1, dt * 20);
     const prevYaw = this.yaw;
+    const prevY = this.y;
     this.x += (tx - this.x) * ease;
     this.y += (ty - this.y) * ease;
     this.z += (tz - this.z) * ease;
     this.yaw += angleDelta(this.yaw, tyaw) * ease;
     this.speed = speed;
     const rawRate = dt > 0 && !jump ? angleDelta(prevYaw, this.yaw) / dt : 0;
+    this.climb += ((dt > 0 && !jump ? (this.y - prevY) / dt : 0) - this.climb) * Math.min(1, dt * 10);
     this.yawRate += (rawRate - this.yawRate) * Math.min(1, dt * 12);
 
-    const visible = !this.hidden && this.indoors === view.indoors;
+    const visible = !this.hidden && sharedSpace(this.place) === sharedSpace(view.place);
     this.root.visible = visible;
+    if (!visible || !this.web) this.webLine?.hide();
     if (!visible) return;
     this.root.position.set(this.x, this.y, this.z);
 
-    this.pose(dt, now / 1000);
+    if (seat) {
+      this.root.rotation.set(0, this.yaw, 0);
+      poseSeated(this.rig, 0);
+    } else this.pose(dt, now / 1000);
 
     // The tag: constant size on screen, fading out with distance
     const dist = view.camera.position.distanceTo(this.root.position);
@@ -304,7 +352,12 @@ export class RemotePlayer {
       }
     } else {
       this.lean = 0;
-      if (this.airborne) {
+      if (this.airborne && this.mode === 'jetpack') {
+        poseFly(rig, t + this.seed, Math.min(1, speed / 22));
+      } else if (this.airborne && this.mode === 'web') {
+        if (this.web) poseSwing(rig, Math.max(-1, Math.min(1, this.climb / 9)));
+        else poseDive(rig, t + this.seed);
+      } else if (this.airborne) {
         // In the air: knees up, arms out
         poseWalk(rig, 0.9, 1.25);
         rig.hips.position.y -= 0.02;
@@ -316,7 +369,17 @@ export class RemotePlayer {
         poseIdle(rig, t, this.seed);
       }
     }
-    this.root.rotation.set(0, this.yaw, this.lean);
+    const flying = this.mode === 'jetpack' && this.airborne;
+    this.root.rotation.set(flying ? -Math.min(0.55, speed * 0.022) : 0, this.yaw, this.lean);
+    this.jet?.burn(flying ? Math.max(0.2, Math.min(1, 0.5 + this.climb / 14)) : 0, t + this.seed);
+    if (this.web) {
+      this.webLine ??= new WebLine();
+      if (!this.webLine.mesh.parent) this.root.parent?.add(this.webLine.mesh);
+      this.webLine.stretch(
+        scratch.set(this.x + Math.cos(this.yaw) * 0.24, this.y + 1.98, this.z - Math.sin(this.yaw) * 0.24),
+        scratchB.set(...this.web)
+      );
+    }
 
     if (this.throwT < 1) {
       this.throwT = Math.min(1, this.throwT + dt / 0.42);
@@ -329,6 +392,7 @@ export class RemotePlayer {
   }
 
   dispose() {
+    this.webLine?.dispose();
     this.root.removeFromParent();
     this.tag.dispose();
     // Materials are shared between players; the geometry is this player's own
@@ -337,6 +401,7 @@ export class RemotePlayer {
 }
 
 const scratch = new THREE.Vector3();
+const scratchB = new THREE.Vector3();
 
 /** What every remote player shares. */
 interface RemoteEnv {

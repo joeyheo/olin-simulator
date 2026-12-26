@@ -1,0 +1,9 @@
+{
+  "note": "BOW Shuttle stops. Stop names and order: Babson's AY 2025-26 schedule PDF. The kerb at each stop is not published, so 'at' is placed by hand beside the named building or lot (see docs/SOURCES.md).",
+  "stops": [
+    {"name": "Wellesley Campus Center", "short": "Campus Center", "campus": "wellesley", "at": [-3745, -205], "evidence": "Stop named in the schedule; kerb inferred from the campus map"},
+    {"name": "Founders Parking Lot Gates", "short": "Founders Lot", "campus": "wellesley", "at": [-3375, 60], "evidence": "Stop named in the schedule; kerb inferred from the campus map"},
+    {"name": "Olin East Hall", "short": "East Hall", "campus": "olin", "at": [119, 100], "evidence": "Stop named in the schedule; kerb inferred"},
+    {"name": "Babson Hollister Lot", "short": "Hollister Lot", "campus": "babson", "at": [10, -385], "evidence": "Stop named in the schedule; position read from Babson's campus map"}
+  ]
+}

@@ -1,6 +1,9 @@
+import { WEST_BAY } from '../../data/olinOutlines';
 import * as THREE from 'three';
+import { clearPane } from '../textures';
 import type { Vec2 } from '../../types';
 import type { LandmarkBuilder } from './types';
+import { DORM_WINDOW, Skin, brickMaterial, metreUVs, zincMaterial } from './skin';
 import { createPolygonSlab, ensureClockwiseXZ, offsetPolygonOutward } from './util';
 
 /**
@@ -32,6 +35,8 @@ type BandKey = keyof typeof BAND;
 
 const GROUND_STOREY = 3.5;
 const FLOOR = 3.0;
+/** The deep zinc edge of the curved roofs, as it reads from the lawn */
+const FASCIA = 1.35;
 
 function rng32(seed: number) {
   let a = seed >>> 0;
@@ -78,13 +83,7 @@ function windowPane(
   ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
   ctx.fillStyle = '#c3c8cc';
   ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
-  const g = ctx.createLinearGradient(x, y, x, y + h);
-  g.addColorStop(0, '#a9c0d0');
-  g.addColorStop(1, '#6d8ba1');
-  ctx.fillStyle = g;
-  ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = 'rgba(255,255,255,0.14)';
-  ctx.fillRect(x, y, w * 0.35, h * 0.4);
+  clearPane(ctx, ectx, x, y, w, h);
   if (rnd() < 0.5) {
     ctx.fillStyle = 'rgba(235,232,222,0.55)'; // a drawn blind
     ctx.fillRect(x, y, w, h * (0.2 + rnd() * 0.4));
@@ -94,10 +93,6 @@ function windowPane(
   // Sill
   ctx.fillStyle = '#cbb995';
   ctx.fillRect(x - 5, y + h + 2, w + 10, 4);
-  if (rnd() < 0.6) {
-    ectx.fillStyle = rnd() < 0.5 ? '#ffd9a0' : '#e8c890';
-    ectx.fillRect(x, y, w, h);
-  }
 }
 
 function createWestHallAtlas() {
@@ -150,7 +145,7 @@ function createWestHallAtlas() {
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
-  return { map: mk(albedo, true), emissiveMap: mk(emissive, true) };
+  return { glass: true, map: mk(albedo, true), emissiveMap: mk(emissive, true) };
 }
 
 function createSeamTexture() {
@@ -285,6 +280,15 @@ export const buildWestHall: LandmarkBuilder = (ctx) => {
   const westRoof = arc(W_U0, W_U1);
   const seRoof = arc(S_U0, S_U1);
 
+  const onLine = (p: Vec2, a: Vec2, b: Vec2) => {
+    const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
+    const s = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L;
+    return s > -0.02 && s < L + 0.02 && Math.abs((p[0] - a[0]) * dz - (p[1] - a[1]) * dx) / L < 0.06;
+  };
+  // From the second floor up the lounge bulges out past the ground-floor wall; there is no wall behind it
+  const bayS = WEST_BAY[0], bayE = WEST_BAY[WEST_BAY.length - 1];
+  const behindBay = (p: Vec2) => onLine(p, P[2], P[3]) || onLine(p, P[3], bayS) || onLine(p, bayE, P[2]);
+
   const X = xz(W_U1, -24.6);
   const Y = xz(S_U0, -23.4);
   const volumes: { poly: Vec2[]; top: (u: number) => number; arc: boolean; style: (u: number, v: number, nU: number) => Style }[] = [
@@ -314,11 +318,15 @@ export const buildWestHall: LandmarkBuilder = (ctx) => {
       poly: [P[0], P[1], P[2], P[3], X, Y, P[14], P[15], P[16], P[17], P[18], P[19], P[20], P[21]],
       top: () => yNorth,
       arc: false,
-      style: () => 'buff',
+      // The strip beside the round lounge bay is dark brick (walking-tour video)
+      style: (u, v) => (onLine([u, v], [uOf(P[1]), vOf(P[1])], [uOf(P[2]), vOf(P[2])]) ? 'maroon' : 'buff'),
     },
   ];
 
   const walls = new MB();
+  const bricks = { buff: new MB(), maroon: new MB(), slate: new MB() };
+  const skin = new Skin(ctx);
+  const panes: { at: Vec2; nx: number; nz: number; y: number }[] = [];
   const roof = new MB();
   const fascia = new MB();
   const glass = new MB();
@@ -369,9 +377,21 @@ export const buildWestHall: LandmarkBuilder = (ctx) => {
           if (s > 0.01 && s < len - 0.01) ss.add(s);
         }
       }
+      for (const e of [bayS, bayE]) if (onLine(e, p, q)) ss.add(Math.hypot(e[0] - p[0], e[1] - p[1]));
       const S = [...ss].sort((a, b) => a - b);
       const windows = len >= 3;
       const nU = nx * ax + nz * az;
+      if (windows) for (let s = (len / 2) % 4; s < len - 0.9; s += 4) {
+        if (s < 0.9) continue;
+        const at: Vec2 = [p[0] + ((q[0] - p[0]) * s) / len, p[1] + ((q[1] - p[1]) * s) / len];
+        const style = vol.style(uOf(at), vOf(at), nU);
+        if (style === 'slate') continue;
+        for (let k = 0; k < 4; k++) {
+          const y = yF + (k ? GROUND_STOREY + (k - 1) * FLOOR + 0.7 : 0.95);
+          if (k && behindBay(at)) continue;
+          if ((k === 0 || style === 'buff') && y + 2 < vol.top(uOf(at))) panes.push({ at, nx, nz, y });
+        }
+      }
       for (let k = 0; k < S.length - 1; k++) {
         const s0 = S[k], s1 = S[k + 1];
         const p0: Vec2 = [p[0] + (q[0] - p[0]) * (s0 / len), p[1] + (q[1] - p[1]) * (s0 / len)];
@@ -382,11 +402,13 @@ export const buildWestHall: LandmarkBuilder = (ctx) => {
         const u0 = windows ? (s0 - len / 2) / 4 + 0.5 : s0 / 4;
         const u1 = windows ? (s1 - len / 2) / 4 + 0.5 : s1 / 4;
         for (const [ya, yb, band] of rowsFor(style, Math.max(t0, t1), windows)) {
+          if (ya > yF + 1 && ya < yTop4 - 0.1 && behindBay(mid)) continue;
           const a0 = Math.min(yb, t0), a1 = Math.min(yb, t1);
           if (a0 <= ya + 0.01 && a1 <= ya + 0.01) continue;
+          const mb = bricks[band.startsWith('maroon') ? 'maroon' : band === 'slate' ? 'slate' : 'buff'];
           const h = bandH(band);
           const c0 = Math.max(ya, a0), c1 = Math.max(ya, a1);
-          walls.quad(
+          mb.quad(
             [p0[0], ya, p0[1]], [p1[0], ya, p1[1]], [p1[0], c1, p1[1]], [p0[0], c0, p0[1]],
             [[u0, bandV(band, 0)], [u1, bandV(band, 0)], [u1, bandV(band, (c1 - ya) / h)], [u0, bandV(band, (c0 - ya) / h)]],
             [nx, 0, nz]
@@ -418,14 +440,14 @@ export const buildWestHall: LandmarkBuilder = (ctx) => {
       // Side fascias (both faces so the inner face reads under the eave)
       for (const v of [vA, vB]) {
         const [x0, z0] = xz(ua, v), [x1, z1] = xz(ub, v);
-        fascia.quad2([x0, ya - 0.75, z0], [x1, yb - 0.75, z1], [x1, yb + 0.06, z1], [x0, ya + 0.06, z0]);
+        fascia.quad2([x0, ya - FASCIA, z0], [x1, yb - FASCIA, z1], [x1, yb + 0.06, z1], [x0, ya + 0.06, z0]);
       }
     }
     // End fascias
     for (const u of [us[0], us[us.length - 1]]) {
       const y = f(u) + 0.3;
       const [x0, z0] = xz(u, vA), [x1, z1] = xz(u, vB);
-      fascia.quad2([x0, y - 0.75, z0], [x1, y - 0.75, z1], [x1, y + 0.06, z1], [x0, y + 0.06, z0]);
+      fascia.quad2([x0, y - FASCIA, z0], [x1, y - FASCIA, z1], [x1, y + 0.06, z1], [x0, y + 0.06, z0]);
     }
   };
   arcRoof(W_U0, W_U1, -24.7, -7.9, westRoof);
@@ -457,15 +479,32 @@ export const buildWestHall: LandmarkBuilder = (ctx) => {
     const cu = (c0: Vec2, c1: Vec2, nn: V3, len: number) => {
       for (let y = yBlockBot; y < yBlockTop - 0.01; y += 3) {
         const y1 = Math.min(yBlockTop, y + 3);
-        walls.quad([c0[0], y, c0[1]], [c1[0], y, c1[1]], [c1[0], y1, c1[1]], [c0[0], y1, c0[1]],
+        bricks.slate.quad([c0[0], y, c0[1]], [c1[0], y, c1[1]], [c1[0], y1, c1[1]], [c0[0], y1, c0[1]],
           [[0, bandV('slate', 0)], [len / 4, bandV('slate', 0)], [len / 4, bandV('slate', (y1 - y) / 3)], [0, bandV('slate', (y1 - y) / 3)]], nn);
       }
     };
     cu(c[0], c[1], [bx, 0, bz], EU1 - EU0);
     cu(c[1], c[2], [ax, 0, az], EV_FRONT - EV_BACK);
     cu(c[3], c[0], [-ax, 0, -az], EV_FRONT - EV_BACK);
-    // Dark soffit under the projecting block (the canopy)
-    fascia.quad([c[0][0], yBlockBot, c[0][1]], [c[1][0], yBlockBot, c[1][1]], [c[2][0], yBlockBot, c[2][1]], [c[3][0], yBlockBot, c[3][1]], null, [0, -1, 0]);
+    // Off-white soffit under the projecting block (the canopy)
+    const soffitMat = new THREE.MeshStandardMaterial({ color: '#ece9e2', roughness: 0.72, side: THREE.DoubleSide });
+    const soffitGeo = new THREE.BufferGeometry();
+    soffitGeo.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(
+        [
+          c[0][0], yBlockBot, c[0][1],
+          c[1][0], yBlockBot, c[1][1],
+          c[2][0], yBlockBot, c[2][1],
+          c[0][0], yBlockBot, c[0][1],
+          c[2][0], yBlockBot, c[2][1],
+          c[3][0], yBlockBot, c[3][1],
+        ],
+        3
+      )
+    );
+    soffitGeo.computeVertexNormals();
+    g.add(new THREE.Mesh(soffitGeo, soffitMat));
     flatRoof(c, yBlockTop, 0.15, 0.3);
     // Three-storey glass wall on the block front, silver frame
     const gu0 = EU0 + 0.8, gu1 = EU1 - 0.8, gy0 = yBlockBot + 1.1, gy1 = yBlockTop - 0.7;
@@ -497,9 +536,42 @@ export const buildWestHall: LandmarkBuilder = (ctx) => {
     const dm: Vec2 = [P[9][0] + (P[10][0] - P[9][0]) * tm + bx * 0.1, P[9][1] + (P[10][1] - P[9][1]) * tm + bz * 0.1];
     doors.box(dm[0], yF + 1.15, dm[1], 2.0, 2.3, 0.08, bx, bz);
     silver.box(dm[0], yF + 2.38, dm[1], 2.3, 0.14, 0.12, bx, bz);
-    // Paving apron out to the path
-    const ap = xz((EU0 + EU1) / 2, EV_FRONT + 0.3);
-    concrete.box(ap[0], yF - 0.2, ap[1], 9, 0.4, 5.5, bx, bz, 1);
+    // Raised dark-brick front entrance patio + steps + black vertical-picket guardrail w/ 3.2 m center opening
+    const patW = 9.4, patD = 5.6;
+    const ap = xz((EU0 + EU1) / 2, EV_FRONT + 0.35);
+    const patMat = new THREE.MeshStandardMaterial({ color: '#c0a880', roughness: 0.9 }); // tan pavers in Street View
+    const patio = new THREE.Mesh(new THREE.BoxGeometry(patW, 0.55, patD), patMat);
+    patio.position.set(ap[0], yF - 0.16, ap[1]);
+    patio.rotation.y = Math.atan2(bx, bz);
+    patio.castShadow = true;
+    patio.receiveShadow = true;
+    g.add(patio);
+    geo.addLanding(xz((EU0 + EU1) / 2, EV_FRONT + 0.35 - patD / 2), bx, bz, patW, patD, 0, yF + 0.115);
+    const stepPos = xz((EU0 + EU1) / 2, EV_FRONT + patD / 2 + 0.55);
+    concrete.box(stepPos[0], yF - 0.25, stepPos[1], 3.4, 0.32, 0.55, bx, bz, 1);
+    // Black vertical-picket guardrail leaving a 3.2 m center entrance opening
+    const railMat = new THREE.MeshStandardMaterial({ color: '#22262b', roughness: 0.45, metalness: 0.65 });
+    const uMid = (EU0 + EU1) / 2;
+    const frontV = EV_FRONT + patD / 2 + 0.15;
+    for (const [u0, u1] of [
+      [uMid - patW / 2 + 0.15, uMid - 1.6],
+      [uMid + 1.6, uMid + patW / 2 - 0.15],
+    ] as const) {
+      const m = xz((u0 + u1) / 2, frontV);
+      const len = u1 - u0;
+      const topBar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.055, 0.055), railMat);
+      topBar.position.set(m[0], yF + 1.02, m[1]);
+      topBar.rotation.y = Math.atan2(bx, bz);
+      g.add(topBar);
+      const nP = Math.max(2, Math.round(len / 0.22));
+      for (let i = 0; i <= nP; i++) {
+        const up = xz(u0 + (len * i) / nP, frontV);
+        const pk = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.92, 0.03), railMat);
+        pk.position.set(up[0], yF + 0.56, up[1]);
+        g.add(pk);
+      }
+      geo.addSegmentCollider(xz(u0, frontV), xz(u1, frontV), 0.18, 1.05, 'WHPatioRail');
+    }
     // Stainless "WEST HALL" letters on the slate canopy edge
     const lm = xz((EU0 + EU1) / 2, EV_FRONT + 0.06);
     const lw = 5.2, lh = 0.66;
@@ -525,10 +597,44 @@ export const buildWestHall: LandmarkBuilder = (ctx) => {
     for (let i = 0; i < 4; i++) {
       const j = (i + 1) % 4;
       const mx = (lo[i][0] + lo[j][0]) / 2 - cx, mz = (lo[i][2] + lo[j][2]) / 2 - cz;
-      walls.quad(lo[i], lo[j], hi[j], hi[i],
+      bricks.slate.quad(lo[i], lo[j], hi[j], hi[i],
         [[0, bandV('slate', 0)], [0.7, bandV('slate', 0)], [0.6, bandV('slate', 1)], [0.1, bandV('slate', 1)]], [mx, 0, mz]);
     }
     fascia.quad(hi[0], hi[1], hi[2], hi[3], null, [0, 1, 0]);
+  }
+
+  // ---- The round lounge bay over the Campus Center side door: zinc, with three curved bands of glass ----
+  {
+    const y0 = yF + GROUND_STOREY - 0.28, yCap = yTop4 + 1;
+    let acc = 0;
+    WEST_BAY.slice(1).forEach((b, i) => {
+      const a = WEST_BAY[i], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const n: V3 = [(b[1] - a[1]) / len, 0, -(b[0] - a[0]) / len];
+      if (n[0] * (a[0] - P[3][0]) + n[2] * (a[1] - P[3][1]) < 0) { n[0] *= -1; n[2] *= -1; }
+      const zinc = (ya: number, yb: number) =>
+        bricks.slate.quad([a[0], ya, a[1]], [b[0], ya, b[1]], [b[0], yb, b[1]], [a[0], yb, a[1]], [[0, 0], [1, 0], [1, 1], [0, 1]], n);
+      if (i >= WEST_BAY.length - 4) zinc(y0, yCap);
+      else {
+        zinc(y0, y0 + 0.3);
+        for (let f = 0; f < 3; f++) {
+          const g0 = yF + GROUND_STOREY + f * FLOOR + 0.02, g1 = g0 + FLOOR - 0.55;
+          glass.quad([a[0], g0, a[1]], [b[0], g0, b[1]], [b[0], g1, b[1]], [a[0], g1, a[1]],
+            [[acc / 3.6, 0.02], [(acc + len) / 3.6, 0.02], [(acc + len) / 3.6, 0.42], [acc / 3.6, 0.42]], n);
+          silver.quad([a[0], g1, a[1]], [b[0], g1, b[1]], [b[0], g0 + FLOOR, b[1]], [a[0], g0 + FLOOR, a[1]], null, n);
+          const m: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+          for (const y of [g0 + 0.03, g0 + 0.68, g1]) silver.box(m[0], y, m[1], len, 0.06, 0.08, n[0], n[2]);
+          silver.box(a[0], (g0 + g1) / 2, a[1], 0.06, g1 - g0, 0.09, n[0], n[2]);
+        }
+        zinc(yF + GROUND_STOREY + 3 * FLOOR, yCap);
+      }
+      fascia.quad2([a[0], yCap - 0.12, a[1]], [b[0], yCap - 0.12, b[1]], [b[0], yCap + 0.08, b[1]], [a[0], yCap + 0.08, a[1]]);
+      // Its roof and the soffit over the door
+      fascia.quad2([P[3][0], yCap, P[3][1]], [a[0], yCap, a[1]], [b[0], yCap, b[1]], [b[0], yCap, b[1]]);
+      silver.quad([P[3][0], y0, P[3][1]], [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y0, b[1]], null, [0, -1, 0]);
+      acc += len;
+    });
+    for (const y of [yCap]) fascia.quad2([P[3][0], y, P[3][1]], [bayE[0], y, bayE[1]], [P[2][0], y, P[2][1]], [P[2][0], y, P[2][1]]);
+    silver.quad([P[3][0], y0, P[3][1]], [bayE[0], y0, bayE[1]], [P[2][0], y0, P[2][1]], [P[2][0], y0, P[2][1]], null, [0, -1, 0]);
   }
 
   // ---- Full-height glass bay towers (lounges) with silver floor bands ----
@@ -580,24 +686,28 @@ export const buildWestHall: LandmarkBuilder = (ctx) => {
     return c;
   };
   const bays: [number, number, number, number, number][] = [
-    [6, 7, 0.63, 3.6, 1.1], // west wing, lawn face
-    [7, 8, 0.55, 2.6, 0.95], // west wing high end, facing the entry court
-    [11, 12, 0.46, 3.6, 1.1], // SE wing, lawn face
+    [6, 7, 0.915, 3.6, 1.1], // west wing, lawn face: at the corner beside the entry (walking-tour video)
+    [7, 8, 0.47, 3.6, 0.35], // west wing high end, facing the entry court
+    [11, 12, 0.645, 3.6, 1.1], // SE wing, lawn face: against the dark stair tower (walking-tour video)
     [10, 11, 0.62, 2.6, 0.8], // SE wing low end beside the entry
     [12, 13, 0.24, 3.6, 1.1], // SE end, lawn-side corner
     [21, 0, 0.5, 3.6, 1.1], // north wing end
-    [3, 4, 0.5, 3.6, 1.0], // west wing, Campus Center face
+    [3, 4, 0.86, 3.6, 1.0], // west wing, Campus Center face: near its far corner (walking-tour video)
   ];
+  const blocked: [Vec2, number][] = [];
   for (const [i, j, t, w, d] of bays) {
     const [pc, nx, nz] = onEdge(i, j, t);
+    blocked.push([pc, w / 2 + 0.75]);
     const gnd = geo.getElevation(pc[0] + nx * d, pc[1] + nz * d);
     bay(pc, nx, nz, w, d, Math.max(yF, Math.min(yF + GROUND_STOREY, gnd + 0.1)));
   }
 
+  const doorsAt: [Vec2, number][] = [];
   // ---- Secondary entrances: door, silver frame, small charcoal canopy, steps where the ground falls ----
   const entrance = (i: number, j: number, t: number, opts: { canopy?: boolean; w?: number } = {}) => {
     const [pc, nx, nz] = onEdge(i, j, t);
     const w = opts.w ?? 1.9;
+    doorsAt.push([pc, w / 2 + 0.8]);
     const gnd = geo.getElevation(pc[0] + nx * 2.5, pc[1] + nz * 2.5);
     // A drop of more than ~1.3 m means a lower-level door at grade (the hall steps down the slope)
     const sill = gnd < yF - 1.3 ? gnd + 0.12 : Math.max(yF, gnd + 0.05);
@@ -612,6 +722,7 @@ export const buildWestHall: LandmarkBuilder = (ctx) => {
     // Landing
     concrete.box(pc[0] + nx * 0.9, sill - 0.25, pc[1] + nz * 0.9, w + 1.2, 0.5, 1.8, nx, nz, 1);
     const drop = sill - gnd;
+    geo.addLanding(pc, nx, nz, w + 1.2, 1.8, drop > 0.12 ? Math.ceil(drop / 0.17) * 0.32 : 0, sill, drop > 0.12 ? gnd : sill);
     if (drop > 0.12) {
       const k = Math.ceil(drop / 0.17);
       const r = drop / k;
@@ -629,6 +740,14 @@ export const buildWestHall: LandmarkBuilder = (ctx) => {
   entrance(16, 17, 0.5); // north-east court
   entrance(21, 0, 0.2, { canopy: false }); // north end stair exit
 
+  // The room windows, wherever a bay or a door does not take the place
+  for (const w of panes) {
+    if (geoInside(w.at[0] + w.nx * 0.5, w.at[1] + w.nz * 0.5)) continue;
+    const near = ([c, r]: [Vec2, number]) => Math.hypot(c[0] - w.at[0], c[1] - w.at[1]) < r;
+    if (blocked.some(near) || (w.y < yF + 1 && doorsAt.some(near))) continue;
+    skin.window({ p: [w.at[0] + w.nz, w.at[1] - w.nx], q: [w.at[0] - w.nz, w.at[1] + w.nx], nx: w.nx, nz: w.nz }, 1, w.y, DORM_WINDOW);
+  }
+
   // ---- Small roof flues (silver) on the north wing ----
   for (const [u, v] of [[60, -36], [62.5, -45], [58, -52]] as const) {
     const [x, z] = xz(u, v);
@@ -637,7 +756,11 @@ export const buildWestHall: LandmarkBuilder = (ctx) => {
 
   // ---- Meshes ----
   const wallMat = ctx.wallMat(createWestHallAtlas(), 0.85, 1.3);
-  const roofMat = ctx.roofMat('#848c92', 0.5, 0.35, createSeamTexture());
+  // Where the floors are, for the rooms behind the glass
+  // The glass on the slate entry block stands 5 m in front of the building's own wall
+  g.userData.glassDepth = 5.6;
+  g.userData.inside = { floors: [0, 1, 2, 3].map((k) => yF + (k ? GROUND_STOREY + (k - 1) * FLOOR : 0) + 0.03), top: yTop4 + 0.3, outline: P, high: { from: 1, outline: [P[0], P[1], ...[...WEST_BAY].reverse(), ...P.slice(4)] } };
+  const roofMat = ctx.roofMat('#a09a90', 0.6, 0.15, createSeamTexture());
   const add = (mb: MB, mat: THREE.Material, cast = true) => {
     const geom = mb.geometry();
     if (!geom) return;
@@ -647,6 +770,11 @@ export const buildWestHall: LandmarkBuilder = (ctx) => {
     g.add(m);
   };
   add(walls, wallMat);
+  for (const [mb, mat] of [[bricks.buff, brickMaterial('buff')], [bricks.maroon, brickMaterial('red')], [bricks.slate, zincMaterial()]] as const) {
+    const geom = mb.geometry();
+    if (geom) skin.add(mat, metreUVs(geom));
+  }
+  skin.build(g);
   add(roof, roofMat);
   add(fascia, shared.fascia);
   add(glass, shared.glass);

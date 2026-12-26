@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clearPane } from '../textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { FacadeTextureSet } from '../textures';
 import type { LandmarkBuilder } from './types';
@@ -97,12 +98,7 @@ function createDoorAtlas(): FacadeTextureSet {
     const lx = 10 + i * 60;
     g.fillStyle = '#3c4650';
     g.fillRect(lx, ly, 56, sec - 12);
-    g.fillStyle = '#6f8698';
-    g.fillRect(lx + 3, ly + 3, 50, sec - 18);
-    g.fillStyle = 'rgba(255,255,255,0.18)';
-    g.fillRect(lx + 3, ly + 3, 50, 5);
-    eg.fillStyle = '#ffe2a8';
-    eg.fillRect(lx + 3, ly + 3, 50, sec - 18);
+    clearPane(g, eg, lx + 3, ly + 3, 50, sec - 18);
   }
   // Bottom weather seal and the outside lift handle
   g.fillStyle = '#2a2c2e';
@@ -125,10 +121,7 @@ function createDoorAtlas(): FacadeTextureSet {
   g.fillRect(px + 8, 8, 3, 248);
   g.fillStyle = '#3c4650';
   g.fillRect(px + 30, 34, 22, 70);
-  g.fillStyle = '#6f8698';
-  g.fillRect(px + 32, 36, 18, 66);
-  eg.fillStyle = '#ffe2a8';
-  eg.fillRect(px + 32, 36, 18, 66);
+  clearPane(g, eg, px + 32, 36, 18, 66);
   g.fillStyle = '#7c7f80';
   g.fillRect(px + 96, 128, 18, 5);
   g.fillRect(px + 96, 124, 5, 12);
@@ -139,7 +132,7 @@ function createDoorAtlas(): FacadeTextureSet {
   map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
   const emissiveMap = canvasTex(e);
   emissiveMap.wrapS = emissiveMap.wrapT = THREE.ClampToEdgeWrapping;
-  return { map, emissiveMap };
+  return { glass: true, map, emissiveMap };
 }
 
 /** Collects quads (with per-quad UVs) into one non-indexed geometry. */
@@ -209,9 +202,12 @@ export const buildLargeProjectBuilding: LandmarkBuilder = (ctx) => {
   const rise = B * PITCH;
   const yR = yE + rise;
 
+  // Where the floor is, for the workshop behind the doors
+  const inside = { floors: [y0 + 0.02], top: yE - 0.1, outline: ctx.poly };
+
   // ---- Materials ----
   const wallTex = canvasTex(ribCanvas('#e8d9b6', 'rgba(255,255,255,0.22)', 'rgba(0,0,0,0.16)'));
-  const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.7, metalness: 0.04 });
+  const wallMat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, map: wallTex, roughness: 0.7, metalness: 0.04 });
   const roofTex = canvasTex(ribCanvas('#b4b8b8', 'rgba(255,255,255,0.20)', 'rgba(0,0,0,0.16)'));
   const roofMat = ctx.roofMat('#ffffff', 0.5, 0.35, roofTex);
   const trimMat = new THREE.MeshStandardMaterial({ color: '#b2a98e', roughness: 0.55, metalness: 0.25 });
@@ -408,5 +404,6 @@ export const buildLargeProjectBuilding: LandmarkBuilder = (ctx) => {
   paveMesh.receiveShadow = true;
   g.add(paveMesh);
 
+  g.userData.inside = inside;
   return g;
 };

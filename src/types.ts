@@ -75,6 +75,8 @@ export interface LandmarkData {
   tagline: string;
   description: string;
   funFact: string;
+  /** Babson and Wellesley places; Olin's own leave it out. */
+  campus?: 'babson' | 'wellesley';
 }
 
 export interface OTerrace {
@@ -139,7 +141,7 @@ export interface TraditionData {
 
 export type TimePreset = 'golden' | 'day' | 'morning' | 'night';
 export type SeasonPreset = 'autumn' | 'spring' | 'winter';
-export type VehicleMode = 'walk' | 'scooter' | 'baja';
+export type VehicleMode = 'walk' | 'scooter' | 'baja' | 'jetpack' | 'web';
 export type CameraMode = 'third' | 'first' | 'drone';
 
 export interface CollisionPoly {
@@ -155,6 +157,11 @@ export interface CollisionPoly {
    * props set it so the player can jump onto or over low things like benches.
    */
   topY?: number;
+  /**
+   * Optional bottom elevation of an elevated barrier (e.g. balcony guardrail). Movers whose head
+   * (`feetY + 1.8`) is at or below `minY` pass underneath freely.
+   */
+  minY?: number;
   /** Scene object the collider came from; the collider is ignored while it is hidden. */
   source?: Object3D;
 }

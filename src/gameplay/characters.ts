@@ -673,6 +673,50 @@ export function poseScooter(rig: CharacterRig, lean: number, t: number, speed01:
   if (rig.foreR) rig.foreR.rotation.x = 1.12;
 }
 
+/** Hanging under the jet pack: legs trailing, hands down by the throttles. `go` is 0 (hovering) to 1 (flat out). */
+export function poseFly(rig: CharacterRig, t: number, go: number) {
+  const b = Math.sin(t * 5) * 0.04;
+  rig.hips.position.set(0, HIP_Y + b * 0.4, 0);
+  rig.hips.rotation.set(0.05, 0, 0);
+  rig.legL.rotation.set(-0.12 - go * 0.45 + b, 0, -0.05);
+  rig.legR.rotation.set(0.1 - go * 0.5 - b, 0, 0.05);
+  if (rig.shinL) rig.shinL.rotation.x = -0.35 - go * 0.2;
+  if (rig.shinR) rig.shinR.rotation.x = -0.6 + go * 0.25;
+  rig.armL.rotation.set(0.35 - go * 0.6, 0, -0.32);
+  rig.armR.rotation.set(0.35 - go * 0.6, 0, 0.32);
+  if (rig.foreL) rig.foreL.rotation.x = 0.75 - go * 0.5;
+  if (rig.foreR) rig.foreR.rotation.x = 0.75 - go * 0.5;
+}
+
+/** Swinging from the web in the right hand; `k` runs -1 (falling into the swing) to 1 (rising out of it). */
+export function poseSwing(rig: CharacterRig, k: number) {
+  rig.hips.position.set(0, HIP_Y, 0);
+  rig.hips.rotation.set(0.1, -0.15, 0);
+  rig.armR.rotation.set(2.95, 0, -0.12);
+  if (rig.foreR) rig.foreR.rotation.x = 0.15;
+  rig.armL.rotation.set(-0.5 + k * 0.5, 0, -0.75);
+  if (rig.foreL) rig.foreL.rotation.x = 0.5;
+  rig.legL.rotation.set(0.75 + k * 0.45, 0, -0.05);
+  rig.legR.rotation.set(-0.1 + k * 0.55, 0, 0.05);
+  if (rig.shinL) rig.shinL.rotation.x = -1.25 + k * 0.4;
+  if (rig.shinR) rig.shinR.rotation.x = -0.7;
+}
+
+/** Free fall between webs: arms and legs spread. */
+export function poseDive(rig: CharacterRig, t: number) {
+  const b = Math.sin(t * 8) * 0.06;
+  rig.hips.position.set(0, HIP_Y, 0);
+  rig.hips.rotation.set(0.35, 0, 0);
+  rig.armL.rotation.set(-0.3, 0, -1.25 + b);
+  rig.armR.rotation.set(-0.3, 0, 1.25 - b);
+  if (rig.foreL) rig.foreL.rotation.x = 0.5;
+  if (rig.foreR) rig.foreR.rotation.x = 0.5;
+  rig.legL.rotation.set(0.55 + b, 0, -0.14);
+  rig.legR.rotation.set(-0.25 - b, 0, 0.14);
+  if (rig.shinL) rig.shinL.rotation.x = -1.0;
+  if (rig.shinR) rig.shinR.rotation.x = -0.6;
+}
+
 /** Sitting in the Baja buggy: thighs forward, knees bent, hands on the wheel. */
 export function poseSeated(rig: CharacterRig, steer = 0) {
   rig.hips.position.set(0, HIP_Y - 0.1, 0);

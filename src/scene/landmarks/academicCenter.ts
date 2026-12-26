@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { clearPane } from '../textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Vec2 } from '../../types';
 import { mulberry32 } from '../geo';
+import { Skin, brickMaterial, zincMaterial } from './skin';
 import type { LandmarkBuilder } from './types';
 import { createPolygonSlab, ensureClockwiseXZ, offsetPolygonOutward, rayToPolygon, signedAreaXZ } from './util';
 
@@ -22,7 +24,6 @@ import { createPolygonSlab, ensureClockwiseXZ, offsetPolygonOutward, rayToPolygo
 
 // ---------- arc frame ----------
 const C: Vec2 = [-3.08, -0.88];
-const R_FRONT = 64.45;
 const DEG = Math.PI / 180;
 const pol = (thDeg: number, r: number): Vec2 => [C[0] + r * Math.cos(thDeg * DEG), C[1] + r * Math.sin(thDeg * DEG)];
 
@@ -80,23 +81,8 @@ function masonry(ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
   }
 }
 
-function pane(ctx: CanvasRenderingContext2D, ectx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, rng: () => number, lit: number) {
-  const g = ctx.createLinearGradient(x, y, x, y + h);
-  g.addColorStop(0, '#a9bfcc');
-  g.addColorStop(1, '#62798b');
-  ctx.fillStyle = g;
-  ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = 'rgba(255,255,255,0.10)';
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.lineTo(x + w * 0.45, y);
-  ctx.lineTo(x, y + h * 0.55);
-  ctx.fill();
-  const r = rng();
-  if (r < lit) {
-    ectx.fillStyle = r < lit * 0.5 ? '#ffe7b8' : r < lit * 0.85 ? '#fff4dc' : '#dcecff';
-    ectx.fillRect(x, y, w, h);
-  }
+function pane(ctx: CanvasRenderingContext2D, ectx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, _rng: () => number, _lit: number) {
+  clearPane(ctx, ectx, x, y, w, h);
 }
 
 /** A framed window with vertical mullions every `mull` px. */
@@ -127,12 +113,13 @@ function createAtlas() {
   windowBand(ctx, ectx, 284, y + 30, 200, 66, 50, rng, 0.6);
   // 1: set-back 4th floor (13.5-18 m): small square windows in the lower half
   y = ROW.fourth * H;
-  for (const x of [128, 384]) windowBand(ctx, ectx, x - 22, y + 58, 44, 34, 44, rng, 0.55);
+  for (const x of [128, 384]) windowBand(ctx, ectx, x - 54, y + 62, 108, 52, 54, rng, 0.55);
   ctx.fillStyle = BUFF_DARK;
   ctx.fillRect(0, y + H - 4, W, 4);
   // 2: clerestory bump (13.5-19.8 m): same small windows low, then a continuous ribbon window up top
   y = ROW.bump * H;
-  for (const x of [128, 384]) windowBand(ctx, ectx, x - 22, y + 86, 44, 24, 44, rng, 0.55);
+  windowBand(ctx, ectx, 150, y + 86, 26, 24, 26, rng, 0.55);
+  windowBand(ctx, ectx, 270, y + 86, 72, 24, 72, rng, 0.55);
   windowBand(ctx, ectx, -4, y + 14, W + 8, 44, 64, rng, 0.75, '#8e959b');
   ctx.fillStyle = BUFF_DARK;
   ctx.fillRect(0, y + 64, W, 4);
@@ -171,7 +158,7 @@ function createAtlas() {
     ctx.fillStyle = '#7c8388';
     ctx.fillRect(6, yy + 3, W - 12, 2);
   }
-  return { map: makeTex(a, true), emissiveMap: makeTex(e, true) };
+  return { glass: true, map: makeTex(a, true), emissiveMap: makeTex(e, true) };
 }
 
 /** O-side curtain wall: one tile = one 6.2 m bay x one 4.2 m floor; buff spandrel at the floor line, dark mullions. */
@@ -196,7 +183,7 @@ function createFrontGlass() {
   ctx.fillRect(0, spandrel - 3, W, 3);
   ectx.fillStyle = '#000';
   ectx.fillRect(0, 0, W, spandrel);
-  return { map: makeTex(a), emissiveMap: makeTex(e) };
+  return { glass: true, map: makeTex(a), emissiveMap: makeTex(e) };
 }
 
 /** Drum glass: one tile = one facet (about 1.3 m) x one floor, dark mullions and a transom. */
@@ -209,7 +196,7 @@ function createDrumGlass() {
   ctx.fillRect(0, 0, W, H);
   pane(ctx, ectx, 5, 6, W - 10, 70, rng, 0.9);
   pane(ctx, ectx, 5, 82, W - 10, H - 88, rng, 0.9);
-  return { map: makeTex(a), emissiveMap: makeTex(e) };
+  return { glass: true, map: makeTex(a), emissiveMap: makeTex(e) };
 }
 
 function createLetters(): THREE.CanvasTexture {
@@ -360,6 +347,8 @@ export const buildAcademicCenter: LandmarkBuilder = (ctx) => {
   const soffit = new GB();
   const roof = new GB();
   const plinth = new GB();
+  // The brick stands just in front of the foundation block, or the two flicker
+  const proud = (p: Vec2, nx: number, nz: number): Vec2 => [p[0] + nx * 0.025, p[1] + nz * 0.025];
   const door = new GB();
   const silver = new GB();
   const rail = new GB();
@@ -379,9 +368,10 @@ export const buildAcademicCenter: LandmarkBuilder = (ctx) => {
     }
   }
 
+  const skin = new Skin(ctx);
+  const red = brickMaterial('red'), brick = brickMaterial('buff'), zinc = zincMaterial();
   // ---------- buff walls on every other edge, floor by floor ----------
   const floorRows = (i: number, k: number): number => {
-    if (i === 21) return ROW.blank; // south face: blank brick wall with the name
     if (k === 0 && i >= 13 && i <= 20) return ROW.shop;
     return ROW.back;
   };
@@ -390,7 +380,15 @@ export const buildAcademicCenter: LandmarkBuilder = (ctx) => {
     const a = P[i], b = P[(i + 1) % n];
     const [nx, nz] = edgeN(i);
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    // The plain walls beside the drum and under the name
+    if (i === 0 || i === 1 || i === 21) {
+      // A finger in front of the foundation, or the two flicker through each other
+      skin.wall(brick, proud(a, nx, nz), proud(b, nx, nz), nx, nz, i === 21 ? Y(3 * F) : yFoundation, Y(H_ROOF));
+      continue;
+    }
     for (let k = 0; k < 4; k++) {
+      if (i >= 10 && i <= 20 && k === 0) continue; // red brick, below
+      if (i === 12 && k < 3) continue; // zinc, below
       const [v0, v1] = rowV(floorRows(i, k));
       atlas.wall(a, b, Y(k * F), Y((k + 1) * F), nx, nz, 0, len / 8, v0, v1);
     }
@@ -398,16 +396,33 @@ export const buildAcademicCenter: LandmarkBuilder = (ctx) => {
     atlas.wall(a, b, Y(4 * F), Y(H_ROOF), nx, nz, 0, len / 8, v0, v1);
   }
 
+  // ---------- back: dark red brick ground storey, and a zinc bay with one big window at the north-east end ----------
+  for (let i = 10; i <= 20; i++) {
+    const p = P[i], q = P[(i + 1) % n], [nx, nz] = edgeN(i), e = { p, q, nx, nz };
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    skin.wall(red, proud(p, nx, nz), proud(q, nx, nz), nx, nz, yFoundation, Y(F));
+    skin.box(shared.plinth, len, 0.1, 0.05, (p[0] + q[0]) / 2 + nx * 0.02, Y(F), (p[1] + q[1]) / 2 + nz * 0.02, nx, nz);
+    if (i === 12) {
+      skin.wall(zinc, p, q, nx, nz, Y(F), Y(3 * F));
+      skin.window(e, len * 0.55, Y(F + 0.8), { w: 5.4, h: 6.6, cols: 4, rows: 5, sill: false });
+    } else if (i > 12 && i !== 18) {
+      const k = Math.max(1, Math.round(len / 4.2));
+      for (let j = 0; j < k; j++) skin.window(e, ((j + 0.5) * len) / k, Y(1.0), { w: 2.2, h: 2.2, cols: 2, rows: [0.3, 0.7] });
+    }
+  }
+
   // ---------- giant order of piers and the thin deep overhang ----------
   const TH0 = -173.6;
   const TH1 = -97.0;
-  const nPiers = 13;
+  // 21 piers besides the fin wall, counted in the walking-tour video; the main door (-136.3 deg) falls in a gap
+  const nPiers = 21, STEP = 3.4286;
   for (let k = 0; k < nPiers; k++) {
-    const th = -171.2 + (k * (-99.2 + 171.2)) / (nPiers - 1);
+    const th = -136.3 + (k - 9.5) * STEP;
     const [x, z] = pol(th, 61.0);
     const yb = geo.getElevation(x, z) - 0.4;
     const nx = -Math.cos(th * DEG), nz = -Math.sin(th * DEG);
-    buff.box([x, (yb + Y(H_SOFFIT)) / 2, z], nx, nz, 1.0, Y(H_SOFFIT) - yb, 1.3);
+    skin.box(brick, 1.0, Y(H_SOFFIT) - yb, 1.3, x, (yb + Y(H_SOFFIT)) / 2, z, nx, nz);
+    geo.addSegmentCollider([x - nx * 0.25, z - nz * 0.25], [x + nx * 0.25, z + nz * 0.25], 1.0, H_SOFFIT, 'Pier');
   }
   // End fin wall next to the drum (night photo: a broad buff pier with a slot window)
   {
@@ -415,7 +430,14 @@ export const buildAcademicCenter: LandmarkBuilder = (ctx) => {
     const [x, z] = pol(th, 62.0);
     const yb = geo.getElevation(x, z) - 0.4;
     // Box's "normal" is tangential here, so its depth runs along the arc and its width radially
-    buff.box([x, (yb + Y(H_OVTOP)) / 2, z], -Math.sin(th * DEG), Math.cos(th * DEG), 5.0, Y(H_OVTOP) - yb, 1.6);
+    const nx = -Math.sin(th * DEG), nz = Math.cos(th * DEG);
+    // A tall slot through it: two legs, a sill and a head
+    const mid = (y0b: number, y1b: number, w: number, o: number) => skin.box(brick, w, y1b - y0b, 1.6, x - nz * o, (y0b + y1b) / 2, z + nx * o, nx, nz);
+    for (const o of [-1.5, 1.5]) mid(yb, Y(H_OVTOP), 2.0, o);
+    // Two openings, one above the other; the lower one reaches the ground
+    mid(Y(4.7), Y(5.4), 1.0, 0);
+    mid(Y(9.4), Y(H_OVTOP), 1.0, 0);
+    geo.addSegmentCollider([x - nz * 2, z + nx * 2], [x + nz * 2, z - nx * 2], 1.6, H_SOFFIT, 'Pier');
   }
   fascia.sector(C[0], C[1], TH0 * DEG, TH1 * DEG, 59.2, 65.9, Y(H_SOFFIT), Y(H_OVTOP), 48, soffit);
 
@@ -423,12 +445,16 @@ export const buildAcademicCenter: LandmarkBuilder = (ctx) => {
   {
     const a0 = (TH0 + 0.3) * DEG, a1 = TH1 * DEG;
     const [v0, v1] = rowV(ROW.fourth);
-    atlas.arcWall(C[0], C[1], 65.65, a0, a1, 40, Y(H_OVTOP), Y(H_ROOF), false, 8, v0, v1);
+    // Three pier bays to one bump: a big square window between bumps, a slot and a small window under each
     const bumpW = 6.6;
-    const gap = 3.5;
+    const gap = 3 * STEP - bumpW;
+    const plain = (from: number, to: number) => atlas.arcWall(C[0], C[1], 65.65, from, to, 3, Y(H_OVTOP), Y(H_ROOF), false, (65.65 * Math.abs(to - from)) / 0.5, v0, v1);
+    let last = a0;
     let th = -170.4;
     while (th + bumpW < -99.0) {
       const b0 = th * DEG, b1 = (th + bumpW) * DEG;
+      if (b0 > last) plain(last, b0);
+      last = b1;
       const [f0, f1] = rowV(ROW.bump);
       atlas.arcWall(C[0], C[1], 65.35, b0, b1, 4, Y(H_OVTOP), Y(H_BUMP), false, 8, f0, f1);
       const [bv0, bv1] = rowV(ROW.blank, 0, 0.4);
@@ -440,6 +466,7 @@ export const buildAcademicCenter: LandmarkBuilder = (ctx) => {
       fascia.sector(C[0], C[1], b0 + 0.002, b1 - 0.002, 65.1, 71.85, Y(H_BUMP), Y(H_BUMP + 0.35), 4);
       th += bumpW + gap;
     }
+    if (a1 > last) plain(last, a1);
   }
 
   // ---------- roof ----------
@@ -452,9 +479,10 @@ export const buildAcademicCenter: LandmarkBuilder = (ctx) => {
     roof.pos.push(...(roofGeo.getAttribute('position').array as Float32Array));
     roof.nor.push(...(roofGeo.getAttribute('normal').array as Float32Array));
     roof.uv.push(...(roofGeo.getAttribute('uv').array as Float32Array));
-    // Mechanical penthouse with louvres (back half of the bar)
+    // A long dark zinc storey behind the bumps, then a louvred box (walking-tour video)
+    fascia.sector(C[0], C[1], -172 * DEG, -132 * DEG, 73, 80, Y(H_ROOF + 0.3), Y(H_ROOF + 2.7), 24);
     const [lv0, lv1] = rowV(ROW.louvre);
-    const pa = -150 * DEG, pb = -127 * DEG;
+    const pa = -131.8 * DEG, pb = -122.5 * DEG;
     atlas.arcWall(C[0], C[1], 74.5, pa, pb, 6, Y(H_ROOF + 0.4), Y(H_ROOF + 3.4), false, 8, lv0, lv1);
     atlas.arcWall(C[0], C[1], 83.5, pa, pb, 6, Y(H_ROOF + 0.4), Y(H_ROOF + 3.4), true, 8, lv0, lv1);
     for (const [a, s] of [[pa, 1], [pb, -1]] as const) {
@@ -464,105 +492,88 @@ export const buildAcademicCenter: LandmarkBuilder = (ctx) => {
     fascia.sector(C[0], C[1], pa - 0.003, pb + 0.003, 74.2, 83.8, Y(H_ROOF + 3.4), Y(H_ROOF + 3.7), 6);
   }
 
-  // ---------- south-west end: glass drum, roof terrace, stair tower, name ----------
+  // ---------- south-west end, from Street View: a glass drum bulging from the south face between a buff fin wall at
+  // the plaza corner and a plain tower with small windows; the name is on the wall that faces the O ----------
+  const DRUM = (() => {
+    const p = P[0], q = P[21], [nx, nz] = edgeN(21);
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const tx = (q[0] - p[0]) / len, tz = (q[1] - p[1]) / len; // from the plaza corner westward
+    const S0 = 2.2, S1 = 14.6, SAG = 1.9;
+    const c = S1 - S0, R = (c * c / 4 + SAG * SAG) / (2 * SAG);
+    const at = (s: number, o = 0): Vec2 => [p[0] + tx * s + nx * o, p[1] + tz * s + nz * o];
+    return { nx, nz, tx, tz, len, S0, S1, R, at, D: at((S0 + S1) / 2, SAG - R), half: Math.asin(c / 2 / R), alpha: Math.atan2(nz, nx) };
+  })();
   {
-    const D = lerp2(P[0], P[1], 0.62);
-    const [ax, az] = edgeN(0);
-    const alpha = Math.atan2(az, ax);
-    const R = 6.2;
-    const a0 = alpha - Math.PI / 2, a1 = alpha + Math.PI / 2;
-    const segs = 16;
-    const facet = (2 * Math.sin(Math.PI / 2 / segs) * R);
+    const { nx, nz, tx, tz, len, S0, S1, R, at, D, half, alpha } = DRUM;
+    const a0 = alpha - half, a1 = alpha + half, segs = 10;
+    const facet = 2 * Math.sin(half / segs) * R;
     drumGlass.arcWall(D[0], D[1], R, a0, a1, segs, Y(-0.1), Y(3 * F), true, facet, 0, 3);
-    // Dark floor bands, base and terrace edge
-    for (const h of [F, 2 * F]) fascia.sector(D[0], D[1], a0, a1, 0, R + 0.25, Y(h - 0.3), Y(h + 0.3), segs, fascia, false);
-    fascia.sector(D[0], D[1], a0, a1, 0, R + 0.35, Y(3 * F), Y(3 * F + 0.7), segs, fascia, false);
-    plinth.sector(D[0], D[1], a0, a1, 0, R + 0.15, yFoundation, Y(-0.1), segs, plinth, false);
-    // Terrace floor, railing, canopy on one column
-    roof.sector(D[0], D[1], a0, a1, 0, R + 0.1, Y(3 * F + 0.7), Y(3 * F + 0.75), segs, roof, false);
-    rail.arcWall(D[0], D[1], R - 0.1, a0, a1, segs, Y(3 * F + 0.75), Y(3 * F + 1.85), true, 2, 0, 1);
-    rail.arcWall(D[0], D[1], R - 0.1, a0, a1, segs, Y(3 * F + 0.75), Y(3 * F + 1.85), false, 2, 0, 1);
+    // Pale floor bands; at the first floor a thin flat zinc canopy follows the curve
+    for (const h of [2 * F]) silver.sector(D[0], D[1], a0, a1, R - 0.3, R + 0.12, Y(h - 0.22), Y(h + 0.22), segs, silver, false);
+    fascia.sector(D[0], D[1], a0, a1, R - 0.3, R + 1.3, Y(F - 0.28), Y(F + 0.12), segs, soffit, true);
+    fascia.sector(D[0], D[1], a0, a1, R - 2.2, R + 0.2, Y(3 * F), Y(3 * F + 0.45), segs, fascia, false);
+    plinth.sector(D[0], D[1], a0, a1, R - 2.2, R + 0.12, yFoundation, Y(-0.05), segs, plinth, false);
+    roof.sector(D[0], D[1], a0, a1, R - 2.2, R + 0.1, Y(3 * F + 0.45), Y(3 * F + 0.5), segs, roof, false);
+    // Railing round the roof terrace
+    for (let i = 0; i <= segs * 6; i++) {
+      const a = a0 + ((a1 - a0) * i) / (segs * 6);
+      silver.box([D[0] + R * Math.cos(a), Y(3 * F + 1.05), D[1] + R * Math.sin(a)], Math.cos(a), Math.sin(a), 0.03, 1.1, 0.03);
+    }
     for (let i = 0; i < segs; i++) {
-      const t0 = a0 + ((a1 - a0) * i) / segs, t1 = a0 + ((a1 - a0) * (i + 1)) / segs, tm = (t0 + t1) / 2;
-      const [x, z] = [D[0] + (R - 0.1) * Math.cos(tm), D[1] + (R - 0.1) * Math.sin(tm)];
-      const len = 2 * Math.sin((t1 - t0) / 2) * (R - 0.1);
-      silver.box([x, Y(3 * F + 1.9), z], Math.cos(tm), Math.sin(tm), len + 0.02, 0.08, 0.1);
+      const tm = a0 + ((a1 - a0) * (i + 0.5)) / segs;
+      silver.box([D[0] + R * Math.cos(tm), Y(3 * F + 1.62), D[1] + R * Math.sin(tm)], Math.cos(tm), Math.sin(tm), facet + 0.02, 0.06, 0.08);
     }
-    fascia.sector(D[0], D[1], a0 - 0.15, a1 + 0.15, 0, R + 1.0, Y(H_ROOF - 0.1), Y(H_ROOF + 0.35), segs, soffit, false);
+    // The glass is solid; the doors in it open with E
+    const rim = (i: number): Vec2 => [D[0] + (R - 0.1) * Math.cos(a0 + ((a1 - a0) * i) / segs), D[1] + (R - 0.1) * Math.sin(a0 + ((a1 - a0) * i) / segs)];
+    for (let i = 0; i < segs; i++) geo.addSegmentCollider(rim(i), rim(i + 1), 0.3, 13, 'Glass drum');
+    // The deep flat roof carries on over the terrace, on one column
+    const rc = at(len / 2 - 0.6, 1.0);
+    fascia.box([rc[0], Y(H_ROOF + 0.18), rc[1]], nx, nz, len + 1.6, 0.42, 3.6);
+    const col = at((S0 + S1) / 2 + 2.4, 1.2);
+    fascia.box([col[0], Y((3 * F + 0.5 + H_ROOF) / 2), col[1]], nx, nz, 0.34, H_ROOF - 3 * F - 0.5, 0.34);
+    // Fin wall at the plaza corner
+    const FIN = 1.5;
+    const lo = Math.min(geo.getElevation(...at(0, 2)), geo.getElevation(...at(len, 2))) - 1;
+    const f = at(S0 / 2, FIN / 2);
+    skin.box(brick, S0, Y(3 * F + 1.7) - lo, FIN, f[0], (lo + Y(3 * F + 1.7)) / 2, f[1], nx, nz);
+    geo.addSegmentCollider(at(0.5, FIN / 2), at(S0 - 0.5, FIN / 2), FIN, 14, 'Fin wall');
+    skin.wall(brick, proud(P[0], nx, nz), proud(at(S0), nx, nz), nx, nz, lo, Y(3 * F));
+    // West flank: small square windows, buff over dark red
+    const w0 = at(S1 - 0.1), w1 = at(len);
+    skin.wall(red, proud(w0, nx, nz), proud(w1, nx, nz), nx, nz, lo, Y(F));
+    skin.wall(brick, w0, w1, nx, nz, Y(F), Y(3 * F));
+    skin.box(shared.plinth, len - S1, 0.1, 0.05, (w0[0] + w1[0]) / 2 + nx * 0.02, Y(F), (w0[1] + w1[1]) / 2 + nz * 0.02, nx, nz);
+    for (let k = 0; k < 3; k++) skin.window({ p: P[0], q: P[21], nx, nz }, S1 + 3.4, Y(k * F + 1.5), { w: 0.85, h: 1.1 });
+    // Doors in the curve, a little toward the plaza, under the canopy
     {
-      const ca = alpha + 0.95;
-      fascia.box([D[0] + (R + 0.3) * Math.cos(ca), (Y(3 * F + 0.75) + Y(H_ROOF)) / 2, D[1] + (R + 0.3) * Math.sin(ca)], 1, 0, 0.35, Y(H_ROOF) - Y(3 * F + 0.75), 0.35);
-    }
-    // Two broad dark mullion piers in the drum's glass
-    for (const da of [-0.62, 0.62]) {
-      const a = alpha + da;
-      fascia.box([D[0] + (R + 0.05) * Math.cos(a), Y(3 * F / 2), D[1] + (R + 0.05) * Math.sin(a)], Math.cos(a), Math.sin(a), 0.7, 3 * F, 0.3);
-    }
-    // Drum door (centre of the curve) with steps down to the lawn
-    {
-      const [dx, dz] = [D[0] + (R + 0.08) * Math.cos(alpha), D[1] + (R + 0.08) * Math.sin(alpha)];
-      door.box([dx, Y(1.4), dz], ax, az, 2.6, 2.8, 0.12);
-      fascia.box([dx - ax * 0.04, Y(1.45), dz - az * 0.04], ax, az, 3.0, 3.0, 0.1);
-      const g0 = geo.getElevation(dx + ax * 3, dz + az * 3);
+      const a = alpha - 0.16 * Math.sign(-tx * Math.sin(alpha) + tz * Math.cos(alpha));
+      const dx = Math.cos(a), dz = Math.sin(a), q: Vec2 = [D[0] + (R + 0.05) * dx, D[1] + (R + 0.05) * dz];
+      door.box([q[0], Y(1.25), q[1]], dx, dz, 2.2, 2.5, 0.12);
+      for (const o of [-1.14, 0, 1.14]) silver.box([q[0] - dz * o + dx * 0.08, Y(1.25), q[1] + dx * o + dz * 0.08], dx, dz, 0.07, 2.5, 0.08);
+      silver.box([q[0] + dx * 0.08, Y(2.5), q[1] + dz * 0.08], dx, dz, 2.35, 0.08, 0.08);
+      const g0 = geo.getElevation(q[0] + dx * 3, q[1] + dz * 3);
       const steps = Math.max(0, Math.round((y0 - g0) / 0.17));
-      for (let s = 0; s < steps; s++) {
-        const top = y0 - s * 0.17;
-        const dep = 0.6 + s * 0.35;
-        plinth.box([dx + ax * dep / 2, (top + g0 - 0.3) / 2, dz + az * dep / 2], ax, az, 4.2, top - g0 + 0.3, dep);
+      const dep0 = 1.7;
+      plinth.box([q[0] + dx * dep0 / 2, (Y(0) + g0 - 0.5) / 2, q[1] + dz * dep0 / 2], dx, dz, 3.6, Y(0) - g0 + 0.5, dep0);
+      geo.addLanding(q, dx, dz, 3.6, dep0, steps * 0.34, y0, steps ? g0 : y0);
+      for (let s = 1; s <= steps; s++) {
+        const top = y0 - s * 0.17, o = dep0 + (s - 0.5) * 0.34;
+        plinth.box([q[0] + dx * o, (top + g0 - 0.4) / 2, q[1] + dz * o], dx, dz, 3.6, Math.max(0.1, top - g0 + 0.4), 0.35);
       }
     }
-
-    // Stair tower: east end of the south face, rising above the roof, slot windows
-    const s21: Vec2 = [P[0][0] - P[21][0], P[0][1] - P[21][1]];
-    const l21 = Math.hypot(s21[0], s21[1]);
-    const sx = s21[0] / l21, sz = s21[1] / l21;
-    const [snx, snz] = edgeN(21);
-    const tw = 6.6, td = 6.0, proud = 1.0;
-    const tc: Vec2 = [P[0][0] - sx * (tw / 2 - 0.45) + snx * (proud - td / 2), P[0][1] - sz * (tw / 2 - 0.45) + snz * (proud - td / 2)];
-    const corner = (a: number, b: number): Vec2 => [tc[0] + sx * a * tw / 2 + snx * b * td / 2, tc[1] + sz * a * tw / 2 + snz * b * td / 2];
-    const tFaces: [Vec2, Vec2, Vec2][] = [
-      [corner(-1, 1), corner(1, 1), [snx, snz]],
-      [corner(1, 1), corner(1, -1), [sx, sz]],
-      [corner(1, -1), corner(-1, -1), [-snx, -snz]],
-      [corner(-1, -1), corner(-1, 1), [-sx, -sz]],
-    ];
-    const TOWER = 21.2;
-    for (const [a, b, nn] of tFaces) {
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const uw = len / 8;
-      for (let k = 0; k < 5; k++) {
-        const [v0, v1] = rowV(ROW.slot);
-        atlas.wall(a, b, Y(k * F), Y(Math.min(TOWER, (k + 1) * F)), nn[0], nn[1], 0.5 - uw / 2, 0.5 + uw / 2, v0, v1);
-      }
-      const [bv0, bv1] = rowV(ROW.blank, 0, 0.1);
-      atlas.wall(a, b, Y(5 * F), Y(TOWER), nn[0], nn[1], 0, uw, bv0, bv1);
-    }
+    // The notch at the top of that wall, by the corner. It is a dark recess here; in life you see sky through it
     {
-      const lo = Math.min(...[corner(-1, 1), corner(1, -1)].map((p) => geo.getElevation(p[0], p[1])));
-      for (const [a, b, nn] of tFaces) {
-        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        const [bv0, bv1] = rowV(ROW.blank, 0, 0.3);
-        atlas.wall(a, b, lo - 1, Y(0), nn[0], nn[1], 0, len / 8, bv0, bv1);
-      }
+      const n0 = lerp2(P[0], P[1], 0.16), [ex, ez] = edgeN(0);
+      fascia.box([n0[0] + ex * 0.02, Y(H_ROOF - 1.1), n0[1] + ez * 0.02], ex, ez, 1.5, 2.2, 0.06);
     }
-    fascia.box([tc[0], Y(TOWER + 0.2), tc[1]], snx, snz, tw + 0.5, 0.4, td + 0.5);
-    // Egress door at the foot of the stair tower, on the south face
+    // The name on the wall facing the O
     {
-      const dp: Vec2 = [tc[0] + snx * (td / 2 + 0.07) + sx * 1.4, tc[1] + snz * (td / 2 + 0.07) + sz * 1.4];
-      const gy = Math.max(geo.getElevation(dp[0], dp[1]), y0 - 1.2);
-      door.box([dp[0], gy + 1.15, dp[1]], snx, snz, 1.9, 2.3, 0.12);
-      fascia.box([dp[0] + snx * 0.6, gy + 2.75, dp[1] + snz * 0.6], snx, snz, 2.8, 0.25, 1.4);
-    }
-    // "RICHARD K. MILLER ACADEMIC CENTER" in stainless on the blank south wall
-    {
-      const mid = lerp2(P[21], P[0], 0.42);
-      const lw = 10.5, lh = 2.6;
-      const pl = new THREE.PlaneGeometry(lw, lh);
-      pl.rotateY(Math.atan2(snx, snz));
-      pl.translate(mid[0] + snx * 0.06, Y(6.2), mid[1] + snz * 0.06);
-      const signMat = new THREE.MeshStandardMaterial({ map: createLetters(), transparent: true, alphaTest: 0.35, metalness: 0.6, roughness: 0.35 });
-      const sign = new THREE.Mesh(pl, signMat);
-      g.add(sign);
+      const mid = lerp2(P[0], P[1], 0.42);
+      const [ex, ez] = edgeN(0);
+      const pl = new THREE.PlaneGeometry(4.6, 1.14);
+      pl.rotateY(Math.atan2(ex, ez));
+      pl.translate(mid[0] + ex * 0.06, Y(5.6), mid[1] + ez * 0.06);
+      g.add(new THREE.Mesh(pl, new THREE.MeshStandardMaterial({ map: createLetters(), transparent: true, alphaTest: 0.35, metalness: 0.4, roughness: 0.4, color: '#565b60' })));
     }
   }
 
@@ -578,6 +589,34 @@ export const buildAcademicCenter: LandmarkBuilder = (ctx) => {
     const d = rayToPolygon(C[0], C[1], dx, dz, P);
     if (!isFinite(d)) continue;
     doorAt(C[0] + dx * d, C[1] + dz * d, -dx, -dz, w, 2.9, y0, 0);
+  }
+  // Long grey benches between the piers, 2 cylindrical trash cans + NE corner fire hydrant
+  for (const k of [-9, -8, -6, -5, -3, -2, 2, 4, 5, 7, 8]) {
+    const th = -136.3 + k * STEP;
+    const dx = Math.cos(th * DEG), dz = Math.sin(th * DEG);
+    const d = rayToPolygon(C[0], C[1], dx, dz, P);
+    if (!isFinite(d)) continue;
+    const [bx, bz] = pol(th, 61.5);
+    fascia.box([bx, y0 + 0.4, bz], -dx, -dz, 2.1, 0.12, 0.5);
+    for (let j = -2; j <= 2; j++) fascia.box([bx - dz * j * 0.45, y0 + 0.14, bz + dx * j * 0.45], -dx, -dz, 0.12, 0.42, 0.4);
+    geo.addSegmentCollider([bx - dz * 0.85, bz + dx * 0.85], [bx + dz * 0.85, bz - dx * 0.85], 0.6, 0.6, 'ACBench');
+  }
+  for (const th of [-138.5, -133.5]) {
+    const dx = Math.cos(th * DEG), dz = Math.sin(th * DEG);
+    const d = rayToPolygon(C[0], C[1], dx, dz, P);
+    if (!isFinite(d)) continue;
+    const can = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.85, 12), shared.silver);
+    can.position.set(C[0] + dx * (d - 1.4), y0 + 0.425, C[1] + dz * (d - 1.4));
+    can.castShadow = true;
+    g.add(can);
+  }
+  // Continuous subtle silver clerestory band accent along the top of the curved front colonnade
+  for (let th = -168; th < -104; th += 6) {
+    const a0 = th * DEG, a1 = (th + 6) * DEG, am = (a0 + a1) / 2;
+    const dx = Math.cos(am), dz = Math.sin(am);
+    const d = rayToPolygon(C[0], C[1], dx, dz, P);
+    if (!isFinite(d)) continue;
+    silver.box([C[0] + dx * (d - 0.12), Y(H_ROOF - 0.65), C[1] + dz * (d - 0.12)], -dx, -dz, Math.max(2.2, (d * 6 * DEG) * 0.96), 0.18, 0.14);
   }
   // Ends and back: doors on polygon edges at fraction t, at local grade
   const edgeDoor = (i: number, t: number, w: number, h: number, canopy: number) => {
@@ -624,6 +663,23 @@ export const buildAcademicCenter: LandmarkBuilder = (ctx) => {
     fascia.box([c2[0] + n2x * 0.03, g2 + 0.3, c2[1] + n2z * 0.03], n2x, n2z, 8.2, 0.6, 0.1);
   }
 
+  // Where the floors are, for the rooms behind the glass. The drum is part of the lower three.
+  {
+    const arc: Vec2[] = [];
+    for (let i = 0; i <= 8; i++) {
+      const a = DRUM.alpha + (i / 4 - 1) * DRUM.half;
+      arc.push([DRUM.D[0] + (DRUM.R - 0.15) * Math.cos(a), DRUM.D[1] + (DRUM.R - 0.15) * Math.sin(a)]);
+    }
+    if (Math.hypot(arc[0][0] - P[21][0], arc[0][1] - P[21][1]) > Math.hypot(arc[8][0] - P[21][0], arc[8][1] - P[21][1])) arc.reverse();
+    g.userData.inside = { floors: [y0 + 0.02, y0 + F, y0 + 2 * F, y0 + 3 * F], top: y0 + H_ROOF - 0.1, outline: P,
+      // The top floor's glass stands a little behind the rest
+      high: { from: 3, outline: P.map((p): Vec2 => {
+        const r = Math.hypot(p[0] + 3.08, p[1] + 0.88);
+        return r > 63.5 && r < 65.2 ? [-3.08 + ((p[0] + 3.08) * 65.5) / r, -0.88 + ((p[1] + 0.88) * 65.5) / r] : p;
+      }) },
+      low: { below: 3, outline: [...P, ...arc] } };
+  }
+
   // ---------- meshes ----------
   const atlasTex = createAtlas();
   const atlasMat = ctx.wallMat(atlasTex, 0.82, 1.4);
@@ -631,7 +687,7 @@ export const buildAcademicCenter: LandmarkBuilder = (ctx) => {
   const drumMat = ctx.wallMat(createDrumGlass(), 0.15, 2.0);
   const soffitMat = new THREE.MeshStandardMaterial({ color: '#c9ccca', roughness: 0.75, metalness: 0.1 });
   const railMat = new THREE.MeshStandardMaterial({ color: '#9fb6c4', roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.35, depthWrite: false });
-  const roofMat = ctx.roofMat('#8f969b', 0.8, 0.15);
+  const roofMat = ctx.roofMat('#b9bcbb', 0.85, 0.08);
 
   const add = (geom: THREE.BufferGeometry | null, mat: THREE.Material, cast = true) => {
     if (!geom) return;
@@ -641,6 +697,7 @@ export const buildAcademicCenter: LandmarkBuilder = (ctx) => {
     g.add(m);
   };
   const plinthAll = plinth.geometry();
+  skin.build(g);
   add(plinthAll ? mergeGeometries([flat(plinthGeo), plinthAll]) : plinthGeo, shared.plinth);
   add(front.geometry(), frontMat);
   add(atlas.geometry(), atlasMat);

@@ -19,7 +19,7 @@ export interface SettingsState {
   graphics: 'ps2' | 'standard';
 }
 
-const KEY = 'olin-sim:settings:v1';
+const KEY = 'olin-sim:settings:v2';
 
 function defaults(): SettingsState {
   const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -33,7 +33,7 @@ function defaults(): SettingsState {
     uiScale: 1,
     reduceMotion: !!reduce,
     uiVolume: 3,
-    graphics: 'ps2',
+    graphics: 'standard',
   };
 }
 

@@ -273,6 +273,7 @@ export class CampusLife {
   /** Subtle floating architectural beacons marking the campus landmarks. */
   private spawnLandmarkBeacons() {
     for (const lm of this.geo.data.landmarks) {
+      if (lm.campus) continue; // the other campuses mark their doors instead (buildingVisits.ts)
       const baseY = this.geo.getElevation(lm.position[0], lm.position[1]);
 
       const ring = new THREE.Mesh(

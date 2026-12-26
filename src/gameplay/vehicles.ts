@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { VehicleMode } from '../types';
 
 /**
- * The two things you can ride: the electric scooter and the Baja SAE buggy. The player's own
+ * What you can travel with: the electric scooter, the Baja SAE buggy, the jet pack and the web. The player's own
  * (PlayerController) and every other player's (multiplayer) are built here, so they are the same
  * models. Both face -z and sit on the ground at their origin.
  */
@@ -310,5 +310,101 @@ function bakeStatic(root: THREE.Object3D, moving: THREE.Object3D[]) {
     const mesh = new THREE.Mesh(merged, g.mat);
     mesh.castShadow = g.shadow;
     root.add(mesh);
+  }
+}
+
+// ---- jet pack ----
+
+export interface JetpackModel {
+  group: THREE.Group;
+  /** Lick the flames: 0 (pilot light) to 1 (full thrust). `t` in seconds. */
+  burn(thrust: number, t: number): void;
+}
+
+let jetMaterials: { shell: THREE.Material; blue: THREE.Material; dark: THREE.Material; hot: THREE.Material; core: THREE.Material } | null = null;
+
+/** Two silver bottles with blue bands, worn over whatever is on your back. Nothing Olin owns; it is made up for the game. */
+export function buildJetpack(): JetpackModel {
+  const m = (jetMaterials ??= {
+    shell: new THREE.MeshStandardMaterial({ color: '#d5d9dd', roughness: 0.32, metalness: 0.65 }),
+    blue: new THREE.MeshStandardMaterial({ color: '#009bdf', roughness: 0.5, metalness: 0.2 }),
+    dark: new THREE.MeshStandardMaterial({ color: '#2b2f36', roughness: 0.6, metalness: 0.4 }),
+    hot: new THREE.MeshBasicMaterial({ color: '#ff9a2e', transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }),
+    core: new THREE.MeshBasicMaterial({ color: '#bfe9ff', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }),
+  });
+  const group = new THREE.Group();
+  const flames: THREE.Mesh[] = [];
+  const part = (g: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = mat !== m.hot && mat !== m.core;
+    group.add(mesh);
+    return mesh;
+  };
+  part(new THREE.BoxGeometry(0.2, 0.4, 0.12), m.dark, 0, 1.22, 0.34);
+  for (const s of [-1, 1]) {
+    const x = s * 0.17;
+    part(new THREE.CylinderGeometry(0.095, 0.095, 0.5, 14), m.shell, x, 1.24, 0.38);
+    part(new THREE.SphereGeometry(0.095, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), m.shell, x, 1.49, 0.38);
+    part(new THREE.CylinderGeometry(0.099, 0.099, 0.07, 14), m.blue, x, 1.36, 0.38);
+    part(new THREE.CylinderGeometry(0.055, 0.09, 0.13, 14), m.dark, x, 0.93, 0.38);
+    // Flames hang from the nozzle: the cone's base is at the top, so scaling y stretches it down
+    for (const [mat, r, h] of [[m.hot, 0.085, 0.9], [m.core, 0.045, 0.5]] as const) {
+      const g = new THREE.ConeGeometry(r, h, 10, 1, true);
+      g.rotateX(Math.PI);
+      g.translate(0, -h / 2, 0);
+      flames.push(part(g, mat, x, 0.87, 0.38));
+    }
+    // Throttle arm
+    const arm = part(new THREE.CylinderGeometry(0.014, 0.014, 0.42, 6), m.dark, s * 0.3, 1.02, 0.12);
+    arm.rotation.x = Math.PI / 2 - 0.12;
+  }
+  return {
+    group,
+    burn(thrust, t) {
+      flames.forEach((f, i) => {
+        const k = 0.12 + thrust * (0.85 + Math.sin(t * 47 + i * 1.9) * 0.18);
+        f.scale.set(0.7 + thrust * 0.4, k, 0.7 + thrust * 0.4);
+      });
+    },
+  };
+}
+
+// ---- web ----
+
+let webMaterial: THREE.Material | null = null;
+
+/** The strand between a hand and whatever it is stuck to. Lives in world space, beside the player. */
+export class WebLine {
+  readonly mesh: THREE.Mesh;
+  private readonly dir = new THREE.Vector3();
+  private static readonly UP = new THREE.Vector3(0, 1, 0);
+
+  constructor() {
+    webMaterial ??= new THREE.MeshBasicMaterial({ color: '#f4f8fb' });
+    const g = new THREE.CylinderGeometry(0.022, 0.022, 1, 5, 1, true);
+    g.translate(0, 0.5, 0);
+    this.mesh = new THREE.Mesh(g, webMaterial);
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+  }
+
+  /** `reach` 0-1 is how much of the way it has shot out. */
+  stretch(from: THREE.Vector3, to: THREE.Vector3, reach = 1) {
+    this.dir.subVectors(to, from);
+    const L = this.dir.length() || 1;
+    this.mesh.position.copy(from);
+    this.mesh.quaternion.setFromUnitVectors(WebLine.UP, this.dir.divideScalar(L));
+    this.mesh.scale.set(1, L * reach, 1);
+    this.mesh.visible = true;
+  }
+
+  hide() {
+    this.mesh.visible = false;
+  }
+
+  dispose() {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
   }
 }

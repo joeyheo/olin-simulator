@@ -82,6 +82,7 @@ export class SoundEngine {
     if (!this.enabled || !this.ctx) return;
     const now = this.ctx.currentTime;
 
+    if (mode === 'baja' || mode === 'scooter') this.rush(0.018);
     if (mode === 'baja' && this.engineOsc && this.engineGain) {
       const targetFreq = 52 + Math.min(speed, 26) * 5.8;
       this.engineOsc.type = 'sawtooth';
@@ -92,8 +93,16 @@ export class SoundEngine {
       this.engineOsc.type = 'triangle';
       this.engineOsc.frequency.setTargetAtTime(targetFreq, now, 0.08);
       this.engineGain.gain.setTargetAtTime(speed > 0.6 ? 0.016 : 0.0, now, 0.1);
+    } else if (mode === 'jetpack' && !grounded && this.engineOsc && this.engineGain) {
+      this.engineOsc.type = 'sawtooth';
+      this.engineOsc.frequency.setTargetAtTime(38 + Math.min(speed, 27) * 1.4, now, 0.1);
+      this.engineGain.gain.setTargetAtTime(0.045, now, 0.08);
+      this.rush(0.05 + Math.min(speed / 27, 1) * 0.05);
+      return;
     } else {
       if (this.engineGain) this.engineGain.gain.setTargetAtTime(0, now, 0.08);
+      if (mode === 'web' && !grounded) this.rush(0.018 + Math.min(speed / 30, 1) * 0.07);
+      else this.rush(0.018);
       // Soft footsteps when walking
       if (grounded && speed > 1.2) {
         this.stepAccum += dt * (speed > 7.5 ? 3.2 : 2.1);
@@ -103,6 +112,19 @@ export class SoundEngine {
         }
       }
     }
+  }
+
+  /** The breeze, louder the faster you fly. */
+  private rush(level: number) {
+    if (this.windGain && this.ctx) this.windGain.gain.setTargetAtTime(level, this.ctx.currentTime, 0.12);
+  }
+
+  /** A web leaves the wrist. */
+  playWeb() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    this.note('sine', 1500, now, 0.03, 0.13, 420);
+    this.note('triangle', 260, now + 0.1, 0.03, 0.07);
   }
 
   private playFootstep() {
