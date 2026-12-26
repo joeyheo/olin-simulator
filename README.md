@@ -67,6 +67,16 @@ Then open `http://127.0.0.1:5173/`. To rebuild the campus data from OpenStreetMa
 
 Multiplayer works locally with nothing extra: the dev server is its own relay. Open the page in two windows and go online in both.
 
+### Baked shading
+
+The soft shading on the Olin buildings (under overhangs, in arcades and doorways, where walls meet the ground) is worked out once in Blender and kept in `public/baked/`. It belongs to one exact version of each building, so after changing a building's code, bake it again:
+
+1. With `npm run dev` running, open `http://127.0.0.1:5173/?bake=dump`. The game downloads `olin-bake-dump.json`.
+2. `npm run shading:bake -- path/to/olin-bake-dump.json` (needs [uv](https://docs.astral.sh/uv/), which fetches Python 3.13 and Blender's Python package on first use, about 1 GB; the bake takes about ten minutes).
+3. Reload the game, look, and commit `public/baked/`.
+
+Until then the changed building just shows without its baked shading, and the browser console says which one. How the bake works is written at the top of `scripts/bake_shading.py`.
+
 ## Contributing
 
 Spot a missing path, a wrong fact or a tradition we forgot? Open an issue or a PR.
