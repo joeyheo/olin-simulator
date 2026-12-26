@@ -28,8 +28,35 @@ export interface ContextDeps {
   roofMat: (hex: string, roughness?: number, metalness?: number, map?: THREE.Texture) => THREE.MeshStandardMaterial;
 }
 
-type Kind = 'house' | 'shed' | 'brick70' | 'brickModern' | 'brickGeorgian' | 'rink' | 'commercial';
-type RoofKind = 'gable' | 'hip' | 'insetHip' | 'flat';
+export type Kind = 'house' | 'shed' | 'brick70' | 'brickModern' | 'brickGeorgian' | 'gothic' | 'glass' | 'concrete' | 'rink' | 'commercial';
+export type RoofKind = 'gable' | 'hip' | 'insetHip' | 'flat';
+
+/** A researched look for one building; whatever is left out falls back to the kind's defaults. */
+export interface BuildingStyle {
+  kind: Kind;
+  storeys: number;
+  storeyH?: number;
+  roof?: RoofKind;
+  pitch?: number;
+  tint?: string;
+  /** 0 grey shingle, 1 brown shingle, 2 slate, 3 flat/metal */
+  roofMat?: 0 | 1 | 2 | 3;
+  /** The entrance is modelled by hand (regionLandmarks.ts): only the door leaves are drawn here */
+  plainDoor?: boolean;
+  /** Windows are modelled by hand (regionLandmarks.ts): plain walls here */
+  blank?: boolean;
+  /** The ground floor is level with the ground at this point, not with the average round the walls */
+  level?: Vec2;
+}
+
+/** A building outside the original campus data can carry its own look, door positions and courtyards. */
+export interface ContextBuilding extends BuildingData {
+  style?: BuildingStyle;
+  doors?: Vec2[];
+  holes?: Vec2[][];
+}
+
+const STOREY_ROW: Partial<Record<Kind, number>> = { brick70: 2, brickModern: 4, brickGeorgian: 4, gothic: 8, glass: 10, concrete: 12 };
 
 interface Style {
   kind: Kind;
@@ -41,16 +68,19 @@ interface Style {
   roofMat: 0 | 1 | 2 | 3; // shingle grey, shingle brown, slate, flat/metal
 }
 
-// ---------------------------------------------------------------- wall atlas (8 rows of 128 px)
-const ROWS = 8;
+// ---------------------------------------------------------------- wall atlas (14 rows of 128 px)
+const ROWS = 14;
 const ROW = {
   houseStorey: 0, housePlain: 1,
   brick70Storey: 2, brick70Plain: 3,
   georgianStorey: 4, georgianPlain: 5,
   commBrick: 6, commPanel: 7,
+  gothicStorey: 8, gothicPlain: 9,
+  glassStorey: 10, glassPlain: 11,
+  concreteStorey: 12, concretePlain: 13,
 };
 /** Nominal bay width in metres for each storey row (the atlas row holds 2 bays). */
-const BAY: Record<number, number> = { 0: 3.2, 1: 3.2, 2: 3.4, 3: 3.4, 4: 3.0, 5: 3.0, 6: 4, 7: 3 };
+const BAY: Record<number, number> = { 0: 3.2, 1: 3.2, 2: 3.4, 3: 3.4, 4: 3.0, 5: 3.0, 6: 4, 7: 3, 8: 2.9, 9: 2.9, 10: 3.0, 11: 3.0, 12: 3.4, 13: 3.4 };
 
 function rowV(r: number): [number, number] {
   const pad = 2 / (128 * ROWS);
@@ -176,6 +206,67 @@ function createContextAtlas(): FacadeTextureSet {
     c.fillRect(x, 896, 1.5, 128);
     c.fillStyle = 'rgba(255,255,255,0.45)';
     c.fillRect(x + 1.5, 896, 1, 128);
+  }
+
+  // Rows 8/9: Collegiate Gothic, red brick with limestone-framed leaded casements in pairs (Wellesley's older halls)
+  drawBrick(c, 1024, 256, [146, 78, 62], rng);
+  c.fillStyle = '#cfc4a8';
+  c.fillRect(0, 1024 + 128 - 8, W, 5);
+  for (let bay = 0; bay < 2; bay++) {
+    const cx = 64 + bay * 128;
+    const ww = 62;
+    const wh = 74;
+    const wy = 1024 + 128 - 22 - wh;
+    c.fillStyle = '#d3c8ad';
+    c.fillRect(cx - ww / 2 - 7, wy - 7, ww + 14, wh + 14);
+    c.fillStyle = '#4f6271';
+    c.fillRect(cx - ww / 2, wy, ww, wh);
+    lit(cx - ww / 2, wy, ww, wh, bay);
+    c.strokeStyle = 'rgba(30,34,38,0.55)';
+    c.lineWidth = 1;
+    for (let x = cx - ww / 2 + 7; x < cx + ww / 2; x += 8) { c.beginPath(); c.moveTo(x, wy); c.lineTo(x, wy + wh); c.stroke(); }
+    for (let y = wy + 9; y < wy + wh; y += 10) { c.beginPath(); c.moveTo(cx - ww / 2, y); c.lineTo(cx + ww / 2, y); c.stroke(); }
+    c.fillStyle = '#d3c8ad';
+    c.fillRect(cx - 3, wy, 6, wh);
+    c.fillRect(cx - ww / 2, wy + 22, ww, 4);
+  }
+
+  // Rows 10/11: glass curtain wall with pale mullions; its plain row is a metal spandrel
+  c.fillStyle = '#7f97a4';
+  c.fillRect(0, 1280, W, 128);
+  for (let i = 0; i < 4; i++) {
+    c.fillStyle = ['#8ea6b2', '#728b99', '#869eab', '#7a93a0'][i];
+    c.fillRect(i * 64, 1280, 64, 104);
+    lit(i * 64 + 3, 1284, 58, 96, i % 2);
+    c.fillStyle = '#dfe3e2';
+    c.fillRect(i * 64 - 2, 1280, 4, 128);
+  }
+  c.fillStyle = '#5c6a72';
+  c.fillRect(0, 1384, W, 24);
+  c.fillStyle = '#dfe3e2';
+  c.fillRect(0, 1380, W, 4);
+  c.fillRect(0, 1330, W, 3);
+  c.fillStyle = '#8a9196';
+  c.fillRect(0, 1408, W, 128);
+  for (let x = 0; x < W; x += 32) { c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(x, 1408, 2, 128); }
+
+  // Rows 12/13: cast concrete or pale stone with deep dark windows (tinted per building)
+  c.fillStyle = '#d6d1c6';
+  c.fillRect(0, 1536, W, 256);
+  for (let i = 0; i < 1500; i++) {
+    c.fillStyle = rng() < 0.5 ? 'rgba(80,74,64,0.07)' : 'rgba(255,255,255,0.08)';
+    c.fillRect(rng() * W, 1536 + rng() * 256, 3, 2);
+  }
+  for (let y = 1536; y < 1792; y += 32) { c.fillStyle = 'rgba(70,64,54,0.2)'; c.fillRect(0, y, W, 1); }
+  for (let bay = 0; bay < 2; bay++) {
+    const cx = 64 + bay * 128;
+    c.fillStyle = '#8f8a7f';
+    c.fillRect(cx - 41, 1536 + 26, 82, 78);
+    c.fillStyle = '#4c5d69';
+    c.fillRect(cx - 37, 1536 + 32, 74, 70);
+    lit(cx - 37, 1536 + 32, 74, 70, bay);
+    c.fillStyle = '#6d6a63';
+    c.fillRect(cx - 1.5, 1536 + 32, 3, 70);
   }
 
   const mk = (cv: HTMLCanvasElement) => {
@@ -450,8 +541,18 @@ const BRICK_STYLES: Record<string, Partial<Style>> = {
   'Coleman Hall': { kind: 'brickGeorgian', storeys: 4 },
 };
 
-function styleFor(b: BuildingData, rng: () => number, f: Frame): Style {
+function styleFor(b: ContextBuilding, rng: () => number, f: Frame): Style {
   const white = new THREE.Color('#ffffff');
+  if (b.style) {
+    const q = b.style;
+    const pitched = q.kind === 'brickGeorgian' || q.kind === 'gothic' || q.kind === 'house';
+    const roof = q.roof ?? (q.kind === 'house' ? 'gable' : pitched ? 'insetHip' : q.kind === 'rink' ? 'gable' : 'flat');
+    return {
+      kind: q.kind, storeys: q.storeys, storeyH: q.storeyH ?? (q.kind === 'house' ? 2.9 : q.kind === 'gothic' ? 3.4 : 3.6),
+      roof, pitch: q.pitch ?? (q.kind === 'gothic' ? 1.0 : q.kind === 'rink' ? 0.2 : 0.7), tint: q.tint ? new THREE.Color(q.tint) : white,
+      roofMat: q.roofMat ?? (roof === 'flat' ? 3 : q.kind === 'house' ? 0 : 2),
+    };
+  }
   const named = BRICK_STYLES[b.name];
   if (named) {
     const georgian = named.kind === 'brickGeorgian';
@@ -495,21 +596,37 @@ const TRIM = {
 const DOOR_COLOURS = ['#1f2a33', '#6e1f1f', '#2b3d2a', '#f1efe8', '#1d2f4a', '#3b3b3b'];
 
 // ---------------------------------------------------------------- builder
-export function buildContextBuildings(geo: CampusGeo, buildings: BuildingData[], deps: ContextDeps): THREE.Group {
+/** The materials every context building shares. Make one and hand it to every {@link buildContextBuildings} call. */
+export class ContextMaterials {
+  readonly wall: THREE.MeshStandardMaterial;
+  readonly roofs: THREE.MeshStandardMaterial[];
+  readonly trim: THREE.MeshStandardMaterial;
+
+  constructor(deps: ContextDeps) {
+    this.wall = deps.wallMat(createContextAtlas(), 0.85, 0.5);
+    this.wall.vertexColors = true;
+    const shingle = createShingleTexture();
+    this.roofs = [
+      deps.roofMat('#4a4d52', 0.9, 0.02, shingle),
+      deps.roofMat('#4b3f38', 0.9, 0.02, shingle),
+      deps.roofMat('#59606a', 0.75, 0.08, shingle),
+      deps.roofMat('#777b7e', 0.85, 0.1),
+    ];
+    this.trim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05 });
+  }
+}
+
+export function buildContextBuildings(
+  geo: CampusGeo,
+  buildings: ContextBuilding[],
+  mats: ContextMaterials,
+  roads: readonly { points: Vec2[] }[] = geo.data.roads
+): THREE.Group {
   const group = new THREE.Group();
   group.name = 'contextBuildings';
-
-  const atlas = createContextAtlas();
-  const wallMaterial = deps.wallMat(atlas, 0.85, 0.5);
-  wallMaterial.vertexColors = true;
-  const shingle = createShingleTexture();
-  const roofMats = [
-    deps.roofMat('#4a4d52', 0.9, 0.02, shingle),
-    deps.roofMat('#4b3f38', 0.9, 0.02, shingle),
-    deps.roofMat('#59606a', 0.75, 0.08, shingle),
-    deps.roofMat('#777b7e', 0.85, 0.1),
-  ];
-  const trimMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05 });
+  const wallMaterial = mats.wall;
+  const roofMats = mats.roofs;
+  const trimMaterial = mats.trim;
 
   const walls = new Batch();
   const roofs = [new Batch(), new Batch(), new Batch(), new Batch()];
@@ -517,7 +634,7 @@ export function buildContextBuildings(geo: CampusGeo, buildings: BuildingData[],
 
   // Road sample points, to turn each main door toward the street
   const roadPts: Vec2[] = [];
-  for (const r of geo.data.roads) {
+  for (const r of roads) {
     for (let i = 0; i + 1 < r.points.length; i++) {
       const [ax, az] = r.points[i];
       const [bx, bz] = r.points[i + 1];
@@ -534,7 +651,7 @@ export function buildContextBuildings(geo: CampusGeo, buildings: BuildingData[],
     }
   }
 
-  function buildOne(b: BuildingData) {
+  function buildOne(b: ContextBuilding) {
     const poly0 = ensureClockwiseXZ(b.polygon);
     if (poly0.length < 3) return;
     const rng = mulberry32(Number(b.id) % 2147483647 || 1);
@@ -577,7 +694,8 @@ export function buildContextBuildings(geo: CampusGeo, buildings: BuildingData[],
     }
     const gAvg = gSum / wallPoly.length;
     const small = st.kind === 'house' || st.kind === 'shed';
-    const yBase = small ? Math.min(gMax + 0.35, gMin + 1.6) : Math.min(gMax + 0.2, gAvg + 0.2);
+    const level = b.style?.level;
+    const yBase = level ? geo.getElevation(level[0], level[1]) + 0.2 : small ? Math.min(gMax + 0.35, gMin + 1.6) : Math.min(gMax + 0.2, gAvg + 0.2);
     const yEave = yBase + st.storeys * st.storeyH;
     const parapet = roof === 'flat' ? (st.kind === 'commercial' ? 1.0 : 0.6) : 0;
     const yTop = yEave + parapet;
@@ -595,8 +713,8 @@ export function buildContextBuildings(geo: CampusGeo, buildings: BuildingData[],
     const bands: { row: number; h: number; windows: boolean }[] = [];
     if (st.kind === 'house' || st.kind === 'shed') {
       for (let s = 0; s < st.storeys; s++) bands.push({ row: st.kind === 'shed' ? ROW.housePlain : ROW.houseStorey, h: st.storeyH, windows: st.kind !== 'shed' });
-    } else if (st.kind === 'brick70' || st.kind === 'brickModern' || st.kind === 'brickGeorgian') {
-      const row = st.kind === 'brick70' ? ROW.brick70Storey : ROW.georgianStorey;
+    } else if (STOREY_ROW[st.kind] !== undefined) {
+      const row = STOREY_ROW[st.kind]!;
       for (let s = 0; s < st.storeys; s++) bands.push({ row, h: st.storeyH, windows: true });
       if (parapet) bands.push({ row: row + 1, h: parapet, windows: false });
     } else {
@@ -610,16 +728,18 @@ export function buildContextBuildings(geo: CampusGeo, buildings: BuildingData[],
       else bands.unshift({ row: bands[0].row + 1, h: yBase - yWall, windows: false });
     }
     const tint = st.tint.clone().multiplyScalar(0.94 + rng() * 0.08);
-    for (let i = 0; i < n; i++) {
-      const [x0, z0] = wallPoly[i];
-      const [x1, z1] = wallPoly[(i + 1) % n];
+    // Courtyard walls run the other way round, so the same outward rule faces them into the court
+    const holes = roof === 'flat' || roof === 'insetHip' ? (b.holes ?? []).map((h) => ensureClockwiseXZ(h).reverse()) : [];
+    const edges: [Vec2, Vec2][] = [wallPoly, ...holes].flatMap((ring) => ring.map((p, i): [Vec2, Vec2] => [p, ring[(i + 1) % ring.length]]));
+    if (holes.length) roof = 'flat';
+    for (const [[x0, z0], [x1, z1]] of edges) {
       const len = Math.hypot(x1 - x0, z1 - z0);
       if (len < 0.05) continue;
       const want = [z1 - z0, 0, -(x1 - x0)];
       let y = yWall;
       for (const band of bands) {
         const bay = BAY[band.row];
-        const useWin = band.windows && len > bay * 0.6;
+        const useWin = band.windows && !b.style?.blank && len > bay * 0.6;
         const row = band.windows && !useWin ? band.row + 1 : band.row;
         const uMax = useWin ? Math.max(1, Math.round(len / bay)) / 2 : len / (2 * bay);
         const off = rng() < 0.5 ? 0 : 0.5;
@@ -641,15 +761,16 @@ export function buildContextBuildings(geo: CampusGeo, buildings: BuildingData[],
     if (roof === 'flat') {
       const top = offsetPolygonOutward(wallPoly, 0.12);
       const contour = top.map(([x, z]) => new THREE.Vector2(x, z));
-      const tris = THREE.ShapeUtils.triangulateShape(contour, []);
+      const tris = THREE.ShapeUtils.triangulateShape(contour, holes.map((h) => h.map(([x, z]) => new THREE.Vector2(x, z))));
+      const all: Vec2[] = [...top, ...holes.flat()];
       for (const [a, bb, c] of tris) {
-        const P = (k: number) => [top[k][0], yTop + 0.12, top[k][1]];
-        rb.tri(P(a), P(bb), P(c), [top[a][0] / 3, top[a][1] / 3], [top[bb][0] / 3, top[bb][1] / 3], [top[c][0] / 3, top[c][1] / 3], TRIM.white, [0, 1, 0]);
+        const P = (k: number) => [all[k][0], yTop + 0.12, all[k][1]];
+        rb.tri(P(a), P(bb), P(c), [all[a][0] / 3, all[a][1] / 3], [all[bb][0] / 3, all[bb][1] / 3], [all[c][0] / 3, all[c][1] / 3], TRIM.white, [0, 1, 0]);
       }
       for (let i = 0; i < top.length; i++) {
         const [x0, z0] = top[i];
         const [x1, z1] = top[(i + 1) % top.length];
-        const copingCol = st.kind === 'brickModern' ? TRIM.white : st.kind === 'brick70' ? TRIM.bronze : TRIM.stone;
+        const copingCol = st.kind === 'brickModern' || st.kind === 'glass' ? TRIM.white : st.kind === 'brick70' ? TRIM.bronze : TRIM.stone;
         trim.quad([x0, yTop - 0.2, z0], [x1, yTop - 0.2, z1], [x1, yTop + 0.12, z1], [x0, yTop + 0.12, z0], [0, 0], [1, 0], [1, 1], [0, 1], copingCol, [z1 - z0, 0, -(x1 - x0)]);
       }
       // A few rooftop mechanical units on the big flat roofs
@@ -665,7 +786,7 @@ export function buildContextBuildings(geo: CampusGeo, buildings: BuildingData[],
     } else if (roof === 'insetHip') {
       const over = 0.4;
       const outer = offsetPolygonOutward(wallPoly, over);
-      let d = st.kind === 'brickGeorgian' ? 4.5 : Math.min(4, f.halfV * 0.9);
+      let d = st.kind === 'brickGeorgian' || st.kind === 'gothic' ? 4.5 : Math.min(4, f.halfV * 0.9);
       let inner: Vec2[] | null = null;
       while (d > 0.9) {
         const q = offsetPolygonOutward(wallPoly, -d);
@@ -798,7 +919,7 @@ export function buildContextBuildings(geo: CampusGeo, buildings: BuildingData[],
   }
 
   /** One main entrance per building, on the longest-ish wall facing the nearest road. */
-  function addMainDoor(b: BuildingData, st: Style, poly: Vec2[], yBase: number, rng: () => number) {
+  function addMainDoor(b: ContextBuilding, st: Style, poly: Vec2[], yBase: number, rng: () => number) {
     const [cx, cz] = b.center;
     let best: Vec2 = [cx, cz + 1];
     let bd = Infinity;
@@ -828,15 +949,42 @@ export function buildContextBuildings(geo: CampusGeo, buildings: BuildingData[],
       const s = ((nx * toRoad[0] + nz * toRoad[1]) / tl) * 10 + Math.min(len, st.kind === 'rink' ? 5 : 12) * 0.25;
       if (s > score) { score = s; edge = i; }
     }
+    if (b.doors?.length) {
+      // Known doors: snap each to the wall it is in
+      for (const d of b.doors) {
+        let bi = 0, bq = Infinity, bt = 0.5;
+        for (let i = 0; i < poly.length; i++) {
+          const [ax, az] = poly[i];
+          const [bx, bz] = poly[(i + 1) % poly.length];
+          const L = (bx - ax) ** 2 + (bz - az) ** 2;
+          if (L < 1) continue;
+          const u = Math.max(0, Math.min(1, ((d[0] - ax) * (bx - ax) + (d[1] - az) * (bz - az)) / L));
+          const q = (ax + (bx - ax) * u - d[0]) ** 2 + (az + (bz - az) * u - d[1]) ** 2;
+          if (q < bq) { bq = q; bi = i; bt = u; }
+        }
+        // At the ground outside, not the floor level: on a slope the two can be a storey apart
+        const [ax, az] = poly[bi];
+        const [bx, bz] = poly[(bi + 1) % poly.length];
+        const L = Math.hypot(bx - ax, bz - az);
+        const g = geo.getElevation(ax + (bx - ax) * bt + ((bz - az) / L) * 1.5, az + (bz - az) * bt - ((bx - ax) / L) * 1.5);
+        doorAt(b, st, poly, bi, bt, g + 0.15, rng);
+      }
+      return;
+    }
     if (edge < 0) return;
+    doorAt(b, st, poly, edge, st.kind === 'house' ? 0.35 + rng() * 0.3 : 0.5, yBase, rng);
+  }
+
+  function doorAt(b: ContextBuilding, st: Style, poly: Vec2[], edge: number, t: number, yBase: number, rng: () => number) {
     const [x0, z0] = poly[edge];
     const [x1, z1] = poly[(edge + 1) % poly.length];
     const len = Math.hypot(x1 - x0, z1 - z0);
     const nx = (z1 - z0) / len, nz = -(x1 - x0) / len;
-    const t = st.kind === 'house' ? 0.35 + rng() * 0.3 : 0.5;
     const px = x0 + (x1 - x0) * t, pz = z0 + (z1 - z0) * t;
     const g = geo.getElevation(px + nx * 1.5, pz + nz * 1.5);
     const at = (out: number) => [px + nx * out, pz + nz * out];
+    // Where the ground falls away below a levelled floor, that side's door opens at the lower level
+    if (b.style?.level && yBase - g > 1.5) yBase = g + 0.15;
     const stepH = Math.max(0.15, yBase - g);
 
     if (st.kind === 'house' || st.kind === 'shed') {
@@ -874,6 +1022,7 @@ export function buildContextBuildings(geo: CampusGeo, buildings: BuildingData[],
     trim.box(2.2, 2.5, 0.05, x, yBase, z, nx, nz, TRIM.doorGlass);
     [x, z] = at(0.04);
     trim.box(2.7, 2.8, 0.04, x, yBase, z, nx, nz, st.kind === 'brick70' ? TRIM.bronze : TRIM.white);
+    if (b.style?.plainDoor) return;
     const canopyCol = st.kind === 'brick70' ? TRIM.bronze : TRIM.white;
     const deep = st.kind === 'brick70' ? 1.6 : 2.6;
     [x, z] = at(deep / 2);

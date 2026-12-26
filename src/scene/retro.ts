@@ -232,6 +232,7 @@ interface FlatMat {
 }
 interface GrainMat {
   mat: THREE.Material;
+  on?: boolean;
   uniforms: { uGrainMap: THREE.IUniform; uGrain: THREE.IUniform; uDeepen: THREE.IUniform };
 }
 interface ColorSwap {
@@ -492,10 +493,13 @@ export class RetroLook {
     for (const g of this.grainMats) {
       // The stock hooks live on the prototype; an own property overrides them and deleting it restores them
       const mat = g.mat as unknown as { onBeforeCompile?: ShaderHook; customProgramCacheKey?: () => string; needsUpdate: boolean };
-      const patched = Object.prototype.hasOwnProperty.call(mat, 'onBeforeCompile');
-      if (on === patched) continue;
+      const { baseHook: base, baseKey } = g.mat as unknown as { baseHook?: ShaderHook; baseKey?: string }; // painted ground and leaves have hooks of their own
+      if (on === (g.on ?? false)) continue;
+      g.on = on;
       if (on) {
         mat.onBeforeCompile = (shader) => {
+          base?.(shader);
+          const mark = shader.fragmentShader.includes('/*ground-end*/') ? '/*ground-end*/' : '#include <color_fragment>';
           shader.uniforms.uGrainMap = g.uniforms.uGrainMap;
           shader.uniforms.uGrain = g.uniforms.uGrain;
           shader.uniforms.uDeepen = g.uniforms.uDeepen;
@@ -506,14 +510,19 @@ export class RetroLook {
           shader.fragmentShader = shader.fragmentShader
             .replace('#include <common>', '#include <common>\nvarying vec3 vGrainPos;\nvarying float vMistY;\nuniform sampler2D uGrainMap;\nuniform vec3 uGrain;\nuniform float uDeepen;\nuniform vec4 uMist;')
             // After the texture and the vertex colours, so the grain and the deepening act on the finished surface colour
-            .replace('#include <color_fragment>', '#include <color_fragment>\n' + GRAIN_FRAG)
+            .replace(mark, (mark[0] === '#' ? mark + '\n' : '') + GRAIN_FRAG)
             .replace('#include <fog_fragment>', MIST_FOG_FRAG);
         };
         // Every grained material shares one program (its tile size and strength are uniforms)
-        mat.customProgramCacheKey = () => 'retro-grain';
+        mat.customProgramCacheKey = () => `retro-grain-${baseKey ?? ''}`;
       } else {
-        delete mat.onBeforeCompile;
-        delete mat.customProgramCacheKey;
+        if (base) {
+          mat.onBeforeCompile = base;
+          mat.customProgramCacheKey = () => baseKey ?? '';
+        } else {
+          delete mat.onBeforeCompile;
+          delete mat.customProgramCacheKey;
+        }
       }
       mat.needsUpdate = true;
     }

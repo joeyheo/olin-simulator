@@ -80,7 +80,7 @@ function makeRoom(id = 'campus-1', opts: { maxPlayers?: number; blockedWords?: s
   return { room, host, sockets, connect, say, hello, join, leave };
 }
 
-const state = (x = 1, t = 1000): StateTuple => [t, x, 2, 3, 0.5, 4.2, 0];
+const state = (x = 1, t = 1000): StateTuple => [t, x, 2, 3, 0.5, 4.2, 0, ''];
 /** A socket's close code, or null while it is open (read through a function so a check does not narrow the type). */
 const closeCode = (s: Sock): number | null => s.closed?.code ?? null;
 
@@ -93,10 +93,11 @@ const [ADA, BOB, CYD] = [idOf('ada'), idOf('bob'), idOf('cyd')];
 
 test('a hello is answered with a welcome that lists who is already there', async () => {
   const r = makeRoom();
-  const a = await r.join('ada');
+  const a = r.connect('ada');
+  await r.say(a, ['h', { v: PROTOCOL_VERSION, key: 'ada-key-0123456789abcdef', name: 'ada', look: 7 }], 5000);
   const w = a.last();
   assert.equal(w?.[0], 'w');
-  assert.deepEqual(w?.[1], { id: ADA, room: 'campus-1', max: 16, chat: false, peers: [] });
+  assert.deepEqual(w?.[1], { id: ADA, room: 'campus-1', max: 16, chat: false, now: 5000, peers: [] });
 
   const b = await r.join('bob');
   const wb = b.last();
@@ -303,18 +304,30 @@ test('ping is answered, junk is ignored', async () => {
 });
 
 test('state numbers are bounded', () => {
-  assert.deepEqual(parseState([1, 2, 3, 4, 5, 6, 0]), [1, 2, 3, 4, 5, 6, 0]);
+  assert.deepEqual(parseState([1, 2, 3, 4, 5, 6, 0, '']), [1, 2, 3, 4, 5, 6, 0, '']);
+  assert.deepEqual(parseState([1, 2, 3, 4, 5, 6, 3, '']), [1, 2, 3, 4, 5, 6, 3, ''], 'the jet pack');
+  assert.deepEqual(parseState([1, 2, 3, 4, 5, 6, 12, '', [2, 20, 4]]), [1, 2, 3, 4, 5, 6, 12, '', [2, 20, 4]], 'swinging, with the web');
+  for (const place of ['shop', '42527190:1', 'mg216432:0', 'bus:3:11']) assert.equal(parseState([1, 2, 3, 4, 5, 6, 0, place])?.[7], place);
   for (const bad of [
-    [1, 2, 3, 4, 5, 6],
-    [1, 2, 3, 4, 5, 6, 7, 8],
-    [1, NaN, 3, 4, 5, 6, 0],
-    [1, Infinity, 3, 4, 5, 6, 0],
-    [1, 1e9, 3, 4, 5, 6, 0],
-    [1, 2, 3, 4, 5, 999, 0],
-    [1, 2, 3, 4, 5, 6, 3], // vehicle code 3 does not exist
-    [1, 2, 3, 4, 5, 6, 64],
-    [1, 2, 3, 4, 5, 6, 1.5],
-    [-1, 2, 3, 4, 5, 6, 0],
+    [1, 2, 3, 4, 5, 6, 0],
+    [1, 2, 3, 4, 5, 6, 0, '', 8],
+    [1, 2, 3, 4, 5, 6, 0, 8],
+    [1, 2, 3, 4, 5, 6, 0, 'Up Stairs'],
+    [1, 2, 3, 4, 5, 6, 0, '../etc'],
+    [1, 2, 3, 4, 5, 6, 0, 'x'.repeat(40)],
+    [1, NaN, 3, 4, 5, 6, 0, ''],
+    [1, Infinity, 3, 4, 5, 6, 0, ''],
+    [1, 1e9, 3, 4, 5, 6, 0, ''],
+    [1, 2, 3, 4, 5, 999, 0, ''],
+    [1, 2, 3, 4, 5, 6, 5, ''], // vehicle code 5 does not exist
+    [1, 2, 3, 4, 5, 6, 0, '', [2, 20, 4]], // only the web mode carries a web
+    [1, 2, 3, 4, 5, 6, 12, '', [2, 20]],
+    [1, 2, 3, 4, 5, 6, 12, '', [2, NaN, 4]],
+    [1, 2, 3, 4, 5, 6, 12, '', [2, 300, 4]], // longer than any web
+    [1, 2, 3, 4, 5, 6, 12, '', [2, 20, 4], 1],
+    [1, 2, 3, 4, 5, 6, 64, ''],
+    [1, 2, 3, 4, 5, 6, 1.5, ''],
+    [-1, 2, 3, 4, 5, 6, 0, ''],
     'nope',
   ]) {
     assert.equal(parseState(bad), null, JSON.stringify(bad));
@@ -340,7 +353,7 @@ test('names and chat are cleaned on both ends', () => {
 test('messages round-trip through the parsers', () => {
   const client: ClientMessage[] = [
     ['h', { v: 1, key: 'abcdefghijklmnop', name: 'Lena', look: 12345 }],
-    ['s', [100, 1.25, 2, -3.5, 1.57, 6.2, 5]],
+    ['s', [100, 1.25, 2, -3.5, 1.57, 6.2, 9, 'bus:0:4']],
     ['e', 0],
     ['q', 3],
     ['c', 'hi'],
@@ -348,10 +361,10 @@ test('messages round-trip through the parsers', () => {
   ];
   for (const m of client) assert.deepEqual(parseClientMessage(encode(m)), m);
   const server: ServerMessage[] = [
-    ['w', { id: 'abcdef1234', room: 'campus-1', max: 16, chat: false, peers: [{ id: 'bbbbbb2222', name: 'Bo', look: 1 }] }],
+    ['w', { id: 'abcdef1234', room: 'campus-1', max: 16, chat: false, now: 1700000000000, peers: [{ id: 'bbbbbb2222', name: 'Bo', look: 1 }] }],
     ['j', { id: 'abcdef1234', name: 'Lena', look: 2 }],
     ['l', 'abcdef1234'],
-    ['s', 'abcdef1234', [100, 1.25, 2, -3.5, 1.57, 6.2, 5]],
+    ['s', 'abcdef1234', [100, 1.25, 2, -3.5, 1.57, 6.2, 9, 'bus:0:4']],
     ['e', 'abcdef1234', 2],
     ['q', 'abcdef1234', 1],
     ['c', 'abcdef1234', 'hi'],

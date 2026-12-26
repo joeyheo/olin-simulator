@@ -1,3 +1,5 @@
+import { placeName } from '../data/interiors';
+import { farText } from './mapView';
 import type { UiSoundKind } from '../gameplay/audio';
 import type { Multiplayer, Person } from '../multiplayer/multiplayer';
 import { MAX_CHAT_LENGTH, MAX_NAME_LENGTH, PHRASES } from '../multiplayer/protocol';
@@ -35,7 +37,7 @@ const ICON = {
   ring: '<svg class="spin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="2.2 4.4" stroke-linecap="round"/></svg>',
 };
 
-const MODE_LABEL = { walk: 'On foot', scooter: 'On a scooter', baja: 'In the Baja' } as const;
+const MODE_LABEL = { walk: 'On foot', scooter: 'On a scooter', baja: 'In the Baja', jetpack: 'Flying', web: 'Swinging' } as const;
 const GESTURES = [
   ['wave', 'Wave'],
   ['cheer', 'Cheer'],
@@ -437,7 +439,7 @@ export class PeopleUI implements HudOverlay {
   }
 
   private asMapPerson(p: Person): MapPerson {
-    return { id: p.id, name: p.name, x: p.x, z: p.z, yaw: p.yaw, indoors: p.indoors, sub: p.indoors ? 'In the Shop' : MODE_LABEL[p.mode] };
+    return { id: p.id, name: p.name, x: p.x, z: p.z, yaw: p.yaw, indoors: p.indoors, here: p.here, sub: p.place ? placeName(p.place) : MODE_LABEL[p.mode] };
   }
 
   private render() {
@@ -465,6 +467,7 @@ export class PeopleUI implements HudOverlay {
     this.pill.querySelector('.people-pill-label')!.textContent = label;
     this.pill.querySelector('.people-ico')!.innerHTML = busy ? ICON.ring : ICON.together;
     this.pill.classList.toggle('online', online);
+    this.pill.classList.toggle('busy', busy);
     this.pill.setAttribute('aria-label', `${label}. Open the People panel.`);
     this.sayPill.hidden = !online;
     if (!online) this.closeSay();
@@ -556,17 +559,17 @@ export class PeopleUI implements HudOverlay {
     }
     for (const p of people) {
       const row = this.rows.get(p.id) ?? this.addRow(p.id);
-      const dist = Math.round(Math.hypot(p.x - me.x, p.z - me.z));
+      const dist = farText(Math.hypot(p.x - me.x, p.z - me.z));
       row.name.textContent = p.name;
       row.sub.textContent = p.hidden
         ? 'Hidden on your screen'
-        : p.indoors
-          ? `In the Shop${p.away ? ' · away' : ''}`
-          : `${MODE_LABEL[p.mode]} · ${dist} m away${p.away ? ' · away' : ''}`;
+        : p.place
+          ? `${placeName(p.place)}${p.away ? ' · away' : ''}`
+          : `${MODE_LABEL[p.mode]} · ${dist} away${p.away ? ' · away' : ''}`;
       row.el.classList.toggle('is-hidden', p.hidden);
-      // No fast travel into the Shop: the row says where they are instead
-      row.go.disabled = p.indoors || p.hidden;
-      row.go.title = p.indoors ? 'They are in the Shop' : '';
+      // No fast travel into a building or a moving van: the row says where they are instead
+      row.go.disabled = p.place !== '' || p.hidden;
+      row.go.title = p.place ? placeName(p.place) : '';
       row.hide.textContent = p.hidden ? 'Show' : 'Hide';
       row.hide.setAttribute('aria-pressed', String(p.hidden));
       row.hide.setAttribute('aria-label', `${p.hidden ? 'Show' : 'Hide'} ${p.name}`);

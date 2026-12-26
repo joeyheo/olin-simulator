@@ -133,4 +133,6 @@ The bare text `ping` is answered with `pong`. A player's id is the first ten hex
 
 Close codes: `4000` replaced by a newer connection from the same player, `4001` room full, `4002` no valid hello, `4003` the game is out of date, `4008` too many messages.
 
+The current version is 3 (version 2 added the building, floor or shuttle seat a player is in, and the relay's clock; version 3 adds the jet pack and web swinging, with the point a web is stuck to). **Deploy the relay and the game together**: different versions refuse each other.
+
 If the messages ever change in a way old games cannot read, raise `PROTOCOL_VERSION` in `protocol.ts`. Players with the page still open from before are told to reload.

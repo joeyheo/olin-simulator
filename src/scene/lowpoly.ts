@@ -15,7 +15,15 @@ export class Kit {
   private readonly c = new THREE.Color();
   private static readonly LIGHT = new THREE.Vector3(0.38, 0.86, 0.34).normalize();
 
+  private frame: [number, number, number, number, number] | null = null;
+
   constructor(private readonly bake = false) {}
+
+  /** Everything drawn from now on is turned by `yaw` and moved to (x, y, z). Without arguments: back to plain coordinates. */
+  place(x?: number, y = 0, z = 0, yaw = 0) {
+    this.frame = x === undefined ? null : [x, y, z, Math.cos(yaw), Math.sin(yaw)];
+    return this;
+  }
 
   private shade(nx: number, ny: number, nz: number): number {
     if (!this.bake) return 1;
@@ -25,6 +33,11 @@ export class Kit {
 
   /** One flat quad a-b-c-d (counter-clockwise seen from the front). */
   quad(a: number[], b: number[], c: number[], d: number[], color: string, tint = 1) {
+    if (this.frame) {
+      const [x, y, z, cs, sn] = this.frame;
+      const to = (p: number[]) => [x + p[0] * cs + p[2] * sn, y + p[1], z - p[0] * sn + p[2] * cs];
+      a = to(a); b = to(b); c = to(c); d = to(d);
+    }
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;

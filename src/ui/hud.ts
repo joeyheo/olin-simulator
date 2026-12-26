@@ -1,3 +1,4 @@
+import OLIN_LOGO from '../assets/olin-logo.svg?raw';
 import * as THREE from 'three';
 import type {
   CameraMode,
@@ -11,7 +12,8 @@ import type {
   VehicleMode,
 } from '../types';
 import type { CampusNPC } from '../gameplay/npcsAndProps';
-import { CampusMapView, drawCampusBase, drawPin, drawPlayerArrow, type MapPin, type MapSelection } from './mapView';
+import { CampusMapView, drawCampusBase, drawPin, drawPlayerArrow, type MapPin, type MapSelection, drawVan, farText } from './mapView';
+import type { Region } from '../scene/region';
 
 export interface HudCallbacks {
   onStart: () => void;
@@ -60,6 +62,8 @@ export interface QuestTrackerState {
 /** A floor plan that replaces the campus on the corner map while the player is indoors. */
 export interface IndoorPlan {
   title: string;
+  /** Which floor, for the line under the place name */
+  floor?: string;
   minX: number;
   maxX: number;
   minZ: number;
@@ -70,23 +74,41 @@ export interface IndoorPlan {
 
 /** Inline icons (no icon files in the repo). Decorative: the buttons carry text or aria-labels. */
 const ICON = {
-  pin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1.5 3"/><circle cx="12" cy="12" r="5" fill="currentColor"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg>',
   guide: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12h7M12 8.5l3.5 3.5-3.5 3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
   sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2.6"/></svg>',
   pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
+  map: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2.500 6 2.500 6-2.500V18l-6 2.500-6-2.500-6 2.500zM9 3.500V18M15 6v14.500" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  menu: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 6h17M3.500 12h17M3.500 18h17" stroke="currentColor" stroke-width="2.400"/></svg>',
+  arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12.5 6.5L18 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>',
+  walk: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.4" r="2.1" fill="currentColor"/><path d="M12.6 8.2l-1.4 6 3.6 2.8 1 4.6M11.2 14.2l-1.4 3.6-3 3.4M12.6 8.4L8.6 10l-1.2 3.4M13 9l2.4 2.6 3 .6" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  scooter: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18.6" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18.4" cy="18.6" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.4 18.6h6.4L17 5h-4" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  baja: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="3.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18.4" cy="17" r="3.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.4 16h5.6M4 12.6l5-6.6h5l3 5.4h4M9 6v7" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  jetpack: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5a2.5 2.5 0 015 0V15H5zM14 6.5a2.5 2.5 0 015 0V15h-5zM10 9h4M7.500 17v4.500M16.500 17v4.500" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  web: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M3 3v18M3 3h18M3 11.500q6 1 8.500-8.500M3 18.500q12 .5 15.500-15.500" fill="none" stroke="currentColor" stroke-width="1.800"/></svg>',
   expand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6M20 14v6h-6M4 4l6.5 6.5M20 20l-6.5-6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
+
+/** Every way to get around: toolbar label, speed label and the keys that matter while using it. */
+const VEHICLES: { id: VehicleMode; name: string; short: string; key: string; doing: string; keys: [string, string][] }[] = [
+  { id: 'walk', name: 'Walk', short: 'Walk', key: '1', doing: 'Walking', keys: [['WASD', 'Move'], ['Shift', 'Run'], ['Space', 'Jump']] },
+  { id: 'scooter', name: 'Electric scooter', short: 'Scooter', key: 'B', doing: 'E-scooter', keys: [['WASD', 'Ride'], ['Shift', 'Boost']] },
+  { id: 'baja', name: 'Baja buggy', short: 'Baja', key: 'V', doing: 'Baja SAE buggy', keys: [['WASD', 'Drive'], ['Shift', 'Boost']] },
+  { id: 'jetpack', name: 'Jet pack', short: 'Jet pack', key: '4', doing: 'Jet pack', keys: [['Space', 'Up'], ['F', 'Down'], ['WASD', 'Fly'], ['Shift', 'Boost']] },
+  { id: 'web', name: 'Web swinging', short: 'Web', key: '5', doing: 'Web swinging', keys: [['Hold Space', 'Shoot a web and swing'], ['Release', 'Let go'], ['WASD', 'Steer']] },
+];
 
 /** What to tap on a phone instead of each keyboard key that game text mentions. */
 const TAP_FOR_KEY: Record<string, string> = {
   E: 'tap the prompt',
-  M: 'tap the Guide button',
-  N: 'tap the map',
-  V: 'tap Baja at the top',
-  B: 'tap Scooter at the top',
-  C: 'tap the Cam button',
-  P: 'tap Photo in the World menu',
+  M: 'tap the map button',
+  N: 'tap the map button',
+  V: 'tap the get-around button, then Baja',
+  '4': 'tap the get-around button, then Jet pack',
+  '5': 'tap the get-around button, then Web',
+  B: 'tap the get-around button, then Scooter',
+  C: 'tap Cam under Time, season and camera in the menu',
+  P: 'tap Photo mode in the menu',
 };
 
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -110,10 +132,19 @@ export interface MapPerson {
   x: number;
   z: number;
   yaw: number;
-  /** In the Shop: drawn on the floor plan, not on the campus map. */
+  /** In a building: drawn on its floor plan (if we are on that floor), not on the campus map. */
   indoors: boolean;
+  here: boolean;
   /** e.g. "On a scooter" */
   sub: string;
+}
+
+/** North-west corner of the corner map around Olin: the O, Parcel B, Olin Way and the edge of Babson. */
+const HOME_MAP = [-240, -195] as const;
+
+export interface ShuttleOnMap {
+  stops: { name: string; x: number; z: number; spawn: [number, number] }[];
+  vans: () => readonly { x: number; z: number; yaw: number }[];
 }
 
 export class CampusHUD {
@@ -176,6 +207,8 @@ export class CampusHUD {
   private vehicleMode: VehicleMode = 'walk';
   /** Seconds of play so far; key hints fade after the first minute unless "always show" is on */
   private playTime = 0;
+  /** Key hints stay up until this much play time; changing how you get around brings them back */
+  private keyHintsUntil = 60;
   private keyHintsAlways = false;
   private speedPillEl!: HTMLElement;
   private controlsBarEl!: HTMLElement;
@@ -186,12 +219,14 @@ export class CampusHUD {
   private people: () => MapPerson[] = () => [];
 
   // Minimap world bounds (focused on core Olin + Parcel B + Olin Way + Babson border)
-  private readonly mapMinX = -240;
-  private readonly mapMaxX = 290;
-  private readonly mapMinZ = -195;
-  private readonly mapMaxZ = 470;
+  private mapMinX: number = HOME_MAP[0];
+  private mapMinZ: number = HOME_MAP[1];
+  private readonly mapW = 530;
+  private readonly mapH = 665;
+  /** Shuttle stops and vans for the maps, once there is a shuttle */
+  private shuttle: ShuttleOnMap = { stops: [], vans: () => [] };
 
-  constructor(root: HTMLElement, data: CampusData, cb: HudCallbacks) {
+  constructor(root: HTMLElement, data: CampusData, cb: HudCallbacks, private readonly region: Region | null = null) {
     this.root = root;
     this.data = data;
     this.cb = cb;
@@ -205,6 +240,7 @@ export class CampusHUD {
     this.prerenderStaticMinimap();
     this.bindUIEvents();
     this.refreshDrawerList();
+    this.syncVehicleUI('walk');
   }
 
   /** True on phones and tablets (no keyboard). */
@@ -233,15 +269,23 @@ export class CampusHUD {
     this.root.innerHTML = `
       <!-- Title screen: the live campus orbit is the hero; minimal UI floats over it -->
       <div class="splash-backdrop" id="splash-screen" role="dialog" aria-labelledby="splash-title">
-        <svg class="splash-rings" viewBox="0 0 200 200" aria-hidden="true"><g>
-          <circle cx="100" cy="100" r="62"/><circle class="r2" cx="112" cy="92" r="74"/>
-          <circle class="r3" cx="92" cy="108" r="86"/><circle class="r4" cx="104" cy="98" r="96"/></g></svg>
-
-        <header class="splash-head">
-          <div class="splash-kicker">1000 Olin Way · Needham, MA</div>
-          <h1 class="splash-title" id="splash-title">Olin Simulator</h1>
-          <p class="splash-sub">The whole campus at 1:1, built from OpenStreetMap. Find the landmarks, play the tradition quests, tour the Shop, and catch every hopper.</p>
+        <header class="splash-top">
+          <span class="olin-logo" role="img" aria-label="Olin College of Engineering">${OLIN_LOGO}</span>
+          <span class="splash-tag">Fan-made campus game</span>
         </header>
+        <div class="splash-main">
+          <svg class="splash-rings" viewBox="0 0 200 200" aria-hidden="true">
+            <circle class="r1" cx="84" cy="112" r="70"/><circle class="r2" cx="122" cy="92" r="62"/>
+            <circle class="r3" cx="98" cy="70" r="52"/><circle class="r4" cx="128" cy="126" r="46"/></svg>
+          <div class="splash-panel">
+            <h1 class="splash-title" id="splash-title">Olin Simulator</h1>
+            <p class="splash-sub">${this.region ? 'Olin, Babson and Wellesley at 1:1, from open map data. Ride the shuttle, go inside, find' : 'The whole campus at 1:1, built from OpenStreetMap. Find'} the landmarks, play the tradition quests, tour the Shop, and catch every hopper.</p>
+        <div class="splash-count" id="splash-count" aria-label="${this.data.landmarks.length} landmarks, ${this.data.traditions.length} traditions, quests and ${this.data.hoppers.length} hoppers to find">
+          <span><span class="shape shape-landmark" aria-hidden="true"></span><b>${this.data.landmarks.length}</b> landmarks</span>
+          <span><span class="shape shape-tradition" aria-hidden="true"></span><b>${this.data.traditions.length}</b> traditions</span>
+          <span id="splash-quests" hidden><span class="shape shape-quest" aria-hidden="true"></span><b id="splash-quest-n">0</b> quests</span>
+          <span><span class="shape shape-hopper" aria-hidden="true">${ICON.star}</span><b>${this.data.hoppers.length}</b> hoppers</span>
+        </div>
 
         <div class="splash-actions">
           <button class="splash-play" id="start-btn">
@@ -258,7 +302,9 @@ export class CampusHUD {
               <div class="scene-seg" role="radiogroup" aria-label="Get around">
                 <button role="radio" aria-checked="true" data-scene="vehicle" data-val="walk">Walk</button>
                 <button role="radio" aria-checked="false" data-scene="vehicle" data-val="scooter">Scooter</button>
-                <button role="radio" aria-checked="false" data-scene="vehicle" data-val="baja">Baja</button></div></div>
+                <button role="radio" aria-checked="false" data-scene="vehicle" data-val="baja">Baja</button>
+                <button role="radio" aria-checked="false" data-scene="vehicle" data-val="jetpack">Jet pack</button>
+                <button role="radio" aria-checked="false" data-scene="vehicle" data-val="web">Web</button></div></div>
             <div class="scene-row"><span class="scene-label">Time</span>
               <div class="scene-seg" role="radiogroup" aria-label="Time of day">
                 <button role="radio" aria-checked="true" data-scene="time" data-val="golden">Golden</button>
@@ -276,14 +322,10 @@ export class CampusHUD {
           <div class="splash-keys splash-touch-keys">Left thumb to move · drag to look · tap the map to open it</div>
         </div>
 
-        <div class="splash-count" id="splash-count" aria-label="${this.data.landmarks.length} landmarks, ${this.data.traditions.length} traditions, quests and ${this.data.hoppers.length} hoppers to find">
-          <span><span class="shape shape-landmark" aria-hidden="true"></span><b>${this.data.landmarks.length}</b> landmarks</span>
-          <span><span class="shape shape-tradition" aria-hidden="true"></span><b>${this.data.traditions.length}</b> traditions</span>
-          <span id="splash-quests" hidden><span class="shape shape-quest" aria-hidden="true"></span><b id="splash-quest-n">0</b> quests</span>
-          <span><span class="shape shape-hopper" aria-hidden="true">${ICON.star}</span><b>${this.data.hoppers.length}</b> hoppers</span>
+          </div>
         </div>
 
-        <footer class="splash-foot">© OpenStreetMap contributors · Unofficial and fan-made · Not affiliated with Olin College of Engineering</footer>
+        <footer class="splash-foot"><b>Unofficial and fan-made.</b> Not affiliated with Olin College of Engineering<span class="foot-long">${this.region ? ', Babson College or Wellesley College' : ''}. The Olin name and logo belong to Olin College</span>. <span class="splash-credit">© OpenStreetMap contributors${this.region ? ' · MassGIS · USGS' : ''}</span></footer>
       </div>
 
       <!-- Screen effects: a quick fade for going indoors, and snow on the lens when a snowball lands on you -->
@@ -314,8 +356,8 @@ export class CampusHUD {
         <!-- Top Left: where you are + how far along (one card) -->
         <div class="top-left-hud">
           <div class="zone-card">
+            <div class="zone-brand"><span class="olin-logo" role="img" aria-label="Olin College of Engineering">${OLIN_LOGO}</span></div>
             <div class="zone-row">
-              <div class="zone-badge" aria-hidden="true">${ICON.pin}</div>
               <div class="zone-text">
                 <div class="zone-title" id="zone-name">The Oval ("The O")</div>
                 <div class="zone-meta" id="zone-meta">65 m up · facing N</div>
@@ -345,15 +387,14 @@ export class CampusHUD {
         <!-- Top Right: one row of everyday tools; world toggles live in the World drop-down -->
         <div class="top-right-hud">
           <div class="toolbar-row">
-            <div class="seg-group" id="vehicle-group" role="radiogroup" aria-label="Get around" title="Get around (1 / B / V)">
-              <button class="seg-btn active" data-vehicle="walk">Walk</button>
-              <button class="seg-btn" data-vehicle="scooter" aria-label="Electric scooter">Scoot<span class="long-label">er</span></button>
-              <button class="seg-btn" data-vehicle="baja">Baja</button>
+            <div class="seg-group" id="vehicle-group" role="radiogroup" aria-label="Get around">
+              ${VEHICLES.map((v) => `<button class="seg-btn" role="radio" aria-checked="${v.id === 'walk'}" data-vehicle="${v.id}" title="${v.name} [${v.key}]" aria-label="${v.name}">${ICON[v.id]}<span class="veh-label">${v.short}</span></button>`).join('')}
             </div>
             <button class="icon-btn" id="cam-btn" title="Switch camera [C]"><span class="long-label">Cam: </span>3rd</button>
-            <button class="icon-btn" id="map-drawer-btn" title="Campus Guide and fast travel [M]" aria-label="Campus Guide">${ICON.guide}<span class="btn-label"><span class="long-label">Campus </span>Guide</span></button>
+            <button class="icon-btn" id="map-drawer-btn" title="Campus Guide and fast travel [M]" aria-label="${this.touch ? 'Map and campus guide' : 'Campus Guide'}">${this.touch ? ICON.map : ICON.guide}<span class="btn-label"><span class="long-label">Campus </span>Guide</span></button>
+            <button class="icon-btn ride-btn" id="ride-btn" aria-label="Get around: Walk" aria-expanded="false" aria-controls="vehicle-group">${ICON.walk}</button>
             <button class="icon-btn more-btn" id="more-btn" title="Time, season, labels, sound and photo" aria-label="World: time, season, labels, sound and photo" aria-expanded="false" aria-controls="env-row">${ICON.sun}<span class="btn-label long-label">World</span><span class="caret" aria-hidden="true"></span></button>
-            <button class="icon-btn pause-btn" id="pause-btn" title="Pause [Esc]" aria-label="${this.touch ? 'Pause' : 'Pause (Esc)'}">${ICON.pause}</button>
+            <button class="icon-btn pause-btn" id="pause-btn" title="Pause [Esc]" aria-label="${this.touch ? 'Menu' : 'Pause (Esc)'}">${this.touch ? ICON.menu : ICON.pause}</button>
           </div>
 
           <div class="toolbar-row env-row" id="env-row">
@@ -371,6 +412,7 @@ export class CampusHUD {
             <button class="icon-btn active" id="signs-btn" title="Building labels" aria-pressed="true">Labels</button>
             <button class="icon-btn" id="sound-btn" title="Ambient sound" aria-pressed="false">Sound: Off</button>
             <button class="icon-btn" id="photo-btn" title="Photo mode [P]">Photo</button>
+            <button class="icon-btn env-done" id="env-done">Done</button>
           </div>
         </div>
 
@@ -382,13 +424,6 @@ export class CampusHUD {
             <span class="speed-mode" id="speed-mode">Walking</span>
           </div>
           <div class="controls-bar" id="controls-bar">
-            <span><kbd>WASD</kbd> Move</span>
-            <span><kbd>Shift</kbd> Boost</span>
-            <span><kbd>Space</kbd> Jump</span>
-            <span><kbd>Drag</kbd> Look</span>
-            <span><kbd>E</kbd> Interact</span>
-            <span><kbd>M</kbd> Guide</span>
-            <span><kbd>Esc</kbd> Pause</span>
           </div>
         </div>
 
@@ -426,7 +461,7 @@ export class CampusHUD {
         <div class="drawer-panel" role="dialog" aria-label="Campus guide">
           <div class="drawer-grip" aria-hidden="true"></div>
           <div class="drawer-head">
-            <h2>${this.touch ? 'Campus guide' : 'Olin campus explorer'}</h2>
+            <h2>${this.touch ? 'Campus guide' : this.region ? 'Campus explorer' : 'Olin campus explorer'}</h2>
             <button class="drawer-close" id="drawer-close-btn" aria-label="Close the campus guide"><span aria-hidden="true">✕</span><span class="drawer-close-label"> Close</span></button>
           </div>
           <div class="drawer-tabs" role="tablist">
@@ -488,8 +523,10 @@ export class CampusHUD {
         pins: () => this.mapPins(),
         player: () => this.lastPlayer,
         onGo: (sel) => this.travelTo(sel),
+        vans: () => this.shuttle.vans(),
       },
-      this.touch
+      this.touch,
+      this.region
     );
   }
 
@@ -575,6 +612,7 @@ export class CampusHUD {
       btn.addEventListener('click', () => {
         const val = (btn as HTMLElement).dataset.vehicle as VehicleMode;
         this.cb.onVehicleChange(val);
+        this.setRideOpen(false);
       });
     });
 
@@ -597,11 +635,19 @@ export class CampusHUD {
     this.root.querySelector('#photo-btn')!.addEventListener('click', () => this.togglePhotoMode());
     this.root.querySelector('#pause-btn')!.addEventListener('click', () => this.cb.onPause());
     const moreBtn = this.root.querySelector<HTMLElement>('#more-btn')!;
-    moreBtn.addEventListener('click', () => {
-      const open = this.root.classList.toggle('show-more');
-      moreBtn.setAttribute('aria-expanded', String(open));
-      moreBtn.classList.toggle('active', open);
-    });
+    moreBtn.addEventListener('click', () => this.setWorldOpen(!this.root.classList.contains('show-more')));
+    if (this.touch) {
+      // Phones: the camera button joins time and season, and the ways to get around fold into one button
+      this.root.querySelector('#env-row')!.insertBefore(this.camBtn, this.signsBtn);
+      this.root.querySelector('#env-done')!.addEventListener('click', () => this.setWorldOpen(false));
+      this.root.querySelector('#ride-btn')!.addEventListener('click', () => this.setRideOpen(!this.root.classList.contains('show-ride')));
+      // Touching the campus or the stick puts either of them away
+      window.addEventListener('pointerdown', (e) => {
+        if ((e.target as HTMLElement).closest?.('.top-right-hud')) return;
+        this.setWorldOpen(false);
+        this.setRideOpen(false);
+      });
+    }
     this.root.querySelector('#photo-exit-btn')!.addEventListener('click', () => this.togglePhotoMode());
     this.root.querySelector('#info-close')!.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -623,7 +669,11 @@ export class CampusHUD {
     });
 
     // Drawer triggers
-    this.root.querySelector('#map-drawer-btn')!.addEventListener('click', () => this.toggleDrawer());
+    this.root.querySelector('#map-drawer-btn')!.addEventListener('click', () => {
+      // On a phone, indoors, this is the floor plan
+      if (this.touch && this.indoorPlan) this.root.classList.toggle('show-plan');
+      else this.toggleDrawer(this.touch ? 'map' : undefined);
+    });
     this.root.querySelector('#minimap-expand-btn')!.addEventListener('click', () => this.toggleDrawer('landmarks'));
     this.root.querySelector('#open-landmarks-chip')!.addEventListener('click', () => this.toggleDrawer('landmarks'));
     this.root.querySelector('#open-hoppers-chip')!.addEventListener('click', () => this.toggleDrawer('hoppers'));
@@ -654,11 +704,27 @@ export class CampusHUD {
       const rect = this.minimapCanvas.getBoundingClientRect();
       const fx = (e.clientX - rect.left) / rect.width;
       const fz = (e.clientY - rect.top) / rect.height;
-      const wx = this.mapMinX + fx * (this.mapMaxX - this.mapMinX);
-      const wz = this.mapMinZ + fz * (this.mapMaxZ - this.mapMinZ);
+      const wx = this.mapMinX + fx * this.mapW;
+      const wz = this.mapMinZ + fz * this.mapH;
       this.cb.onTeleport(wx, wz);
       this.showToast('Teleported across campus!');
     });
+  }
+
+  /** Time, season, camera and labels: a drop-down from World on a laptop, opened from the menu on a phone. */
+  setWorldOpen(open: boolean) {
+    this.root.classList.toggle('show-more', open);
+    const btn = this.root.querySelector<HTMLElement>('#more-btn')!;
+    btn.setAttribute('aria-expanded', String(open));
+    btn.classList.toggle('active', open);
+    if (open) this.setRideOpen(false);
+  }
+
+  private setRideOpen(open: boolean) {
+    this.root.classList.toggle('show-ride', open);
+    const btn = this.root.querySelector<HTMLElement>('#ride-btn')!;
+    btn.setAttribute('aria-expanded', String(open));
+    btn.classList.toggle('active', open);
   }
 
   private setActiveSegment(selector: string, dataKey: string, val: string) {
@@ -667,10 +733,27 @@ export class CampusHUD {
     });
   }
 
+  /** The speed pill says so while the shuttle does the moving. */
+  setRiding(on: boolean) {
+    const text = on ? 'Riding' : VEHICLES.find((v) => v.id === this.vehicleMode)!.doing;
+    if (this.speedModeEl.textContent !== text) this.speedModeEl.textContent = text;
+  }
+
   syncVehicleUI(mode: VehicleMode) {
     this.vehicleMode = mode;
     this.setActiveSegment('#vehicle-group', 'vehicle', mode);
-    this.speedModeEl.textContent = mode === 'baja' ? 'Baja SAE Buggy' : mode === 'scooter' ? 'E-Scooter' : 'Walking';
+    this.root.querySelectorAll('#vehicle-group .seg-btn').forEach((b) => b.setAttribute('aria-checked', String((b as HTMLElement).dataset.vehicle === mode)));
+    this.root.querySelectorAll<HTMLElement>('[data-scene="vehicle"]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.val === mode)));
+    const v = VEHICLES.find((x) => x.id === mode)!;
+    this.speedModeEl.textContent = v.doing;
+    const ride = this.root.querySelector<HTMLElement>('#ride-btn')!;
+    ride.innerHTML = ICON[mode];
+    ride.setAttribute('aria-label', `Get around: ${v.name}`);
+    // Each way of getting around has its own keys: show them again for a while after a change
+    this.controlsBarEl.innerHTML = [...v.keys, ['Drag', 'Look'], ['E', 'Interact'], ['1–5', 'Get around'], ['M', 'Guide'], ['Esc', 'Pause']]
+      .map(([k, what]) => `<span><kbd>${k}</kbd> ${what}</span>`)
+      .join('');
+    this.keyHintsUntil = this.playTime + (mode === 'walk' ? 60 : 25);
   }
 
   /** Keep the World drop-down in step when a quest changes the time or season. */
@@ -904,7 +987,8 @@ export class CampusHUD {
   }
 
   showLandmarkCard(lm: LandmarkData) {
-    this.showCard(`${lm.category} • OLIN LANDMARK`, lm.name, lm.description, `Olin Lore: ${lm.funFact}`);
+    if (lm.campus) this.showCard(lm.category, lm.name, lm.description, lm.funFact);
+    else this.showCard(`${lm.category} • OLIN LANDMARK`, lm.name, lm.description, `Olin Lore: ${lm.funFact}`);
   }
 
   showNPCDialogue(npc: CampusNPC) {
@@ -1074,6 +1158,7 @@ export class CampusHUD {
     this.indoorPlan = plan;
     this.minimapTitleEl.textContent = plan ? plan.title : 'Campus map';
     this.root.classList.toggle('indoors', !!plan);
+    if (!plan) this.root.classList.remove('show-plan');
   }
 
   /** Fast travel would skip the whole point of a quest, so it waits until the quest ends. */
@@ -1120,6 +1205,7 @@ export class CampusHUD {
       pins.push({ id: `qs:${q.id}`, kind: 'quest', x: q.position[0], z: q.position[1], spawn: q.spawn, label: q.title, sub: `Quest · ${q.tradition}`, done: q.status === 'passed' });
     }
     this.questTargets.forEach((p, i) => pins.push({ id: `tg:${i}`, kind: 'target', x: p.x, z: p.z, label: 'Quest objective', sub: 'Where the quest wants you' }));
+    this.shuttle.stops.forEach((s, i) => pins.push({ id: `st:${i}`, kind: 'stop', x: s.x, z: s.z, spawn: s.spawn, label: s.name, sub: 'BOW Shuttle stop' }));
     for (const p of this.people()) {
       if (!p.indoors) pins.push(personPin(p));
     }
@@ -1148,7 +1234,7 @@ export class CampusHUD {
       if (t) this.showTraditionCard(t);
     } else if (kind === 'qs') {
       this.showToast(`${pin.label}: walk into the pink ring to start`);
-    } else if (kind === 'pl') {
+    } else if (kind === 'pl' || kind === 'st') {
       this.showToast(`Travelled to ${pin.label}`);
     }
     return true;
@@ -1158,7 +1244,7 @@ export class CampusHUD {
     if (this.drawerTab === 'map') return;
     this.drawerListEl.innerHTML = '';
     const p = this.lastPlayer;
-    const dist = (x: number, z: number) => `${Math.round(Math.hypot(p.x - x, p.z - z))} m`;
+    const dist = (x: number, z: number) => farText(Math.hypot(p.x - x, p.z - z));
 
     // Each row: tap the text to see the place on the map first, or Go to travel straight there
     const row = (pin: MapPin, name: string, sub: string, found: boolean, goLabel: string) => {
@@ -1184,7 +1270,21 @@ export class CampusHUD {
     const pinFor = (id: string): MapPin | undefined => pins.find((x) => x.id === id);
 
     if (this.drawerTab === 'landmarks') {
+      const heading = (label: string) => {
+        const h = document.createElement('h3');
+        h.className = 'drawer-group';
+        h.textContent = label;
+        this.drawerListEl.appendChild(h);
+      };
+      if (this.shuttle.stops.length) {
+        heading('BOW Shuttle stops');
+        this.shuttle.stops.forEach((s, i) => row(pinFor(`st:${i}`)!, s.name, `Free shuttle between the three colleges • ${dist(s.x, s.z)}`, false, 'Go →'));
+      }
+      let campus: string | null = null;
       for (const lm of this.data.landmarks) {
+        const at = lm.campus === 'babson' ? 'Babson College' : lm.campus === 'wellesley' ? 'Wellesley College' : 'Olin College';
+        if (this.region && at !== campus) heading(at);
+        campus = at;
         const found = this.discoveredLandmarks.has(lm.id);
         row(pinFor(`lm:${lm.id}`)!, `${found ? '✓ ' : ''}${lm.name}`, `${lm.category} — ${lm.tagline} • ${dist(lm.position[0], lm.position[1])}`, found, 'Go →');
       }
@@ -1222,9 +1322,27 @@ export class CampusHUD {
   }
 
   private worldToMap(x: number, z: number, w: number, h: number): [number, number] {
-    const mx = ((x - this.mapMinX) / (this.mapMaxX - this.mapMinX)) * w;
-    const my = ((z - this.mapMinZ) / (this.mapMaxZ - this.mapMinZ)) * h;
+    const mx = ((x - this.mapMinX) / this.mapW) * w;
+    const my = ((z - this.mapMinZ) / this.mapH) * h;
     return [mx, my];
+  }
+
+  setShuttle(s: ShuttleOnMap) {
+    this.shuttle = s;
+  }
+
+  /** The corner map stays put around Olin and follows you (in jumps) everywhere else. */
+  private recentreMinimap(x: number, z: number) {
+    if (!this.region) return;
+    const inside = (x0: number, z0: number, pad: number) => x > x0 + pad && x < x0 + this.mapW - pad && z > z0 + pad && z < z0 + this.mapH - pad;
+    let next: readonly [number, number] = HOME_MAP;
+    if (!inside(HOME_MAP[0], HOME_MAP[1], 0)) {
+      if (this.mapMinX !== HOME_MAP[0] && inside(this.mapMinX, this.mapMinZ, 110)) return;
+      next = [Math.round(x - this.mapW / 2), Math.round(z - this.mapH / 2)];
+    }
+    if (next[0] === this.mapMinX && next[1] === this.mapMinZ) return;
+    [this.mapMinX, this.mapMinZ] = next;
+    this.prerenderStaticMinimap();
   }
 
   private prerenderStaticMinimap() {
@@ -1234,7 +1352,7 @@ export class CampusHUD {
     off.width = w;
     off.height = h;
     const ctx = off.getContext('2d')!;
-    drawCampusBase(ctx, this.data, w, h, (x, z) => this.worldToMap(x, z, w, h), w / (this.mapMaxX - this.mapMinX), 'mini');
+    drawCampusBase(ctx, this.data, w, h, (x, z) => this.worldToMap(x, z, w, h), w / this.mapW, 'mini', this.region);
     this.mapStaticCanvas = off;
   }
 
@@ -1258,13 +1376,13 @@ export class CampusHUD {
     const compass = dirs[Math.round((norm / (Math.PI * 2)) * 8) % 8];
 
     this.zoneNameEl.textContent = zoneLabel;
-    this.zoneMetaEl.textContent = this.indoorPlan ? 'Indoors · ground floor' : `${Math.round(absElev)} m up · facing ${compass}`;
+    this.zoneMetaEl.textContent = this.indoorPlan ? `Indoors · ${this.indoorPlan.floor ?? 'ground floor'}` : `${Math.round(absElev)} m up · facing ${compass}`;
     const mph = Math.abs(speedMs) * 2.237;
     this.speedValEl.textContent = mph.toFixed(1);
     // The speed pill earns its space only while you're riding or actually moving
     this.speedPillEl.classList.toggle('idle', this.vehicleMode === 'walk' && mph < 0.5);
     this.playTime += dt;
-    this.controlsBarEl.classList.toggle('faded', !this.keyHintsAlways && this.playTime > 60);
+    this.controlsBarEl.classList.toggle('faded', !this.keyHintsAlways && this.playTime > this.keyHintsUntil);
 
     const w = this.minimapCanvas.width;
     const h = this.minimapCanvas.height;
@@ -1285,7 +1403,7 @@ export class CampusHUD {
         drawPin(ctx, 'target', tx, ty, 4 + Math.sin(this.playTime * 5) * 0.8);
       }
       for (const p of this.people()) {
-        if (!p.indoors) continue;
+        if (!p.here) continue;
         const [ox2, oy2] = toMap(p.x, p.z);
         drawPin(ctx, 'player', ox2, oy2, 4.6, false, p.yaw);
       }
@@ -1294,7 +1412,16 @@ export class CampusHUD {
       return;
     }
 
+    this.recentreMinimap(playerPos.x, playerPos.z);
     ctx.drawImage(this.mapStaticCanvas, 0, 0);
+    for (const s of this.shuttle.stops) {
+      const [sx, sy] = this.worldToMap(s.x, s.z, w, h);
+      if (sx > 0 && sy > 0 && sx < w && sy < h) drawPin(ctx, 'stop', sx, sy, 4);
+    }
+    for (const v of this.shuttle.vans()) {
+      const [vx, vy] = this.worldToMap(v.x, v.z, w, h);
+      if (vx > 0 && vy > 0 && vx < w && vy < h) drawVan(ctx, vx, vy, v.yaw, 0.8);
+    }
 
     // Landmark pins
     for (const lm of this.data.landmarks) {

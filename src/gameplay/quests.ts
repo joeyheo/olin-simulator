@@ -125,7 +125,7 @@ function buildQuests(geo: CampusGeo): QuestDef[] {
       blurb: 'The wind took the graduates\' statements. Get all fifteen back before the ceremony.',
       giver: { name: 'Noah', look: look({ top: '#474f5e', topStyle: 'jacket', hair: '#2e241f', hairStyle: 'curly', skin: '#93633f', face: 0 }) },
       ring: [-16.5, -32.0],
-      giverAt: [-15.0, -34.2],
+      giverAt: [-14.0, -35.4],
       spawn: [-13.5, -30.0],
       intro: [
         'Commencement starts in a minute and the wind just took the fifteen-word statements.',
@@ -254,7 +254,7 @@ function buildQuests(geo: CampusGeo): QuestDef[] {
       blurb: 'SLAC starts at eight. Three pickups, then the Library.',
       giver: { name: 'Devon', look: look({ top: '#8271a8', hair: '#2e241f', hairStyle: 'buzz', skin: '#74492f', face: 2, pack: '#454c57' }) },
       ring: [-2.0, 42.5],
-      giverAt: [-3.6, 43.8],
+      giverAt: [-7.5, 44.4],
       spawn: [-3.3, 38.7],
       intro: [
         'SLAC starts at eight. Stay Late and Create, every Wednesday night in the Library.',
@@ -613,6 +613,11 @@ export class QuestSystem {
       if (player.vehicleMode !== need) player.setVehicleMode(need, true);
       const what = need === 'walk' ? 'on foot' : need === 'scooter' ? 'a scooter run' : 'a Baja job';
       player.vehicleGuard = (m) => (m === need ? null : `This quest is ${what}. Quit it with the ✕ on the quest bar to switch.`);
+    } else {
+      // Quests are laid out for the ground: no flying over the course
+      const grounded = (m: VehicleMode) => m !== 'jetpack' && m !== 'web';
+      if (!grounded(player.vehicleMode)) player.setVehicleMode('walk', true);
+      player.vehicleGuard = (m) => (grounded(m) ? null : 'No flying or swinging during a quest. Quit it with the ✕ on the quest bar to switch.');
     }
 
     this.state = 'running';

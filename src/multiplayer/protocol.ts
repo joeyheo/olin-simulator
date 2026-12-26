@@ -22,13 +22,17 @@
  * The relay also answers the bare text `ping` with `pong`, which the game uses as a heartbeat.
  */
 
-export const PROTOCOL_VERSION = 1;
+/**
+ * 2: a state update says which place the player is in, and the welcome carries the relay's clock.
+ * 3: the jet pack and the web, and where a player's web is stuck.
+ */
+export const PROTOCOL_VERSION = 3;
 
 /** Most players in one room, and so the most avatars a client ever has to draw. */
 export const MAX_PLAYERS = 16;
 export const MAX_NAME_LENGTH = 16;
 export const MAX_CHAT_LENGTH = 120;
-/** Longest message either side accepts, in characters. A state update is about 60. */
+/** Longest message either side accepts, in characters. A state update is about 80. */
 export const MAX_MESSAGE_LENGTH = 600;
 
 /** Public rooms are campus-1, campus-2, ...; a full one sends you on to the next. */
@@ -71,25 +75,46 @@ export const PHRASES = [
 
 // ---- state ----
 
-export const VEHICLE_CODES = ['walk', 'scooter', 'baja'] as const;
-/** Bits of the `flags` number in a state update. The low two bits are the vehicle (see VEHICLE_CODES). */
+export const VEHICLE_CODES = ['walk', 'scooter', 'baja', 'jetpack', 'web'] as const;
+/** Bits of the `flags` number in a state update. The low three bits are the vehicle (see VEHICLE_CODES). */
 export const FLAG = {
-  VEHICLE_MASK: 0b11,
+  VEHICLE_MASK: 0b111,
   /** Feet off the ground (a jump, or falling). */
-  AIRBORNE: 1 << 2,
-  /** Inside the Shop: only shown to players who are in there too. */
-  INDOORS: 1 << 3,
+  AIRBORNE: 1 << 3,
   /** Paused, or the tab is in the background. */
   AWAY: 1 << 4,
 } as const;
 const FLAG_MAX = (1 << 5) - 1;
 
 /**
- * Where a player is: [time, x, y, z, yaw, speed, flags].
+ * Which place a player is in. '' is outdoors, 'shop' the Shop, '<building>:<floor>' a floor of another building and
+ * 'bus:<van>:<seat>' a seat on the shuttle. Players only see others in the same place; the shuttle counts as outdoors.
+ */
+const PLACE = /^[a-z0-9]{0,16}(:\d{1,2}){0,2}$/;
+
+export function isBusPlace(place: string): boolean {
+  return place.startsWith('bus:');
+}
+
+/** What decides who sees whom: the place, with the shuttle and Olin's glass buildings folded into outdoors. */
+export function sharedSpace(place: string): string {
+  return isBusPlace(place) || IN_PLACE.has(place.split(':')[0]) ? '' : place;
+}
+
+/** Olin's own buildings (OpenStreetMap ids). Their rooms stand in the outdoor world, so people see each other through the glass. */
+const IN_PLACE = new Set(['42527176', '42527177', '42527190', '42527206', '42527207', '144943233']);
+
+/**
+ * Where a player is: [time, x, y, z, yaw, speed, flags, place], and while they hang on a web, also
+ * the point it is stuck to: [..., [x, y, z]].
  * `time` is the sender's own clock in milliseconds (only differences matter), positions are in
  * metres to the centimetre, yaw in radians (0 = north, as in PlayerController), speed in m/s.
  */
-export type StateTuple = [t: number, x: number, y: number, z: number, yaw: number, speed: number, flags: number];
+export type StateTuple = [t: number, x: number, y: number, z: number, yaw: number, speed: number, flags: number, place: string, web?: WebPoint];
+
+/** The longest web a state update may carry, in metres. */
+export const WEB_REACH_M = 90;
+export type WebPoint = [x: number, y: number, z: number];
 
 export interface Hello {
   v: number;
@@ -117,6 +142,8 @@ export interface Welcome {
   max: number;
   /** Whether typed chat is allowed in this room. */
   chat: boolean;
+  /** The relay's clock, ms since 1970: everyone in a room runs the shuttle by it. */
+  now: number;
   peers: PeerInfo[];
 }
 
@@ -212,14 +239,22 @@ function isIndex(n: unknown, length: number): n is number {
 
 /** A well-formed state update, or null. Numbers are bounded so one bad client cannot send NaN or a far-away 1e300. */
 export function parseState(v: unknown): StateTuple | null {
-  if (!Array.isArray(v) || v.length !== 7) return null;
-  for (const n of v) if (typeof n !== 'number' || !Number.isFinite(n)) return null;
+  if (!Array.isArray(v) || (v.length !== 8 && v.length !== 9)) return null;
+  const place: unknown = v[7];
+  if (typeof place !== 'string' || !PLACE.test(place)) return null;
+  for (const n of v.slice(0, 7)) if (typeof n !== 'number' || !Number.isFinite(n)) return null;
   const [t, x, y, z, yaw, speed, flags] = v as number[];
   if (t < 0 || t > 1e13) return null;
   if (Math.abs(x) > 5000 || Math.abs(z) > 5000 || y < -500 || y > 1000) return null;
   if (Math.abs(yaw) > 7 || Math.abs(speed) > 80) return null;
   if (!Number.isInteger(flags) || flags < 0 || flags > FLAG_MAX || (flags & FLAG.VEHICLE_MASK) >= VEHICLE_CODES.length) return null;
-  return [t, x, y, z, yaw, speed, flags];
+  if (v.length === 8) return [t, x, y, z, yaw, speed, flags, place];
+  const web: unknown = v[8];
+  if (VEHICLE_CODES[flags & FLAG.VEHICLE_MASK] !== 'web' || !Array.isArray(web) || web.length !== 3) return null;
+  for (const n of web) if (typeof n !== 'number' || !Number.isFinite(n)) return null;
+  const [wx, wy, wz] = web as number[];
+  if (Math.hypot(wx - x, wy - y, wz - z) > WEB_REACH_M) return null;
+  return [t, x, y, z, yaw, speed, flags, place, [wx, wy, wz]];
 }
 
 function parseProfile(v: unknown): Profile | null {
@@ -296,7 +331,7 @@ export function parseServerMessage(raw: unknown): ServerMessage | null {
         if (peer && peer.id !== o.id) peers.push(peer);
       }
       const max = typeof o.max === 'number' && o.max > 0 ? Math.min(64, Math.floor(o.max)) : MAX_PLAYERS;
-      return ['w', { id: o.id, room: o.room, max, chat: o.chat === true, peers }];
+      return ['w', { id: o.id, room: o.room, max, chat: o.chat === true, now: typeof o.now === 'number' && o.now > 0 && o.now < 1e14 ? o.now : 0, peers }];
     }
     case 'j': {
       const peer = parsePeer(m[1]);

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { mulberry32 } from './geo';
 
 export interface FacadeTextureSet {
+  /** Painted with clearPane: the panes are holes to look through. */
+  glass?: boolean;
   map: THREE.CanvasTexture;
   emissiveMap: THREE.CanvasTexture;
   roughnessMap?: THREE.CanvasTexture;
@@ -316,33 +318,21 @@ function paintMasonry(
   }
 }
 
-function paintGlassPane(
-  ctx: CanvasRenderingContext2D,
-  ectx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  rng: () => number,
-  litChance: number
-) {
-  const grad = ctx.createLinearGradient(x, y, x, y + h);
-  grad.addColorStop(0, OLIN_PALETTE.glassTop);
-  grad.addColorStop(1, OLIN_PALETTE.glassBottom);
-  ctx.fillStyle = grad;
+/**
+ * One pane of see-through glass: the canvas is cut away and only a thin tint is left, so the room behind shows.
+ * Textures painted with it must be flagged `glass: true`, which gives the wall a separate glass pass (buildings.ts).
+ */
+export function clearPane(ctx: CanvasRenderingContext2D, ectx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  ctx.clearRect(x, y, w, h);
+  ctx.fillStyle = 'rgba(150,180,192,0.3)';
   ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = 'rgba(255,255,255,0.13)';
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.lineTo(x + w * 0.4, y);
-  ctx.lineTo(x, y + h * 0.5);
-  ctx.closePath();
-  ctx.fill();
-  const r = rng();
-  if (r < litChance) {
-    ectx.fillStyle = r < litChance * 0.4 ? '#ffe9bd' : r < litChance * 0.8 ? '#ffd08a' : '#dcecff';
-    ectx.fillRect(x + 1, y + 1, w - 2, h - 2);
-  }
+  // The rooms behind bring their own light at night
+  ectx.fillStyle = '#000';
+  ectx.fillRect(x, y, w, h);
+}
+
+function paintGlassPane(ctx: CanvasRenderingContext2D, ectx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, _rng: () => number, _lit: number) {
+  clearPane(ctx, ectx, x, y, w, h);
 }
 
 /**
@@ -419,7 +409,7 @@ export function createOlinBuffFacade(seed: number, style: 'ribbon' | 'fins' | 'g
     }
   }
 
-  return { map: makeTexture(albedo), emissiveMap: makeTexture(emissive) };
+  return { glass: true, map: makeTexture(albedo), emissiveMap: makeTexture(emissive) };
 }
 
 /** Dark red-brown brick used for bases, stair towers and end walls. One tile = 4 m x 4 m. */
@@ -456,7 +446,7 @@ export function createOlinCurtainWall(seed = 3): FacadeTextureSet {
     ectx.fillStyle = '#000';
     ectx.fillRect(0, f * (h / 2), w, 6);
   }
-  return { map: makeTexture(albedo), emissiveMap: makeTexture(emissive) };
+  return { glass: true, map: makeTexture(albedo), emissiveMap: makeTexture(emissive) };
 }
 
 /** Light-grey standing-seam metal roofing (seams run along U). */

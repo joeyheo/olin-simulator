@@ -112,6 +112,6 @@ export class FallenLeaves {
   }
 
   private sync() {
-    this.mesh.visible = this.retro && this.season === 'autumn';
+    this.mesh.visible = this.season === 'autumn';
   }
 }

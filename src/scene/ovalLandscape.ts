@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { SeasonPreset, Vec2 } from '../types';
 import { CampusGeo, distToSegmentSq, markSolid, pointInPolygon } from './geo';
+import { addCappedFieldstoneWall, buildMilasWestColonnade, OSM_NW_WALL_771481987, smoothPolyline } from './milasApproach';
+import { O_CURB_INSET, O_WALKS, O_WALLS } from '../data/olinGround';
+import { leafMaterial, makeOrganicCrown } from './foliage';
 import { terrainMeshHeight } from './terrain';
 
 /**
@@ -26,15 +29,17 @@ export interface OvalLandscape {
   uplightMat: THREE.MeshStandardMaterial;
   /** Warm point lights in the O lamps. */
   lampLights: THREE.PointLight[];
+  paverMat: THREE.MeshStandardMaterial;
+  stoneMat: THREE.MeshStandardMaterial;
+  graniteMat: THREE.MeshStandardMaterial;
   setSeason(season: SeasonPreset): void;
 }
 
 // Distances in metres, measured outward from the curb line
-const CURB_INSET = 1.4; // curb sits this far inside the OSM ring footway centreline
+const CURB_INSET = O_CURB_INSET; // curb sits this far inside the OSM ring footway centreline (2025 aerial)
 const CURB_W = 0.42;
 const CURB_H = 0.26; // above the pavers
-const PAVE_Y = 0.2; // pavers sit this far above the ground (same as the walkway ribbons)
-const BAND_W = 0.75; // brick band along the curb
+const PAVE_Y = 0; // the pavers are painted into the ground
 const PAVE_MAX = 10.5; // pavers run out to the building faces, at most this far
 const SAMPLES = 180;
 
@@ -58,7 +63,7 @@ function hash(a: number, b: number) {
 }
 
 /** Buff concrete pavers (0.2 x 0.1 m) in a 90-degree herringbone; the tile spans 3.2 m. */
-function herringboneTexture() {
+export function herringboneTexture() {
   const U = 32; // tile is 32 x 32 brick-width units
   return canvasTex(512, (g, s) => {
     const px = s / U;
@@ -204,13 +209,12 @@ function buildStrip(
 
 // ---------------------------------------------------------------- builder
 
-export function buildOvalLandscape(geo: CampusGeo, group: THREE.Group, lampBulbMat: THREE.Material): OvalLandscape {
-  const data = geo.data;
-  const [ox, oz] = data.ovalCenter;
-
+/** The lawn edge of the O, sampled evenly: the ring walk's own curve, moved in to where the photo shows the curb. */
+export function ovalCurb(geo: CampusGeo) {
+  const [ox, oz] = geo.data.ovalCenter;
   // Smooth closed curve through the OSM ring footway
   const curve = new THREE.CatmullRomCurve3(
-    data.ovalRing.map(([x, z]) => new THREE.Vector3(x, 0, z)),
+    geo.data.ovalRing.map(([x, z]) => new THREE.Vector3(x, 0, z)),
     true,
     'centripetal'
   );
@@ -234,6 +238,15 @@ export function buildOvalLandscape(geo: CampusGeo, group: THREE.Group, lampBulbM
     return [nx, nz];
   });
   const curb: Vec2[] = ring.map((p, i) => [p.x - normals[i][0] * CURB_INSET, p.z - normals[i][1] * CURB_INSET]);
+  return { ring, normals, curb, step };
+}
+
+
+export function buildOvalLandscape(geo: CampusGeo, group: THREE.Group, lampBulbMat: THREE.Material): OvalLandscape {
+  const data = geo.data;
+  const [ox, oz] = data.ovalCenter;
+
+  const { ring, normals, curb, step } = ovalCurb(geo);
   const at = (i: number, d: number): Vec2 => [curb[i][0] + normals[i][0] * d, curb[i][1] + normals[i][1] * d];
 
   // How far the paving runs out before it meets a building (smoothed so the edge isn't jagged)
@@ -259,32 +272,16 @@ export function buildOvalLandscape(geo: CampusGeo, group: THREE.Group, lampBulbM
 
   // Lawn paths that cross the curb get openings in it
   const curbPoly: Vec2[] = curb;
-  const lawnPaths = data.paths.filter((p) =>
-    p.points.some(([x, z]) => {
-      if (!pointInPolygon(x, z, curbPoly)) return false;
-      let best = Infinity;
-      for (const c of curb) best = Math.min(best, Math.hypot(c[0] - x, c[1] - z));
-      return best > 3;
-    })
-  );
   const nearLawnPath = (x: number, z: number, pad: number) =>
-    lawnPaths.some((p) =>
-      p.points.some((pt, k) => {
-        if (k === p.points.length - 1) return false;
-        const r = p.width / 2 + pad;
-        return distToSegmentSq(x, z, pt[0], pt[1], p.points[k + 1][0], p.points[k + 1][1]) < r * r;
+    O_WALKS.some(({ line, w }) =>
+      line!.some((pt, k) => {
+        if (k === line!.length - 1) return false;
+        const r = ((w as number[])[k] + (w as number[])[k + 1]) / 4 + pad;
+        return distToSegmentSq(x, z, pt[0], pt[1], line![k + 1][0], line![k + 1][1]) < r * r;
       })
     );
   const opening = curb.map(([x, z]) => nearLawnPath(x, z, 0.45));
 
-  // ---------------- paving: brick band + inlay lines, and the herringbone field
-  const brickMat = new THREE.MeshStandardMaterial({
-    map: brickTexture(),
-    roughness: 0.9,
-    polygonOffset: true,
-    polygonOffsetFactor: -6,
-    polygonOffsetUnits: -6,
-  });
   const paverMat = new THREE.MeshStandardMaterial({
     map: herringboneTexture(),
     roughness: 0.88,
@@ -293,33 +290,22 @@ export function buildOvalLandscape(geo: CampusGeo, group: THREE.Group, lampBulbM
     polygonOffsetUnits: -4,
   });
 
-  const pt = (p: Vec2, lift = 0) => ({ p, y: groundY(geo, p[0], p[1]) + PAVE_Y + lift });
-  const fieldRows = curb.map((_, i) => {
-    const r = reach[i];
-    const ds = [BAND_W - 0.05, BAND_W + (r - BAND_W) * 0.33, BAND_W + (r - BAND_W) * 0.66, r];
-    return ds.map((d) => pt(at(i, d)));
-  });
-  const field = new THREE.Mesh(buildStrip(fieldRows, true, 3.2, Math.PI / 4), paverMat);
-  field.receiveShadow = true;
-
-  const brickGeos: THREE.BufferGeometry[] = [];
-  const bandRows = curb.map((_, i) => [pt(at(i, -0.1), 0.005), pt(at(i, BAND_W), 0.005)]);
-  brickGeos.push(buildStrip(bandRows, true, 1.6, 0));
-  // Brick inlay lines across the paving (as under the Campus Center porch), every ~8 m
-  const lineEvery = Math.max(1, Math.round(8 / step));
-  for (let i = 0; i < SAMPLES; i += lineEvery) {
-    const [tx, tz] = [-normals[i][1], normals[i][0]];
-    const half = 0.16;
-    const rows = [0, 0.5, 1].map((t) => {
-      const d = BAND_W + (reach[i] - BAND_W) * t;
-      const [cx, cz] = at(i, d);
-      return [pt([cx - tx * half, cz - tz * half], 0.005), pt([cx + tx * half, cz + tz * half], 0.005)];
-    });
-    brickGeos.push(buildStrip(rows, false, 1.6, 0));
+  // Small square covers set flush in the paving, about 7.5 m apart down the middle of the ring (2025 aerial)
+  {
+    const geos: THREE.BufferGeometry[] = [];
+    const every = Math.max(1, Math.round(7.5 / step));
+    for (let i = 0; i < SAMPLES; i += every) {
+      const [x, z] = at(i, 4.2);
+      if (inBuilding(x, z) || nearLawnPath(x, z, 0.2)) continue;
+      const g = new THREE.BoxGeometry(0.62, 0.06, 0.62);
+      g.rotateY(Math.atan2(normals[i][0], normals[i][1]));
+      g.translate(x, groundY(geo, x, z) - 0.015, z);
+      geos.push(g);
+    }
+    const covers = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ color: '#c9c4b8', roughness: 0.9 }));
+    covers.receiveShadow = true;
+    group.add(covers);
   }
-  const bricks = new THREE.Mesh(mergeGeometries(brickGeos), brickMat);
-  bricks.receiveShadow = true;
-  group.add(field, bricks);
 
   // ---------------- continuous granite curb, broken at the lawn paths
   const graniteMap = graniteTexture();
@@ -387,6 +373,28 @@ export function buildOvalLandscape(geo: CampusGeo, group: THREE.Group, lampBulbM
   curbMesh.receiveShadow = true;
   group.add(curbMesh);
 
+  // ---------------- pale granite strips laid across the dark paving band (placed from the 2025 aerial)
+  const strips: Vec2[] = [
+    [-66.2, -5.5], [-65.2, -2], [-63.2, 1.7], [-60.7, 4.5], [-57.8, 7.1], [-51.7, 10.5], [-47, 11.8], [-43.3, 12.1], [-39.5, 11.6], [-35.8, 11],
+    [-32, 9.8], [-28, 8.6], [-24.3, 7.2], [-20.8, 5.7], [-17.5, 3.7], [-14, 1.4], [-11, -0.9], [-8.1, -3.3], [-5.4, -5.9],
+  ];
+  const stripMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.1, 1.3), graniteMat, strips.length);
+  {
+    const o = new THREE.Object3D(), h = (x: number, z: number) => geo.getElevation(x, z);
+    strips.forEach(([x, z], i) => {
+      const a = strips[Math.max(0, i - 1)], b = strips[Math.min(strips.length - 1, i + 1)];
+      const up = new THREE.Vector3(h(x - 0.6, z) - h(x + 0.6, z), 1.2, h(x, z - 0.6) - h(x, z + 0.6)).normalize();
+      const along = new THREE.Vector3(b[0] - a[0], 0, b[1] - a[1]);
+      along.addScaledVector(up, -along.dot(up)).normalize();
+      o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, up, new THREE.Vector3().crossVectors(along, up)));
+      o.position.set(x, h(x, z) - 0.035, z);
+      o.updateMatrix();
+      stripMesh.setMatrixAt(i, o.matrix);
+    });
+  }
+  stripMesh.receiveShadow = true;
+  group.add(stripMesh);
+
   // ---------------- granite seat blocks straddling the curb, LEDs in every other one
   const blockSpots: { x: number; z: number; y: number; yaw: number; nx: number; nz: number }[] = [];
   const blockEvery = Math.max(2, Math.round(7.5 / step));
@@ -435,22 +443,15 @@ export function buildOvalLandscape(geo: CampusGeo, group: THREE.Group, lampBulbM
     data.hoppers.some((h) => Math.hypot(h.position[0] - x, h.position[1] - z) < 2.5) ||
     nearLawnPath(x, z, r);
   const mapleSpots: Vec2[] = [];
-  const mapleEvery = Math.round(14 / step);
-  for (let i = Math.round(mapleEvery / 2); i < SAMPLES; i += mapleEvery) {
-    const [x, z] = at(i, -4.2);
-    if (!blockedForTree(x, z, 2.6) && pointInPolygon(x, z, curbPoly)) mapleSpots.push([x, z]);
+  // Three dark-red maples by the Academic Center (drone video), and the row along the Campus Center side (walking tour).
+  // Places are read off the 2025 aerial and the videos, within a few metres
+  for (const [x, z] of [[-51, -22], [-53, -11], [-47, -4]] as Vec2[]) if (!nearLawnPath(x, z, 1.2)) mapleSpots.push([x, z]);
+  const rimEvery = Math.round(9 / step);
+  for (let i = 0; i < SAMPLES; i += rimEvery) {
+    const [x, z] = at(i, -4);
+    if (x > -14 && z > -56 && z < -10 && !blockedForTree(x, z, 2) && pointInPolygon(x, z, curbPoly)) mapleSpots.push([x, z]);
   }
-  const locustSpots: Vec2[] = [];
-  for (const f of [0.08, 0.42, 0.7]) {
-    const i = Math.round(f * SAMPLES);
-    for (const d of [-8, -10, -12, -6]) {
-      const [x, z] = at(i, d);
-      if (!blockedForTree(x, z, 3) && mapleSpots.every(([mx, mz]) => Math.hypot(mx - x, mz - z) > 5)) {
-        locustSpots.push([x, z]);
-        break;
-      }
-    }
-  }
+  const locustSpots: Vec2[] = ([[-11.5, -17], [-14, -52]] as Vec2[]).filter(([x, z]) => !nearLawnPath(x, z, 1.2) && mapleSpots.every(([mx, mz]) => Math.hypot(mx - x, mz - z) > 4));
 
   const barkMat = new THREE.MeshStandardMaterial({ color: '#4b3d34', roughness: 0.92 });
   const limb = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r0: number, r1: number) => {
@@ -462,13 +463,6 @@ export function buildOvalLandscape(geo: CampusGeo, group: THREE.Group, lampBulbM
     g.translate(x0, y0, z0);
     return g;
   };
-  const blob = (x: number, y: number, z: number, sx: number, sy: number, sz: number) => {
-    const g = new THREE.IcosahedronGeometry(1, 1);
-    g.scale(sx, sy, sz);
-    g.translate(x, y, z);
-    return g;
-  };
-
   // Japanese maple: short trunk forking into splayed stems; a low, wide, layered canopy (about 4.5 m tall, 6 m wide)
   const mapleWood = mergeGeometries([
     limb(0, 0, 0, 0.05, 0.9, 0, 0.17, 0.14),
@@ -477,13 +471,13 @@ export function buildOvalLandscape(geo: CampusGeo, group: THREE.Group, lampBulbM
     limb(0.05, 0.9, 0, -0.2, 2.8, -1.2, 0.1, 0.05),
     limb(0.05, 0.9, 0, 0.3, 3.0, 0.2, 0.09, 0.05),
   ]);
-  const mapleCrown = mergeGeometries([
-    blob(0, 3.4, 0, 2.1, 1.25, 2.1),
-    blob(1.5, 2.8, 0.4, 1.5, 0.75, 1.4),
-    blob(-1.3, 2.7, 0.8, 1.5, 0.7, 1.4),
-    blob(-0.3, 2.9, -1.4, 1.5, 0.75, 1.3),
-    blob(0.4, 4.2, -0.2, 1.4, 0.9, 1.4),
-  ]);
+  const mapleCrown = makeOrganicCrown([
+    [0, 3.4, 0, 2.1, 1.25, 2.1],
+    [1.5, 2.8, 0.4, 1.5, 0.75, 1.4],
+    [-1.3, 2.7, 0.8, 1.5, 0.7, 1.4],
+    [-0.3, 2.9, -1.4, 1.5, 0.75, 1.3],
+    [0.4, 4.2, -0.2, 1.4, 0.9, 1.4],
+  ], 811, 30);
   // Honey locust: taller single trunk, open airy crown of small separate clumps (about 9 m)
   const locustWood = mergeGeometries([
     limb(0, 0, 0, 0.1, 3.2, 0, 0.22, 0.16),
@@ -491,17 +485,17 @@ export function buildOvalLandscape(geo: CampusGeo, group: THREE.Group, lampBulbM
     limb(0.1, 3.2, 0, -1.6, 6.4, 0.9, 0.12, 0.05),
     limb(0.1, 3.2, 0, 0.2, 7.2, -1.6, 0.12, 0.05),
   ]);
-  const locustCrown = mergeGeometries([
-    blob(2.0, 6.4, 0.6, 1.6, 1.1, 1.5),
-    blob(-1.6, 6.8, 0.9, 1.7, 1.2, 1.6),
-    blob(0.2, 7.5, -1.6, 1.6, 1.1, 1.6),
-    blob(0.3, 8.3, 0.2, 1.4, 1.0, 1.4),
-    blob(-0.5, 5.6, -0.4, 1.1, 0.8, 1.1),
-  ]);
-  const crownMat = new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true });
+  const locustCrown = makeOrganicCrown([
+    [2.0, 6.4, 0.6, 1.6, 1.1, 1.5],
+    [-1.6, 6.8, 0.9, 1.7, 1.2, 1.6],
+    [0.2, 7.5, -1.6, 1.6, 1.1, 1.6],
+    [0.3, 8.3, 0.2, 1.4, 1.0, 1.4],
+    [-0.5, 5.6, -0.4, 1.1, 0.8, 1.1],
+  ], 812, 26);
+  const crownMat = leafMaterial();
   const mapleCanopy = new THREE.InstancedMesh(mapleCrown, crownMat, mapleSpots.length);
   const mapleTrunks = new THREE.InstancedMesh(mapleWood, barkMat, mapleSpots.length);
-  const locustMat = new THREE.MeshStandardMaterial({ color: '#9fb85a', roughness: 0.85, flatShading: true, transparent: false });
+  const locustMat = leafMaterial({ color: '#9fb85a' });
   const locustCanopy = new THREE.InstancedMesh(locustCrown, locustMat, locustSpots.length);
   const locustTrunks = new THREE.InstancedMesh(locustWood, barkMat, locustSpots.length);
   const mulchGeo = new THREE.CircleGeometry(1, 14);
@@ -538,12 +532,13 @@ export function buildOvalLandscape(geo: CampusGeo, group: THREE.Group, lampBulbM
   for (const [x, z] of [...mapleSpots, ...locustSpots]) geo.addSegmentCollider([x - 0.12, z], [x + 0.12, z], 0.36, 2.5, 'Prop');
   group.add(mapleCanopy, mapleTrunks, locustCanopy, locustTrunks, mulch);
 
-  // ---------------- slim grey pole lamps with disc heads, where the walks leave the O
+  // ---------------- slim grey pole lamps with disc heads, where the walks leave the O (skip Milas atrium centerline)
   const lampSpots: Vec2[] = [];
   for (let i = 0; i < SAMPLES; i++) {
     if (reach[i] < PAVE_MAX - 0.01) continue;
     const [x, z] = at(i, PAVE_MAX - 1.2);
     if (inBuilding(x, z) || nearLawnPath(x, z, 0.3)) continue;
+    if (x > -44 && x < -28 && z > 10 && z < 30) continue; // keep Milas atrium sightline clear
     if (lampSpots.every(([lx, lz]) => Math.hypot(lx - x, lz - z) > 22)) lampSpots.push([x, z]);
   }
   const poleMat = new THREE.MeshStandardMaterial({ color: '#9aa1a7', roughness: 0.5, metalness: 0.25 });
@@ -575,75 +570,94 @@ export function buildOvalLandscape(geo: CampusGeo, group: THREE.Group, lampBulbM
   for (const [x, z] of lampSpots) geo.addSegmentCollider([x - 0.08, z], [x + 0.08, z], 0.2, 4.4, 'Prop');
   group.add(poles, bulbs);
 
-  // ---------------- low curved dark fieldstone retaining wall in front of Milas Hall
-  const stoneMat = new THREE.MeshStandardMaterial({ map: fieldstoneTexture(), roughness: 0.95 });
-  const wallGeos: THREE.BufferGeometry[] = [];
-  // Arc concentric with the O, just outside the paving on the Milas (south-east) side
-  const wallFrom = Math.round(SAMPLES * 0.03);
-  const wallTo = Math.round(SAMPLES * 0.115);
-  const sAt = (i: number) => {
-    const ii = ((i % SAMPLES) + SAMPLES) % SAMPLES;
-    return at(ii, Math.min(reach[ii], PAVE_MAX) + 0.3);
-  };
-  const wallPts: Vec2[] = [];
-  for (let i = wallFrom; i <= wallTo; i++) {
-    const p = sAt(i);
-    if (inBuilding(p[0], p[1]) || nearLawnPath(p[0], p[1], 0.4)) {
-      if (wallPts.length) break;
-      continue;
-    }
-    wallPts.push(p);
+  // ---------------- stone walls and terrace planting
+  const stoneMat = new THREE.MeshStandardMaterial({ map: fieldstoneTexture(), roughness: 0.95, side: THREE.DoubleSide });
+
+  // Short brick-toned overlook parapet continuing from Twin Stair edge to Milas terrace north pier
+  addCappedFieldstoneWall(
+    group,
+    geo,
+    [
+      [-5.0, 7.55],
+      [-5.25, 14.5],
+    ],
+    stoneMat,
+    graniteMat,
+    { width: 0.48, height: 0.92 }
+  );
+
+  // Curved NW retaining wall (OSM 771481987) + classic red fire hydrant at the corner
+  addCappedFieldstoneWall(group, geo, OSM_NW_WALL_771481987, stoneMat, graniteMat, { width: 0.56, height: 0.98 });
+  {
+    const hx = -52.4, hz = 11.4;
+    const hy = groundY(geo, hx, hz) + PAVE_Y;
+    const hydMat = new THREE.MeshStandardMaterial({ color: '#c42e29', roughness: 0.42, metalness: 0.3 });
+    const hyd = new THREE.Mesh(
+      mergeGeometries([
+        new THREE.CylinderGeometry(0.14, 0.16, 0.72, 10).translate(0, 0.36, 0),
+        new THREE.CylinderGeometry(0.18, 0.16, 0.12, 10).translate(0, 0.72, 0),
+        new THREE.CylinderGeometry(0.06, 0.06, 0.4, 8).rotateZ(Math.PI / 2).translate(0, 0.52, 0),
+      ]),
+      hydMat
+    );
+    hyd.position.set(hx, hy, hz);
+    hyd.castShadow = true;
+    group.add(hyd);
+    geo.addSegmentCollider([hx - 0.14, hz], [hx + 0.14, hz], 0.28, 0.8, 'Hydrant');
   }
-  if (wallPts.length > 2) {
-    const pos: number[] = [];
-    const uv: number[] = [];
-    const idx: number[] = [];
-    let s = 0;
-    const T = 0.5;
-    wallPts.forEach((p, k) => {
-      const a = wallPts[Math.max(0, k - 1)];
-      const b = wallPts[Math.min(wallPts.length - 1, k + 1)];
-      let tx = b[0] - a[0];
-      let tz = b[1] - a[1];
-      const l = Math.hypot(tx, tz) || 1;
-      tx /= l;
-      tz /= l;
-      const nx = tz;
-      const nz = -tx;
-      if (k > 0) s += Math.hypot(p[0] - wallPts[k - 1][0], p[1] - wallPts[k - 1][1]);
-      const y0 = groundY(geo, p[0], p[1]);
-      const yb = y0 - 0.3;
-      const yt = y0 + PAVE_Y + 0.72;
-      for (const [sx, y, v] of [
-        [-1, yb, 0],
-        [-1, yt, 0.5],
-        [1, yt, 0.75],
-        [1, yb, 1.25],
-      ] as const) {
-        pos.push(p[0] + nx * sx * T * 0.5, y, p[1] + nz * sx * T * 0.5);
-        uv.push(s / 2, v);
-      }
-      if (k > 0) {
-        const o = (k - 1) * 4;
-        const q = k * 4;
-        for (let j = 0; j < 3; j++) idx.push(o + j, q + j, o + j + 1, o + j + 1, q + j, q + j + 1);
-      }
+
+  // Milas Hall West Colonnade: 5-flight exterior stairs + parallel ADA ramp + bottom apron + birches + disc lamp
+  buildMilasWestColonnade(group, geo, paverMat, graniteMat, stoneMat, poleMat, lampBulbMat);
+
+  // Low curved fieldstone walls on the lawn, where the 2025 aerial shows them
+  for (const wall of O_WALLS) {
+    addCappedFieldstoneWall(group, geo, smoothPolyline(wall, 2), stoneMat, graniteMat, { width: 0.44, height: 0.42 });
+  }
+
+  // One straight granite wall between the tops of the two stairs, behind the flagpoles (walking-tour video, 2025 aerial)
+  addCappedFieldstoneWall(group, geo, [[-1.6, 4.4], [2.4, 0.7]], graniteMat, graniteMat, { width: 0.9, capWidth: 0.92, height: 0.85 });
+
+  // Two tall pyramidal arborvitae conifers outside the Milas east terrace brick parapet (Photos 6, 7, 8)
+  const coniferMat = leafMaterial({ color: '#47733a' });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#4f3b2c', roughness: 0.94 });
+  for (const [cx, cz, ch, cr] of [
+    [-3.1, 19.6, 7.4, 1.65],
+    [-2.7, 23.2, 8.2, 1.85],
+    [-31.5, -46, 9.5, 2.9], // on the O's lawn (walking-tour video)
+    [-25.2, -9.5, 7.2, 2.4],
+  ] as const) {
+    const cy = groundY(geo, cx, cz) - 0.1;
+    const tree = new THREE.Group();
+    tree.position.set(cx, cy, cz);
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.22, 1.6, 7), trunkMat);
+    tr.position.y = 0.8;
+    tree.add(tr);
+    const whorls = Array.from({ length: 8 }, (_, l): [number, number, number, number, number, number] => {
+      const f = l / 7, r = cr * (1 - f * 0.8);
+      return [0, 1.3 + f * (ch - 1.7), 0, r, ch * 0.13, r];
     });
-    const last = (wallPts.length - 1) * 4;
-    idx.push(0, 1, 2, 0, 2, 3, last, last + 2, last + 1, last, last + 3, last + 2);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    wallGeos.push(g.toNonIndexed());
-    const wallMatDs = stoneMat;
-    wallMatDs.side = THREE.DoubleSide;
-    const wall = new THREE.Mesh(mergeGeometries(wallGeos), wallMatDs);
-    wall.castShadow = true;
-    wall.receiveShadow = true;
-    for (let k = 1; k < wallPts.length; k++) geo.addSegmentCollider(wallPts[k - 1], wallPts[k], T, 0.9, 'Wall');
-    group.add(wall);
+    const foliage = new THREE.Mesh(makeOrganicCrown(whorls, 822, 24, true), coniferMat);
+    foliage.castShadow = true;
+    foliage.receiveShadow = true;
+    tree.add(foliage);
+    group.add(tree);
+    geo.addSegmentCollider([cx - 0.22, cz], [cx + 0.22, cz], 0.44, 3.0, 'Conifer');
+  }
+
+  // Foreground low spirea shrubs with warm rose-olive autumn tips hugging the NE terrace edge (Photo 6)
+  const shrubMat = leafMaterial({ color: '#7d884c' });
+  const tipMat = leafMaterial({ color: '#b98c70' });
+  for (let i = 0; i < 9; i++) {
+    const sx = -4.2 + (i % 3) * 0.85 + hash(i, 1) * 0.35;
+    const sz = 14.8 + Math.floor(i / 3) * 1.45 + hash(i, 2) * 0.4;
+    const sy = groundY(geo, sx, sz) + 0.22;
+    const sr = 0.66 + hash(i, 3) * 0.24;
+    const sg = makeOrganicCrown([[0, 0, 0, sr * 1.25, sr * 0.62, sr * 1.15]], 830 + i, 30);
+    const puff = new THREE.Mesh(sg, i % 2 === 0 ? shrubMat : tipMat);
+    puff.position.set(sx, sy, sz);
+    puff.castShadow = true;
+    puff.receiveShadow = true;
+    group.add(puff);
   }
 
   const setSeason = (season: SeasonPreset) => {
@@ -651,5 +665,5 @@ export function buildOvalLandscape(geo: CampusGeo, group: THREE.Group, lampBulbM
     locustMat.color.set(season === 'autumn' ? '#c9b04a' : '#8fb453');
   };
 
-  return { mapleCanopy, uplightMat, lampLights, setSeason };
+  return { mapleCanopy, uplightMat, lampLights, paverMat, stoneMat, graniteMat, setSeason };
 }

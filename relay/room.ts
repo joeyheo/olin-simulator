@@ -134,7 +134,7 @@ export class Room<S extends object> {
       if (this.joining.has(s)) return;
       this.joining.add(s);
       try {
-        await this.join(s, msg[1]);
+        await this.join(s, msg[1], now);
       } finally {
         this.joining.delete(s);
       }
@@ -186,7 +186,7 @@ export class Room<S extends object> {
     this.broadcast(s, ['l', me.id]);
   }
 
-  private async join(s: S, hello: Hello) {
+  private async join(s: S, hello: Hello, now: number) {
     if (hello.v !== PROTOCOL_VERSION) {
       this.host.close(s, CLOSE.VERSION, 'version');
       return;
@@ -222,7 +222,7 @@ export class Room<S extends object> {
 
     const me: PeerMeta = { id, name: this.allowName(hello.name), look: hello.look };
     this.host.setMeta(s, me);
-    this.host.send(s, encode(['w', { id, room: this.opts.id, max: this.max, chat: !isPublicRoom(this.opts.id), peers }]));
+    this.host.send(s, encode(['w', { id, room: this.opts.id, max: this.max, chat: !isPublicRoom(this.opts.id), now, peers }]));
     // Everyone else answers a join by sending their position, so the newcomer sees them at once
     this.broadcast(s, ['j', me]);
   }

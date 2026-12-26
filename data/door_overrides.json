@@ -1,0 +1,123 @@
+{
+ "about": "Doors whose side is known from a written source or a photo but which OpenStreetMap does not map. 'near' is in game metres; the build script snaps it to the closest wall, so the exact spot is an estimate. evidence: side = a source says which side; inferred = worked out from a photo or description.",
+ "doors": [
+  {
+   "osm": 43360023,
+   "near": [
+    -3441,
+    5
+   ],
+   "evidence": "side",
+   "why": "Green Hall's main doors are described on the west front, facing the Academic Quad."
+  },
+  {
+   "osm": 43360022,
+   "near": [
+    -3462,
+    -70
+   ],
+   "evidence": "inferred",
+   "why": "A 2011 photo shows the gabled entrance bay facing the quad lawn, which lies south of Pendleton."
+  },
+  {
+   "osm": 43360018,
+   "near": [
+    -3828,
+    -192
+   ],
+   "evidence": "side",
+   "why": "The arcaded portico on the north side was glazed in 2010 as the lobby."
+  },
+  {
+   "osm": 43360063,
+   "near": [
+    -3118,
+    8
+   ],
+   "evidence": "side",
+   "why": "The student paper says the Kao health center's public entrance is on the east."
+  },
+  {
+   "osm": 43360020,
+   "near": [
+    -3590,
+    -32
+   ],
+   "evidence": "side",
+   "why": "The front door is up a few steps from the plaza shared with Jewett and the cinema."
+  },
+  {
+   "osm": 42650814,
+   "near": [
+    -175,
+    -567
+   ],
+   "evidence": "side",
+   "why": "The way in is through Babson Commons, which faces College Drive."
+  },
+  {
+   "osm": 42650811,
+   "near": [
+    -415,
+    -656
+   ],
+   "evidence": "side",
+   "why": "The official floor plan puts the main vestibule in the glass bay on College Drive (north)."
+  },
+  {
+   "osm": 42650796,
+   "near": [
+    -126,
+    -439
+   ],
+   "evidence": "inferred",
+   "why": "Photographed where the low glass wing meets the stone cube, on the campus-path side; east is inferred."
+  },
+  {
+   "osm": 116756805,
+   "near": [
+    10,
+    -446
+   ],
+   "evidence": "inferred",
+   "why": "Glass entry by the stair tower; an orientation schedule calls it the globe side, which suggests north."
+  },
+  {
+   "osm": 42650783,
+   "near": [
+    -494,
+    -402
+   ],
+   "evidence": "side",
+   "why": "The floor-plan sheet puts the vestibule at the Snyder Drive turnaround."
+  },
+  {
+   "osm": 116756245,
+   "near": [
+    -40,
+    -460
+   ],
+   "evidence": "side",
+   "why": "The glass entrance pavilion faces the road on the north side."
+  },
+  {
+   "osm": 42650815,
+   "near": [
+    -270,
+    -692
+   ],
+   "evidence": "side",
+   "keep_mapped": true,
+   "why": "Babson's photographs show the glass front behind a granite forecourt; the 2025 aerial and OpenStreetMap both put that forecourt in the south recess. The mapped north door is kept."
+  },
+  {
+   "osm": 43360037,
+   "near": [
+    -3484,
+    204.6
+   ],
+   "evidence": "inferred",
+   "why": "Photographs show the limestone front with its doors in the middle, up broad steps; the 2025 aerial shows broad steps along the east wall."
+  }
+ ]
+}

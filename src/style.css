@@ -14,16 +14,23 @@
   --olin-yellow: #ffc20e;
   --olin-orange: #f47920;
 
-  --panel: rgba(255, 255, 255, 0.94);
+  --panel: #ffffff;
+  /* What phones draw behind a panel: the same surface, unless a dark block changes it */
+  --panel-solid: #ffffff;
   --panel-soft: rgba(255, 255, 255, 0.86);
   --panel-border: rgba(0, 69, 140, 0.14);
-  --panel-shadow: 0 1px 2px rgba(0, 31, 64, 0.12), 0 8px 24px rgba(0, 31, 64, 0.16);
+  --panel-shadow: 0 2px 14px rgba(0, 20, 45, 0.22);
+  --olin-black: #0b0b0b;
+  --olin-deep: #003a78;
+  --olin-lime: #c0d028;
+  --olin-magenta: #ed037c;
+  --olin-sky: #6bc1d3;
   --ink: var(--olin-ink);
   --ink-muted: #5d6f82;
   /* hud-light muted text: darker than --ink-muted so it holds 4.5:1 on glass over the 2 AM scene */
   --hud-muted: #455a71;
   --hud-edge: 16px;
-  --radius: 14px;
+  --radius: 0px;
 
   --font-sans: 'Barlow', 'DIN Alternate', 'DIN', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-cond: 'Barlow Semi Condensed', 'Barlow', sans-serif;
@@ -100,35 +107,39 @@ body.touch .interact-prompt,
 body.touch .info-card {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  background: rgba(255, 255, 255, 0.97);
+  background: var(--panel-solid);
 }
 /* ...but not over a button that is on: it stays navy under its white label, as on a laptop */
 body.touch .icon-btn.active {
   background: var(--olin-navy);
 }
 
+/* ===== OLIN IDENTITY: the official logo =====
+ * src/assets/olin-logo*.svg are olin.edu's own files, inlined unchanged. Never recolour, stretch, outline or
+ * shadow them; keep clear space of about the oval's height around them; the white one is for dark blocks only.
+ */
+.olin-logo {
+  display: block;
+  flex: none;
+  width: 215px;
+  line-height: 0;
+}
+.olin-logo svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 /* ===== SPLASH (title screen) =====
- * After Stanford Simulator's intro: the live campus orbit fills the screen and the UI stays minimal.
- * Olin twist: brand dotted rings, an arrow-in-circle Play button, "Set the scene", and the unofficial line.
- * Legibility over a moving scene comes from soft navy gradients behind the text, never a dimmed card.
+ * olin.edu's page furniture around the live campus: a white header with the logo, a square navy block
+ * with overlapping dotted rings, blue buttons with an arrow, and a black footer that says "unofficial".
  */
 .splash-backdrop {
   position: fixed;
   inset: 0;
   z-index: 50;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto 1fr auto auto;
-  grid-template-areas:
-    'head  .'
-    '.     .'
-    'acts  count'
-    'foot  foot';
-  padding: max(28px, env(safe-area-inset-top)) max(32px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom))
-    max(32px, env(safe-area-inset-left));
-  background:
-    radial-gradient(150% 95% at 0% 0%, rgba(0, 31, 64, 0.74) 0%, rgba(0, 31, 64, 0.6) 38%, rgba(0, 31, 64, 0) 75%),
-    linear-gradient(0deg, rgba(0, 31, 64, 0.82) 0%, rgba(0, 31, 64, 0.64) 30%, rgba(0, 31, 64, 0) 50%);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   color: #ffffff;
   pointer-events: auto;
   transition: opacity 0.45s ease, visibility 0.45s ease;
@@ -144,160 +155,205 @@ body.touch .icon-btn.active {
   opacity: 0;
   visibility: hidden;
 }
-
-/* Brand graphic language: dotted rings drifting top-right, never under text */
-.splash-rings {
-  position: absolute;
-  top: -14vmin;
-  right: -10vmin;
-  width: 62vmin;
-  height: 62vmin;
-  pointer-events: none;
-  opacity: 0.7;
-}
-.splash-rings circle {
-  fill: none;
-  stroke: #ffffff;
-  stroke-width: 1.2;
-  opacity: 0.55;
-}
-.splash-rings .r2 { stroke-dasharray: 2 6; stroke: var(--olin-blue); opacity: 0.9; }
-.splash-rings .r3 { stroke-dasharray: 10 8; }
-.splash-rings .r4 { stroke-dasharray: 1 4; stroke-width: 2.2; stroke: var(--olin-blue); opacity: 0.9; }
-.splash-rings g {
-  transform-origin: 50% 50%;
-  animation: splash-spin 120s linear infinite;
-}
-@keyframes splash-spin {
-  to { transform: rotate(360deg); }
-}
-
-.splash-head {
-  grid-area: head;
-  max-width: 640px;
-  text-shadow: 0 1px 2px rgba(0, 31, 64, 0.55), 0 2px 18px rgba(0, 31, 64, 0.35);
-  animation: splash-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-.splash-kicker {
-  font-family: var(--font-cond);
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  margin-bottom: 6px;
-}
-.splash-title {
-  font-family: var(--font-sans);
-  font-size: clamp(49px, 7vw, 104px);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 0.95;
-}
-.splash-sub {
-  margin-top: 14px;
-  max-width: 34em;
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: clamp(18px, 1.4vw + 8px, 22px);
-  line-height: 1.4;
-}
-
-.splash-actions {
-  grid-area: acts;
-  align-self: end;
+.splash-top {
+  position: relative;
+  z-index: 1; /* the rings slide under the header, never over its words */
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 14px;
-  animation: splash-in 0.7s 0.12s cubic-bezier(0.16, 1, 0.3, 1) both;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: max(20px, env(safe-area-inset-top)) max(32px, env(safe-area-inset-right)) 20px max(32px, env(safe-area-inset-left));
+  background: #ffffff;
+  color: var(--ink);
+}
+.splash-top .olin-logo {
+  width: 250px;
+}
+.splash-tag {
+  font-family: var(--font-cond);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--olin-navy);
+}
+.splash-main {
+  position: relative;
+  align-self: end;
+  width: min(620px, 52vw);
+  max-height: 100%;
+  min-height: 0;
+  display: flex;
+  animation: splash-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 @keyframes splash-in {
   from { opacity: 0; transform: translateY(14px); }
 }
+.splash-panel {
+  position: relative;
+  width: 100%;
+  overflow-y: auto;
+  padding: 36px 40px 32px max(32px, env(safe-area-inset-left));
+  /* Overlapping circles, a step apart in navy: olin.edu's block pattern */
+  background:
+    radial-gradient(circle at 104% 8%, var(--olin-deep) 0 190px, transparent 191px),
+    radial-gradient(circle at 78% 108%, #003f82 0 230px, transparent 231px),
+    var(--olin-navy);
+}
+/* The dotted rings hang off the block's corner, over the campus and never over words */
+.splash-rings {
+  position: absolute;
+  top: -150px;
+  right: -190px;
+  width: 340px;
+  height: 340px;
+  pointer-events: none;
+}
+.splash-rings circle {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-dasharray: 0.1 4;
+  stroke-linecap: round;
+}
+.splash-rings .r1 { stroke: var(--olin-lime); }
+.splash-rings .r2 { stroke: var(--olin-magenta); }
+.splash-rings .r3 { stroke: var(--olin-yellow); }
+.splash-rings .r4 { stroke: #ffffff; }
 
-/* One obvious primary: arrow-in-circle + label on Olin Blue (large bold white type: 3.1:1 is OK at this size) */
-.splash-play {
+.splash-title {
+  font-family: var(--font-sans);
+  font-size: clamp(44px, 5vw, 76px);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1;
+}
+.splash-sub {
+  margin-top: 14px;
+  max-width: 30em;
+  font-family: var(--font-serif);
+  font-size: clamp(18px, 0.6vw + 12px, 22px);
+  line-height: 1.4;
+}
+.splash-count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 20px 0 24px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.splash-count > span {
   display: inline-flex;
   align-items: center;
+  gap: 7px;
+}
+.splash-count b {
+  font-family: var(--font-cond);
+  font-size: 20px;
+}
+.splash-count .shape-landmark,
+.splash-count .shape-tradition {
+  box-shadow: 0 0 0 1.5px #ffffff;
+}
+.splash-count .shape-quest {
+  background: var(--olin-magenta);
+  box-shadow: 0 0 0 1.5px #ffffff;
+}
+.splash-count > span[hidden],
+.stat-chip[hidden] {
+  display: none;
+}
+
+.splash-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 14px;
+}
+/* One obvious primary: label, then olin.edu's arrow in a circle (white on Olin Blue needs large type: 3.1:1) */
+.splash-play {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
   min-height: 64px;
-  padding: 0 30px 0 10px;
+  padding: 0 14px 0 24px;
   border: none;
-  border-radius: 999px;
   background: var(--olin-blue);
   color: #ffffff;
   font-family: var(--font-sans);
   font-size: 25px;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 10px 30px rgba(0, 31, 64, 0.35);
-  transition: transform 0.12s ease, background 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 .splash-play-ring {
-  width: 46px;
-  height: 46px;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
   border-radius: 50%;
   background: #ffffff;
   color: var(--olin-navy);
-  box-shadow: 0 0 0 3px var(--olin-blue), 0 0 0 5px rgba(255, 255, 255, 0.85);
 }
 .splash-play-ring svg {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-@media (hover: hover) {
-  .splash-play:hover {
-    background: var(--olin-navy);
-  }
-  .splash-play:hover .splash-play-ring svg {
-    transform: translateX(3px);
-  }
-}
-.splash-play:active {
-  transform: scale(0.97);
-}
-
 .splash-secondary {
   display: flex;
-  gap: 8px;
+  gap: 10px;
 }
 .splash-link {
   min-height: 44px;
   padding: 0 18px;
-  border: 1.5px solid rgba(255, 255, 255, 0.85);
-  border-radius: 999px;
-  background: rgba(0, 31, 64, 0.45);
+  border: 2px solid #ffffff;
+  background: transparent;
   color: #ffffff;
   font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 @media (hover: hover) {
+  .splash-play:hover,
   .splash-link:hover {
-    background: rgba(0, 31, 64, 0.75);
+    background: #ffffff;
+    color: var(--olin-navy);
   }
+  .splash-play:hover .splash-play-ring {
+    background: var(--olin-navy);
+    color: #ffffff;
+  }
+  .splash-play:hover .splash-play-ring svg {
+    transform: translateX(3px);
+  }
+}
+.splash-play:active,
+.splash-link:active {
+  transform: scale(0.98);
 }
 .splash-link[aria-expanded='true'] {
   background: #ffffff;
   color: var(--olin-navy);
 }
+.splash-backdrop button {
+  --ui-focus: #ffffff;
+}
 
-/* "Set the scene": white glass card; picks apply live to the orbit behind */
+/* "Set the scene": a white block; picks apply live to the campus behind */
 .splash-scene {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.96);
+  gap: 10px;
+  width: 100%;
+  padding: 14px 16px;
+  background: #ffffff;
   color: var(--ink);
-  box-shadow: 0 10px 30px rgba(0, 31, 64, 0.3);
-  animation: splash-in 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.splash-scene button {
+  --ui-focus: var(--olin-navy);
 }
 .splash-scene[hidden] {
   display: none;
@@ -308,28 +364,28 @@ body.touch .icon-btn.active {
   gap: 12px;
 }
 .scene-label {
-  width: 84px;
+  width: 82px;
   flex: none;
   font-size: 14px;
   font-weight: 700;
   color: var(--hud-muted);
 }
 .scene-seg {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: 10px;
+  flex: 1;
+  display: flex;
   background: var(--olin-mist);
 }
 .scene-seg button {
-  min-height: 36px;
-  padding: 0 12px;
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 0 8px;
   border: none;
-  border-radius: 8px;
   background: transparent;
   color: var(--hud-muted);
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 .scene-seg button[aria-checked='true'] {
@@ -337,16 +393,157 @@ body.touch .icon-btn.active {
   color: #ffffff;
   font-weight: 700;
 }
-
 .splash-keys {
   font-size: 14px;
   font-weight: 600;
-  text-shadow: 0 1px 2px rgba(0, 31, 64, 0.6);
 }
-.splash-keys kbd {
-  color: var(--olin-navy);
-  text-shadow: none;
+.splash-foot {
+  padding: 12px max(32px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(32px, env(safe-area-inset-left));
+  background: var(--olin-black);
+  color: #ffffff;
+  font-size: 13px;
+  line-height: 1.4;
 }
+.splash-credit {
+  color: #c4ccd4;
+}
+
+/* Phone held upright: the navy block becomes the bottom of the page */
+@media (max-width: 640px) and (orientation: portrait) {
+  .splash-top {
+    padding: max(14px, env(safe-area-inset-top)) 20px 14px;
+  }
+  .splash-top .olin-logo {
+    width: 180px;
+  }
+  .splash-tag {
+    font-size: 14px;
+    text-align: right;
+    line-height: 1.15;
+    max-width: 6.5em;
+  }
+  .splash-main {
+    width: 100%;
+  }
+  .splash-panel {
+    padding: 22px 20px 18px;
+  }
+  .splash-rings {
+    top: -120px;
+    right: -60px;
+    width: 200px;
+    height: 200px;
+  }
+  .splash-sub {
+    margin-top: 8px;
+    font-size: 17px;
+    line-height: 1.3;
+  }
+  .splash-count {
+    gap: 4px 14px;
+    margin: 12px 0 14px;
+    font-size: 14px;
+  }
+  .splash-count b {
+    font-size: 17px;
+  }
+  .splash-actions {
+    gap: 10px;
+  }
+  .splash-play,
+  .splash-secondary {
+    width: 100%;
+  }
+  .splash-secondary > button {
+    flex: 1;
+  }
+  .splash-scene {
+    padding: 10px;
+    gap: 8px;
+  }
+  .scene-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .scene-seg button {
+    min-height: 44px;
+    padding: 0 4px;
+  }
+  .splash-foot {
+    padding: 10px 20px max(10px, env(safe-area-inset-bottom));
+    font-size: 12px;
+  }
+}
+/* Phone held sideways: everything tighter */
+@media (max-height: 520px) and (orientation: landscape) {
+  .splash-top {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  .splash-top .olin-logo {
+    width: 150px;
+  }
+  .splash-main {
+    width: min(440px, 64vw);
+  }
+  .splash-panel {
+    padding-top: 14px;
+    padding-bottom: 14px;
+  }
+  .splash-title {
+    font-size: 36px;
+  }
+  .splash-sub,
+  .splash-keys {
+    display: none !important;
+  }
+  .splash-count {
+    margin: 8px 0 12px;
+    gap: 4px 14px;
+    font-size: 14px;
+  }
+  .splash-play {
+    min-height: 50px;
+    font-size: 20px;
+  }
+  .splash-play-ring {
+    width: 34px;
+    height: 34px;
+  }
+  .splash-actions {
+    gap: 10px;
+  }
+  .splash-rings {
+    width: 180px;
+    height: 180px;
+    top: -60px;
+    right: -120px;
+  }
+  .splash-foot {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    font-size: 12px;
+  }
+}
+/* 4K at device pixel ratio 1 */
+@media (min-width: 2400px) and (min-height: 1300px) {
+  .splash-top,
+  .splash-main,
+  .splash-foot {
+    zoom: 1.6;
+  }
+  .splash-main {
+    width: 620px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash-main { animation: none; }
+}
+body.reduce-motion .splash-main {
+  animation: none;
+}
+
 .splash-keys kbd,
 .controls-bar kbd,
 .interact-prompt kbd {
@@ -354,151 +551,11 @@ body.touch .icon-btn.active {
   font-size: 12px;
   font-weight: 700;
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: 0;
   background: var(--olin-mist);
   border: 1px solid rgba(0, 69, 140, 0.18);
   border-bottom-width: 2px;
   color: var(--olin-navy);
-}
-
-.splash-count {
-  grid-area: count;
-  align-self: end;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  font-size: 16px;
-  font-weight: 600;
-  text-shadow: 0 1px 2px rgba(0, 31, 64, 0.6);
-  animation: splash-in 0.7s 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-.splash-count > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.splash-count b {
-  font-family: var(--font-cond);
-  font-size: 20px;
-}
-.splash-count .shape-landmark {
-  box-shadow: 0 0 0 1.5px #ffffff;
-}
-.splash-count .shape-tradition {
-  box-shadow: 0 0 0 1.5px #ffffff;
-}
-.splash-count .shape-hopper {
-  filter: drop-shadow(0 0 0.8px #ffffff) drop-shadow(0 0 0.8px #ffffff);
-}
-.splash-count .shape-quest {
-  background: #ff5db1;
-  box-shadow: 0 0 0 1.5px #ffffff;
-}
-.splash-count > span[hidden],
-.stat-chip[hidden] {
-  display: none;
-}
-
-.splash-foot {
-  grid-area: foot;
-  margin-top: 18px;
-  font-size: 12px;
-  font-weight: 600;
-  opacity: 0.92;
-  text-shadow: 0 1px 2px rgba(0, 31, 64, 0.7);
-}
-
-/* Phone held upright: title at the top, actions in thumb reach, counts in a row */
-@media (max-width: 640px) and (orientation: portrait) {
-  .splash-backdrop {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr auto auto auto;
-    grid-template-areas: 'head' '.' 'count' 'acts' 'foot';
-    padding-left: max(20px, env(safe-area-inset-left));
-    padding-right: max(20px, env(safe-area-inset-right));
-  }
-  .splash-rings {
-    width: 90vmin;
-    height: 90vmin;
-  }
-  .splash-count {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 6px 14px;
-    margin-bottom: 14px;
-    font-size: 14px;
-  }
-  .splash-actions,
-  .splash-play,
-  .splash-secondary,
-  .splash-scene {
-    width: 100%;
-  }
-  .splash-play {
-    justify-content: flex-start;
-  }
-  .splash-secondary > button {
-    flex: 1;
-  }
-  .scene-row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-  }
-  .scene-seg {
-    width: 100%;
-  }
-  .scene-seg button {
-    flex: 1;
-    padding: 0 6px;
-    min-height: 40px;
-  }
-}
-/* Phone held sideways: everything tighter */
-@media (max-height: 520px) and (orientation: landscape) {
-  .splash-backdrop {
-    padding-top: 16px;
-  }
-  .splash-title {
-    font-size: 44px;
-  }
-  .splash-sub {
-    display: none;
-  }
-  .splash-play {
-    min-height: 52px;
-    font-size: 20px;
-  }
-  .splash-play-ring {
-    width: 38px;
-    height: 38px;
-  }
-  .splash-actions {
-    gap: 10px;
-  }
-  .splash-keys {
-    display: none !important;
-  }
-  .splash-scene {
-    position: absolute;
-    right: 16px;
-    top: 16px;
-    max-height: calc(100vh - 32px);
-    overflow-y: auto;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .splash-rings g, .splash-head, .splash-actions, .splash-count, .splash-scene { animation: none; }
-}
-body.reduce-motion .splash-rings g,
-body.reduce-motion .splash-head,
-body.reduce-motion .splash-actions,
-body.reduce-motion .splash-count,
-body.reduce-motion .splash-scene {
-  animation: none;
 }
 
 /* ===== TOP LEFT: LOCATION & PROGRESS ===== */
@@ -515,7 +572,7 @@ body.reduce-motion .splash-scene {
   flex-direction: column;
   gap: 10px;
   padding: 10px 12px 10px 10px;
-  border-radius: var(--radius);
+  border-radius: 0;
 }
 .zone-row {
   display: flex;
@@ -570,7 +627,7 @@ body.reduce-motion .splash-scene {
   min-height: 32px;
   padding: 0 10px 0 8px;
   border: 1px solid var(--panel-border);
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--olin-mist);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -647,6 +704,15 @@ body.reduce-motion .splash-scene {
   background: #ffd400;
   box-shadow: inset 0 0 0 3.5px #ffd400, inset 0 0 0 6px #1b1b1b, 0 0 0 1px rgba(0, 31, 64, 0.35);
 }
+.shape-stop {
+  border-radius: 2px;
+  background: var(--olin-navy);
+}
+.shape-stop::after {
+  content: 'S';
+  color: #ffffff;
+  font: 700 10px/12px var(--font-cond);
+}
 .shape-spot {
   border-radius: 50% 50% 50% 0;
   background: var(--olin-navy);
@@ -683,7 +749,7 @@ body.reduce-motion .splash-scene {
 .top-right-hud .env-row {
   display: none;
   padding: 6px;
-  border-radius: var(--radius);
+  border-radius: 0;
   background: var(--panel);
   border: 1px solid var(--panel-border);
   box-shadow: var(--panel-shadow);
@@ -708,13 +774,13 @@ body.reduce-motion .splash-scene {
 .seg-group {
   display: inline-flex;
   padding: 3px;
-  border-radius: 10px;
+  border-radius: 0;
 }
 .seg-btn {
   min-height: 32px;
   padding: 0 11px;
   border: none;
-  border-radius: 7px;
+  border-radius: 0;
   background: transparent;
   color: var(--hud-muted);
   font-family: var(--font-sans);
@@ -743,7 +809,7 @@ body.reduce-motion .splash-scene {
   gap: 6px;
   min-height: 38px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: 0;
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 600;
@@ -801,7 +867,7 @@ body.reduce-motion .splash-scene {
   bottom: var(--hud-edge);
   right: var(--hud-edge);
   padding: 4px;
-  border-radius: 14px;
+  border-radius: 0;
   overflow: hidden;
   pointer-events: auto;
 }
@@ -827,7 +893,7 @@ body.reduce-motion .splash-scene {
   min-height: 26px;
   padding: 0 10px;
   border: 1.5px solid var(--olin-navy);
-  border-radius: 999px;
+  border-radius: 0;
   background: transparent;
   color: var(--olin-navy);
   font-family: var(--font-sans);
@@ -848,7 +914,7 @@ body.reduce-motion .splash-scene {
   display: block;
   width: 214px;
   height: 196px;
-  border-radius: 10px;
+  border-radius: 0;
   cursor: crosshair;
 }
 /* Phones: the corner map is a button that opens the big map (this badge says so) */
@@ -860,7 +926,7 @@ body.reduce-motion .splash-scene {
   width: 26px;
   height: 26px;
   place-items: center;
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--olin-navy);
   color: #ffffff;
   box-shadow: 0 0 0 2px #ffffff;
@@ -896,7 +962,7 @@ body.reduce-motion .splash-scene {
   align-items: baseline;
   gap: 6px;
   padding: 6px 12px 6px 14px;
-  border-radius: 12px;
+  border-radius: 0;
   transition: opacity 0.3s ease, transform 0.3s ease;
 }
 /* Standing still on foot: the speedometer gets out of the way */
@@ -921,7 +987,7 @@ body.reduce-motion .splash-scene {
   margin-left: 4px;
   align-self: center;
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--olin-navy);
   color: #ffffff;
   font-size: 13px;
@@ -934,7 +1000,7 @@ body.reduce-motion .splash-scene {
   gap: 6px 12px;
   max-width: 400px;
   padding: 8px 12px;
-  border-radius: 12px;
+  border-radius: 0;
   font-size: 13px;
   font-weight: 600;
   color: var(--hud-muted);
@@ -965,7 +1031,7 @@ body.reduce-motion .splash-scene {
   gap: 10px;
   min-height: 48px;
   padding: 0 18px 0 6px;
-  border-radius: 999px;
+  border-radius: 0;
   font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 600;
@@ -1014,7 +1080,7 @@ body.reduce-motion .splash-scene {
 .info-card {
   width: 100%;
   padding: 18px 20px 16px;
-  border-radius: 14px;
+  border-radius: 0;
   border-top: 4px solid var(--olin-blue);
   pointer-events: auto;
   position: relative;
@@ -1053,7 +1119,7 @@ body.reduce-motion .splash-scene {
   font-size: 14px;
   line-height: 1.45;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--olin-mist);
   border-left: 3px solid var(--olin-navy);
   color: var(--ink);
@@ -1095,7 +1161,7 @@ body.reduce-motion .splash-scene {
   opacity: 0;
   max-width: min(520px, calc(100vw - 32px));
   padding: 10px 18px;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--olin-navy);
   box-shadow: 0 10px 30px rgba(0, 31, 64, 0.3);
   font-size: 15px;
@@ -1117,7 +1183,7 @@ body.reduce-motion .splash-scene {
 .toast-act {
   margin-left: 6px;
   padding: 2px 10px;
-  border-radius: 999px;
+  border-radius: 0;
   background: #ffffff;
   color: var(--olin-navy);
   font-weight: 700;
@@ -1182,7 +1248,7 @@ body:not(.touch) .show-more .toast-banner {
   min-height: 38px;
   padding: 0 12px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 0;
   background: rgba(255, 255, 255, 0.16);
   color: #ffffff;
   font-family: var(--font-sans);
@@ -1245,6 +1311,13 @@ body:not(.touch) .show-more .toast-banner {
 .drawer-list[hidden],
 .drawer-map[hidden] {
   display: none;
+}
+.drawer-group {
+  margin: 0;
+  padding: 16px 4px 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-muted);
 }
 .drawer-note {
   padding: 14px 4px 4px;
@@ -1309,7 +1382,7 @@ body:not(.touch) .show-more .toast-banner {
 .tp-btn {
   flex: none;
   padding: 6px 12px;
-  border-radius: 5px;
+  border-radius: 0;
   border: 1.5px solid var(--olin-blue);
   background: transparent;
   color: var(--olin-blue);
@@ -1338,7 +1411,7 @@ body:not(.touch) .show-more .toast-banner {
 .map-wrap {
   position: absolute;
   inset: 0;
-  border-radius: 12px;
+  border-radius: 0;
   overflow: hidden;
   border: 1px solid #d5dfe9;
   background: #eef2ea;
@@ -1367,7 +1440,7 @@ body:not(.touch) .show-more .toast-banner {
   display: grid;
   place-items: center;
   border: 1px solid var(--panel-border);
-  border-radius: 10px;
+  border-radius: 0;
   background: #ffffff;
   box-shadow: 0 2px 8px rgba(0, 31, 64, 0.18);
   color: var(--olin-navy);
@@ -1387,7 +1460,7 @@ body:not(.touch) .show-more .toast-banner {
   bottom: 10px;
   transform: translateX(-50%);
   padding: 6px 12px;
-  border-radius: 999px;
+  border-radius: 0;
   background: rgba(13, 42, 74, 0.86);
   color: #ffffff;
   font-size: 12.5px;
@@ -1408,7 +1481,7 @@ body:not(.touch) .show-more .toast-banner {
   align-items: center;
   gap: 10px;
   padding: 8px 8px 8px 12px;
-  border-radius: 12px;
+  border-radius: 0;
   background: #ffffff;
   border: 1px solid var(--panel-border);
   box-shadow: 0 6px 20px rgba(0, 31, 64, 0.22);
@@ -1439,7 +1512,7 @@ body:not(.touch) .show-more .toast-banner {
   min-height: 44px;
   padding: 0 16px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--olin-navy);
   color: #ffffff;
   font-family: var(--font-sans);
@@ -1460,7 +1533,7 @@ body:not(.touch) .show-more .toast-banner {
   transform: translateX(-50%);
   min-height: 44px;
   padding: 0 18px;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--panel);
   border: 1px solid var(--panel-border);
   color: var(--olin-navy);
@@ -1914,7 +1987,7 @@ body.touch .minimap-open {
     width: 100%;
     height: min(66vh, 620px);
     height: min(66dvh, 620px);
-    border-radius: 18px 18px 0 0;
+    border-radius: 0;
     padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
     gap: 8px;
     box-shadow: 0 -10px 34px rgba(0, 31, 64, 0.28);
@@ -1985,7 +2058,7 @@ body.touch .minimap-open {
   body.touch .tp-btn {
     min-width: 62px;
     min-height: 44px;
-    border-radius: 10px;
+    border-radius: 0;
     font-size: 13px;
   }
   body.touch .drawer-map {
@@ -2130,7 +2203,7 @@ body.menu-open .toast-banner {
 .pm-card {
   background: var(--ui-surface);
   border: 1px solid var(--ui-border);
-  border-radius: 14px;
+  border-radius: 0;
   box-shadow: 0 30px 70px rgba(0, 31, 64, 0.38);
   overflow: hidden;
 }
@@ -2177,7 +2250,7 @@ body.menu-open .toast-banner {
   min-height: 52px;
   padding: 0 14px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 0;
   background: transparent;
   color: var(--ui-text);
   font: 600 18px var(--font-sans);
@@ -2205,7 +2278,7 @@ body.menu-open .toast-banner {
   color: var(--ui-muted);
   border: 1px solid var(--ui-border);
   border-bottom-width: 2px;
-  border-radius: 5px;
+  border-radius: 0;
   padding: 1px 7px;
 }
 @media (hover: hover) {
@@ -2331,7 +2404,7 @@ body.menu-open .toast-banner {
   min-height: 44px;
   padding: 0 14px 0 8px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 0;
   background: transparent;
   color: var(--ui-on-head);
   font: 700 16px var(--font-sans);
@@ -2477,7 +2550,7 @@ body.menu-open .toast-banner {
   display: inline-flex;
   flex: none;
   padding: 3px;
-  border-radius: 10px;
+  border-radius: 0;
   border: 1px solid var(--ui-border);
 }
 .pm-seg button {
@@ -2485,7 +2558,7 @@ body.menu-open .toast-banner {
   min-width: 52px;
   padding: 0 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 0;
   background: transparent;
   color: var(--ui-muted);
   font: 600 16px var(--font-sans);
@@ -2509,7 +2582,7 @@ body.menu-open .toast-banner {
   min-height: 44px;
   padding: 0 18px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 0;
   background: transparent;
   font: 700 16px var(--font-sans);
   cursor: pointer;
@@ -2591,7 +2664,7 @@ body.touch .pm-tabhint {
   .pm-progress { padding: 12px 14px; }
   .pm-progress h2 { display: none; }
   .pm-stat svg { width: 56px; height: 56px; }
-  .pm-menu-card { border-radius: 18px 18px 0 0; padding-bottom: var(--safe-b); }
+  .pm-menu-card { border-radius: 0; padding-bottom: var(--safe-b); }
   .hidden .pm-in { transform: translateY(40px); }
   .pm-settings { align-self: stretch; width: 100vw; max-height: none; border-radius: 0; }
   .pm-tabs {
@@ -2599,7 +2672,7 @@ body.touch .pm-tabhint {
     mask-image: linear-gradient(90deg, #000 85%, transparent);
   }
   .pm-row { flex-wrap: wrap; }
-  .pm-confirm { align-self: end; width: 100vw; border-radius: 18px 18px 0 0; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .pm-confirm { align-self: end; width: 100vw; border-radius: 0; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
   .pm-actions { flex-direction: column-reverse; }
   .pm-actions .pm-btn { justify-content: center; min-height: 52px; }
 }
@@ -2673,7 +2746,7 @@ body.reduce-motion .pm-switch::after { transition: none; }
   gap: 10px;
   max-width: calc(100vw - 24px);
   padding: 5px 5px 5px 14px;
-  border-radius: 999px;
+  border-radius: 0;
   background: rgba(13, 42, 74, 0.94);
   box-shadow: 0 6px 20px rgba(0, 31, 64, 0.35);
   color: #ffffff;
@@ -2886,7 +2959,7 @@ body:not(.touch) .subtitle {
   min-width: 96px;
   height: 56px;
   padding: 0 20px;
-  border-radius: 999px;
+  border-radius: 0;
   background: rgba(176, 21, 111, 0.92);
   border-color: #ffffff;
   font-size: 15px;
@@ -3063,7 +3136,7 @@ body.touch .qtc-title {
   font-size: 12px;
   font-weight: 700;
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: 0;
   background: var(--olin-mist);
   border: 1px solid rgba(0, 69, 140, 0.18);
   border-bottom-width: 2px;
@@ -3081,7 +3154,7 @@ body.touch .qtc-title {
   flex-direction: column;
   gap: 8px;
   padding: 10px;
-  border-radius: var(--radius);
+  border-radius: 0;
   background: var(--panel);
   border: 1px solid var(--panel-border);
   box-shadow: var(--panel-shadow);
@@ -3117,7 +3190,7 @@ body.touch .qtc-title {
   min-height: 34px;
   padding: 0 12px;
   border: 1px solid rgba(0, 69, 140, 0.18);
-  border-radius: 999px;
+  border-radius: 0;
   background: #ffffff;
   color: var(--olin-navy);
   font-family: var(--font-sans);
@@ -3153,7 +3226,7 @@ body.touch .qtc-title {
   padding: 0 12px;
   /* Navy at 0.62 over white is 3.5:1: enough for the edge of a field to be found */
   border: 1.5px solid rgba(0, 69, 140, 0.62);
-  border-radius: 10px;
+  border-radius: 0;
   background: #ffffff;
   color: var(--ink);
   font-family: var(--font-sans);
@@ -3174,7 +3247,7 @@ body.touch .qtc-title {
   min-height: 40px;
   padding: 0 16px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--olin-navy);
   color: #ffffff;
   font-family: var(--font-sans);
@@ -3194,7 +3267,7 @@ body.touch .qtc-title {
 }
 .chat-line {
   padding: 5px 10px;
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--panel);
   border: 1px solid var(--panel-border);
   color: var(--ink);
@@ -3244,7 +3317,7 @@ body.touch .qtc-title {
   flex-direction: column;
   gap: 2px;
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: 0;
   background: var(--olin-mist);
 }
 .people-status b {
@@ -3295,7 +3368,7 @@ body.touch .qtc-title {
   min-height: 40px;
   padding: 0 14px;
   border: 1.5px solid var(--olin-navy);
-  border-radius: 10px;
+  border-radius: 0;
   background: transparent;
   color: var(--olin-navy);
   font-family: var(--font-sans);
@@ -3465,7 +3538,7 @@ body.touch .qtc-title {
 .people-primary {
   min-height: 48px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 0;
   background: var(--olin-navy);
   color: #ffffff;
   font-family: var(--font-sans);
@@ -3591,4 +3664,679 @@ body.reduce-motion .people-pill svg.spin {
 }
 .people-empty {
   padding: 10px 0 2px;
+}
+
+/* ===== OLIN IDENTITY: the display while you play =====
+ * Borrowed from olin.edu: a black menu bar with condensed capitals, square navy blocks, white panels,
+ * arrows in circles, and dotted rings as the only decoration. Changing a dark block's tokens here
+ * recolours the shared controls inside it.
+ */
+.zone-card,
+.icon-btn,
+.seg-group,
+.speed-pill,
+.controls-bar,
+.interact-prompt,
+.info-card,
+.minimap-wrap,
+.say-bar {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Where you are: the logo on white, the place on navy, progress on white */
+.zone-card {
+  gap: 0;
+  padding: 0;
+  border: 0;
+  min-width: 330px;
+}
+.zone-brand {
+  padding: 14px 16px 12px;
+}
+.zone-brand .olin-logo {
+  width: 180px;
+}
+.zone-row {
+  padding: 10px 16px 11px;
+  background: radial-gradient(circle at 100% 0%, var(--olin-deep) 0 74px, transparent 75px), var(--olin-navy);
+}
+.zone-title {
+  color: #ffffff;
+  font-size: 20px;
+}
+.zone-meta {
+  color: #cfe0f0;
+}
+.progress-row {
+  gap: 0;
+}
+.stat-chip {
+  flex: 1;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 0;
+  border-left: 1px solid var(--panel-border);
+  background: #ffffff;
+}
+.stat-chip:first-child {
+  border-left: 0;
+}
+.chip-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .stat-chip:hover {
+    background: var(--olin-mist);
+  }
+}
+
+/* The menu bar */
+.top-right-hud {
+  --panel: var(--olin-black);
+  --panel-solid: var(--olin-black);
+  --panel-border: transparent;
+  --ink: #ffffff;
+  --hud-muted: #ffffff;
+  --ui-focus: #ffffff;
+}
+.top-right-hud .toolbar-row {
+  gap: 0;
+  background: var(--olin-black);
+  box-shadow: var(--panel-shadow);
+}
+.top-right-hud .seg-group,
+.top-right-hud .icon-btn,
+.top-right-hud .env-row {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+}
+.top-right-hud .env-row {
+  padding: 0;
+  background: var(--olin-black);
+}
+.top-right-hud .seg-group {
+  padding: 0;
+}
+.top-right-hud .seg-btn,
+.top-right-hud .icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 0 12px;
+  font-family: var(--font-cond);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+.top-right-hud .seg-btn svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.top-right-hud .icon-btn svg {
+  color: var(--olin-blue);
+}
+.top-right-hud .toolbar-row > * + * {
+  border-left: 1px solid #3a3a3a;
+}
+@media (hover: hover) {
+  .top-right-hud .seg-btn:hover,
+  .top-right-hud .icon-btn:hover {
+    background: #2e2e2e;
+    color: #ffffff;
+  }
+}
+/* On = white with navy words and a blue bar: a change of shape as well as colour */
+.top-right-hud .seg-btn.active,
+.top-right-hud .seg-btn.active:hover,
+.top-right-hud .icon-btn.active,
+body.touch .top-right-hud .icon-btn.active {
+  background: #ffffff;
+  color: var(--olin-navy);
+  box-shadow: inset 0 -4px 0 var(--olin-blue);
+}
+.top-right-hud .icon-btn.active svg {
+  color: var(--olin-navy);
+}
+.top-right-hud .pause-btn {
+  width: 48px;
+  padding: 0;
+}
+/* Narrow laptop windows: the ways to get around keep their icons and drop the words */
+@media (max-width: 1240px) {
+  body:not(.touch) .veh-label {
+    display: none;
+  }
+}
+
+/* Round blue arrow or key, then the words */
+.interact-prompt {
+  padding: 0 20px 0 8px;
+  border: 0;
+  border-left: 5px solid var(--olin-blue);
+}
+.prompt-key {
+  box-shadow: none;
+}
+.info-card {
+  border: 0;
+  border-top: 5px solid var(--olin-blue);
+}
+.info-close,
+.drawer-close {
+  border-radius: 0;
+}
+
+/* Speed on navy, keys on white */
+.speed-pill {
+  border: 0;
+  background: var(--olin-navy);
+}
+.speed-val {
+  color: #ffffff;
+}
+.speed-unit {
+  color: #cfe0f0;
+}
+.speed-mode {
+  background: #ffffff;
+  color: var(--olin-navy);
+}
+.controls-bar {
+  max-width: 430px;
+  border: 0;
+}
+
+/* Corner map: a navy title strip */
+.minimap-wrap {
+  padding: 0;
+  border: 0;
+}
+.minimap-header {
+  padding: 6px 6px 6px 12px;
+  background: var(--olin-navy);
+}
+.minimap-title {
+  color: #ffffff;
+}
+.minimap-hint {
+  color: #cfe0f0;
+}
+.minimap-header button {
+  border-color: #ffffff;
+  color: #ffffff;
+  --ui-focus: #ffffff;
+}
+@media (hover: hover) {
+  .minimap-header button:hover {
+    background: #ffffff;
+    color: var(--olin-navy);
+  }
+}
+
+.toast-banner {
+  background: var(--olin-black);
+  border-left: 5px solid var(--olin-blue);
+}
+/* Anything narrower than a wide laptop: below the location card and the menu bar */
+@media (max-width: 1320px) {
+  body:not(.touch) .toast-banner,
+  body:not(.touch) .show-more .toast-banner {
+    top: 26%;
+  }
+}
+
+/* Side panels: navy head with the site's overlapping circles */
+.drawer-head {
+  padding: 22px 20px;
+  background:
+    radial-gradient(circle at 88% -30%, #003f82 0 90px, transparent 91px),
+    radial-gradient(circle at 104% 110%, var(--olin-deep) 0 90px, transparent 91px),
+    var(--olin-navy);
+  --ui-focus: #ffffff;
+}
+.drawer-head h2 {
+  font-size: 25px;
+}
+.drawer-tab.active {
+  border-bottom-color: var(--olin-blue);
+  border-bottom-width: 4px;
+}
+.tp-btn {
+  border: 2px solid var(--olin-navy);
+  color: var(--olin-navy);
+}
+@media (hover: hover) {
+  .tp-btn:hover {
+    background: var(--olin-navy);
+  }
+}
+
+/* Pause: the header with the logo, then the menu */
+.pm-title {
+  align-items: center;
+  gap: 28px;
+  padding: 20px 24px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+}
+.pm-title-text {
+  margin-left: auto;
+  text-align: right;
+}
+.pm-title h1 {
+  font-size: 31px;
+  color: var(--ui-secondary);
+}
+.pm-pause {
+  gap: 12px;
+}
+.pm-side {
+  gap: 12px;
+}
+.pm-card {
+  border: 0;
+  box-shadow: none;
+}
+.olin-logo.on-dark,
+.scheme-c1-dark .olin-logo.on-light {
+  display: none;
+}
+.scheme-c1-dark .olin-logo.on-dark {
+  display: block;
+}
+.pm-menu {
+  padding: 0 0 8px;
+  gap: 0;
+}
+.pm-item {
+  min-height: 56px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--ui-border);
+}
+.pm-item.primary {
+  min-height: 68px;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+.pm-item.primary .pm-ico {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #00458c;
+}
+.pm-item.leave {
+  border-bottom: 0;
+}
+.pm-gap {
+  display: none;
+}
+.pm-progress {
+  border-top: 5px solid var(--ui-primary);
+}
+.pm-tab::after {
+  height: 4px;
+}
+.pm-rings circle {
+  stroke-width: 1.5;
+  stroke-dasharray: 0.1 4;
+  stroke-linecap: round;
+}
+.pm-rings .r2,
+.pm-rings .r3,
+.pm-rings .r4 {
+  stroke-width: 1.5;
+  stroke-dasharray: 0.1 4;
+}
+.pm-rings circle:first-child { stroke: var(--olin-lime); }
+.pm-rings .r2 { stroke: var(--olin-magenta); }
+.pm-rings .r3 { stroke: var(--olin-yellow); }
+
+/* Touch controls: navy and blue, same as everything else (round, because thumbs are) */
+.touch-btn {
+  background: rgba(0, 69, 140, 0.86);
+  border-color: #ffffff;
+}
+.touch-btn-big {
+  background: var(--olin-navy);
+  box-shadow: 0 0 0 4px var(--olin-blue);
+}
+.touch-btn.pressed {
+  background: #ffffff;
+  color: var(--olin-navy);
+}
+
+/* ===== PHONES: only what you need while playing =====
+ * Where you are, three buttons (map, get around, menu) and the thumb controls. Progress, people, time,
+ * season, camera, photo mode and settings are all one tap away in the menu.
+ */
+body:not(.touch) :is(#ride-btn, #env-done, .pm-touch-only, .pm-n) {
+  display: none;
+}
+body.touch .zone-brand,
+body.touch .zone-meta,
+body.touch .progress-row,
+body.touch .people-pill:not(.online):not(.busy),
+body.touch .minimap-wrap,
+body.touch #more-btn,
+body.touch #sound-btn,
+body.touch #photo-btn,
+body.touch .splash-tag,
+body.touch .splash-sub,
+body.touch .splash-count,
+body.touch .splash-keys,
+body.touch .foot-long,
+body.touch .pm-side h2,
+body.touch .pm-tip,
+body.touch .pm-stat svg {
+  display: none;
+}
+body.touch .top-left-hud,
+body.touch .show-more .top-left-hud {
+  display: flex;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  right: auto;
+  max-width: calc(100vw - 182px);
+}
+body.touch .zone-card {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+}
+body.touch .zone-row {
+  min-height: 48px;
+  padding: 0 14px;
+  background: var(--olin-navy);
+}
+body.touch .zone-title {
+  max-width: 100%;
+  font-size: 16px;
+}
+body.touch .top-right-hud {
+  top: max(10px, env(safe-area-inset-top));
+  left: auto;
+  right: max(10px, env(safe-area-inset-right));
+  align-items: flex-end;
+}
+body.touch .top-right-hud .toolbar-row:first-child {
+  position: relative;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 0;
+}
+body.touch .top-right-hud .toolbar-row:first-child > .icon-btn {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+}
+body.touch .top-right-hud .toolbar-row:first-child > .icon-btn svg {
+  width: 22px;
+  height: 22px;
+  color: inherit;
+}
+body.touch #map-drawer-btn .btn-label,
+body.touch .top-right-hud .toolbar-row:first-child > #more-btn {
+  display: none;
+}
+body.touch .splash-title {
+  margin-bottom: 16px;
+}
+/* A notice waits its turn while a list is open */
+body.touch .show-ride .toast-banner,
+body.touch .show-more .toast-banner {
+  visibility: hidden;
+}
+/* The ways to get around drop down from their button, one to a row */
+body.touch #vehicle-group {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  flex-direction: column;
+  width: 168px;
+  border: 0;
+  background: var(--olin-black);
+}
+body.touch .show-ride #vehicle-group {
+  display: flex;
+}
+body.touch #vehicle-group .seg-btn {
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  font-size: 15px;
+  letter-spacing: 0.03em;
+}
+body.touch .veh-label {
+  display: inline;
+}
+/* Time, season, camera and labels: opened from the menu */
+body.touch .show-more .top-right-hud .env-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: min(330px, calc(100vw - 20px));
+}
+body.touch .env-row .seg-group,
+body.touch .env-row .env-done {
+  grid-column: 1 / -1;
+}
+body.touch .env-row #cam-btn .long-label {
+  display: inline;
+}
+body.touch .env-row .seg-btn,
+body.touch .env-row .icon-btn {
+  flex: 1;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 4px;
+}
+body.touch .env-row .env-done {
+  display: inline-flex;
+  background: var(--olin-navy);
+  color: #ffffff;
+}
+body.touch .top-right-hud .env-row > * + * {
+  border-left: 0;
+  border-top: 1px solid #3a3a3a;
+}
+/* Indoors the map button shows the floor plan */
+body.touch .indoors.show-plan .minimap-wrap {
+  display: block;
+  top: calc(max(10px, env(safe-area-inset-top)) + 56px);
+  right: max(10px, env(safe-area-inset-right));
+  bottom: auto;
+}
+body.touch .toast-banner,
+body.touch .dock-busy .toast-banner {
+  top: calc(max(10px, env(safe-area-inset-top)) + 104px);
+  padding: 8px 14px;
+  font-size: 14px;
+}
+body.touch .quest-tracker {
+  top: calc(max(10px, env(safe-area-inset-top)) + 104px);
+}
+body.touch .quest-on .toast-banner {
+  top: calc(max(10px, env(safe-area-inset-top)) + 158px);
+}
+body.touch .interact-prompt {
+  min-height: 48px;
+  font-size: 15px;
+}
+
+/* Thumb controls: quiet until touched */
+.touch-stick-base {
+  opacity: 0.4;
+}
+.touch-stick-knob {
+  background: #ffffff;
+}
+.touch-btn {
+  background: rgba(0, 69, 140, 0.72);
+  border: 0;
+}
+.touch-btn-big {
+  background: rgba(0, 69, 140, 0.9);
+}
+.touch-btn.pressed {
+  background: #ffffff;
+  color: var(--olin-navy);
+}
+
+/* Menu: one list, with progress as a single line above it */
+body.touch .pm-touch-only {
+  display: flex;
+}
+body.touch .pm-pause {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+body.touch .pm-title {
+  order: -2;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+}
+body.touch .pm-title .olin-logo {
+  width: 150px;
+}
+body.touch .pm-title h1 {
+  font-size: 20px;
+}
+body.touch .pm-where {
+  display: none;
+}
+body.touch .pm-side {
+  order: -1;
+}
+body.touch .pm-progress {
+  padding: 10px 20px;
+  border-top: 1px solid var(--ui-border);
+}
+body.touch .pm-stats {
+  display: flex;
+  justify-content: space-between;
+}
+body.touch .pm-stat {
+  flex-direction: row;
+  gap: 5px;
+  font-size: clamp(12px, 3.6vw, 14px);
+}
+body.touch .pm-n {
+  display: inline;
+  color: var(--ui-text);
+}
+body.touch .pm-item {
+  min-height: 52px;
+  font-size: 17px;
+}
+body.touch .pm-item.primary {
+  min-height: 60px;
+}
+
+@media (orientation: portrait) and (max-width: 640px) {
+  body.touch .bottom-center-hud {
+    bottom: 172px;
+  }
+  body.touch .drawer-head {
+    background: none;
+  }
+  body.touch .pm-pause {
+    padding: 0;
+  }
+  body.touch .dock-busy .toast-banner {
+    top: calc(max(10px, env(safe-area-inset-top)) + 146px);
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  body.touch .toast-banner,
+  body.touch .dock-busy .toast-banner,
+  body.touch .quest-tracker {
+    top: 66px;
+    left: 50%;
+  }
+  /* Clear of the online pills under the location card */
+  body.touch .toast-banner,
+  body.touch .dock-busy .toast-banner {
+    left: 66%;
+    max-width: 40vw;
+  }
+  body.touch .info-card {
+    max-width: 350px;
+    margin: 0 auto;
+  }
+  body.touch .card-expanded .info-card {
+    max-width: none;
+  }
+  body.touch .splash-title {
+    margin-bottom: 12px;
+  }
+  .scene-label {
+    width: 74px;
+  }
+  .scene-seg {
+    min-width: 0;
+  }
+  .scene-seg button {
+    padding: 0 4px;
+  }
+  body.touch .quest-on .toast-banner {
+    top: 116px;
+  }
+  body.touch .env-row .seg-btn,
+  body.touch .env-row .icon-btn,
+  body.touch #vehicle-group .seg-btn {
+    min-height: 44px;
+  }
+  /* Two columns, so nothing needs scrolling */
+  body.touch .pm-pause {
+    width: min(600px, calc(100vw - 32px));
+  }
+  body.touch .pm-title,
+  body.touch .pm-progress {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  body.touch .pm-menu {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 0;
+  }
+  body.touch .pm-item {
+    min-height: 48px;
+  }
+  body.touch .pm-item.primary {
+    grid-column: 1 / -1;
+    min-height: 52px;
+  }
+}
+
+/* 1440p and 4K at device pixel ratio 1: the display grows with the menus */
+@media (min-width: 2400px) and (min-height: 1300px) {
+  .top-left-hud,
+  .top-right-hud,
+  .bottom-left-hud,
+  .bottom-center-hud > *,
+  .minimap-wrap,
+  .toast-banner,
+  .drawer-panel {
+    zoom: 1.5;
+  }
 }

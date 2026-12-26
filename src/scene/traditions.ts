@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { SeasonPreset, TraditionData } from '../types';
-import { CampusGeo, markSolid, mulberry32 } from './geo';
+import { CampusGeo, distToSegmentSq, markSolid, mulberry32 } from './geo';
+import { olinShapes } from './olinPaving';
 
 interface TraditionMarker {
   data: TraditionData;
@@ -83,10 +84,13 @@ export class CampusTraditions {
     this.geo = geo;
     for (const t of geo.data.traditions) {
       const g = new THREE.Group();
-      const [x, z] = t.position;
+      // Move SLAC banner off the Milas Lower East basketball hoop area to [-12.2, 34.8]
+      const isSlac = t.id === 'slac';
+      let [x, z]: [number, number] = isSlac ? [-12.2, 34.8] : t.position;
+      const [sx, sz]: [number, number] = isSlac ? [-9.0, 34.8] : t.spawn;
       g.position.set(x, geo.getElevation(x, z), z);
       // Face the set piece toward where visitors arrive (the spawn point)
-      g.rotation.y = Math.atan2(t.spawn[0] - x, t.spawn[1] - z);
+      g.rotation.y = Math.atan2(sx - x, sz - z);
 
       switch (t.prop) {
         case 'tent':
@@ -120,6 +124,9 @@ export class CampusTraditions {
       // Every tradition gets a banner so you can read what it is from a distance
       const bannerOffset = t.prop === 'banner' ? 0 : t.prop === 'tent' ? 7.6 : 3.4;
       this.addBanner(g, t, bannerOffset);
+      [x, z] = this.stepAside(g);
+      t.position = [x, z];
+      if (t.prop === 'tent') geo.awnings.push({ x, z, r: 7.4, y0: 2.4, y1: 5.6 });
       this.group.add(g);
 
       // Floating orange pennant marker (discoverable)
@@ -141,6 +148,55 @@ export class CampusTraditions {
 
     // Tables, chairs, poles, etc. tagged with markSolid() get hitboxes
     geo.addSolidsFrom(this.group, 'Set piece');
+  }
+
+  /** Move a set piece the shortest way that leaves every road and walk open; plazas are fair game. */
+  private stepAside(g: THREE.Group): [number, number] {
+    g.updateMatrixWorld(true);
+    const inv = g.matrixWorld.clone().invert(), box = new THREE.Box3(), v = new THREE.Vector3();
+    const feet: [number, number][] = [];
+    g.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || !o.userData.solid) return;
+      o.geometry.computeBoundingBox();
+      box.copy(o.geometry.boundingBox!).applyMatrix4(o.matrixWorld.clone().premultiply(inv));
+      const nx = Math.max(1, Math.ceil((box.max.x - box.min.x) / 0.8)), nz = Math.max(1, Math.ceil((box.max.z - box.min.z) / 0.8));
+      for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
+        v.set(box.min.x + ((box.max.x - box.min.x) * i) / nx, 0, box.min.z + ((box.max.z - box.min.z) * j) / nz);
+        feet.push([v.x, v.z]);
+      }
+    });
+    const { x: x0, z: z0 } = g.position, yaw0 = g.rotation.y;
+    const walks: [number, number, number, number, number][] = [];
+    for (const s of olinShapes(this.geo)) {
+      if (!s.line || s.s === 'darkPaver') continue; // the dark strip round the O is a pattern in the paving
+      for (let i = 1; i < s.line.length; i++) {
+        const [ax, az] = s.line[i - 1], [bx, bz] = s.line[i];
+        if (Math.hypot((ax + bx) / 2 - x0, (az + bz) / 2 - z0) > 60) continue;
+        const w = Array.isArray(s.w) ? Math.max(s.w[i - 1], s.w[i]) : (s.w ?? 2.6);
+        walks.push([ax, az, bx, bz, (w / 2 + 0.3) ** 2]);
+      }
+    }
+    const others = this.markers.map((m) => m.data);
+    const free = (x: number, z: number, yaw: number) => {
+      const c = Math.cos(yaw), s = Math.sin(yaw);
+      return feet.every(([fx, fz]) => {
+        const px = x + fx * c + fz * s, pz = z - fx * s + fz * c;
+        if (walks.some(([ax, az, bx, bz, r]) => distToSegmentSq(px, pz, ax, az, bx, bz) < r)) return false;
+        if (this.geo.isInsideAnyBuilding(px, pz, 0.6)) return false;
+        if ((x !== x0 || z !== z0) && others.some((o) => Math.hypot(o.position[0] - px, o.position[1] - pz) < 4.5)) return false;
+        return !this.geo.resolveCollisions(px, pz, 0.3).collided;
+      });
+    };
+    for (let r = 0; r <= 18; r += 0.75)
+      for (let k = 0; k < (r ? 20 : 1); k++)
+        for (const turn of [0, 0.4, -0.4, 0.8, -0.8, Math.PI / 2]) {
+          const a = (k / 20) * Math.PI * 2, x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r;
+          if (!free(x, z, yaw0 + turn)) continue;
+          g.position.set(x, this.geo.getElevation(x, z), z);
+          g.rotation.y = yaw0 + turn;
+          return [x, z];
+        }
+    return [x0, z0];
   }
 
   private addBanner(g: THREE.Group, t: TraditionData, offsetX: number) {
@@ -500,7 +556,7 @@ export class CampusTraditions {
     let best: TraditionData | null = null;
     let bestD = Infinity;
     for (const m of this.markers) {
-      const d = Math.hypot(x - m.data.position[0], z - m.data.position[1]);
+      const d = Math.hypot(x - m.pennant.position.x, z - m.pennant.position.z);
       if (d < m.data.radius && d < bestD) {
         bestD = d;
         best = m.data;
