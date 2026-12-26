@@ -484,7 +484,8 @@ function init(region: Region | null) {
       if (open) sound.updateMovement(0.016, 0, 'walk', false);
     },
     onOpenGuide: () => hud.toggleDrawer('landmarks'),
-    onOpenPeople: () => people?.open(),
+    // Absent when the build has no multiplayer server, which also leaves the row out of the menu
+    onOpenPeople: people ? () => people.open() : undefined,
     onOpenWorld: () => hud.setWorldOpen(true),
     onPhotoMode: () => hud.togglePhotoMode(),
     onBackToTitle: () => {
